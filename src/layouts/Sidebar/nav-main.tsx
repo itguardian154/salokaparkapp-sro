@@ -21,6 +21,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 
 export function NavMain({
   items,
@@ -30,6 +31,7 @@ export function NavMain({
     url: string;
     icon?: React.ReactNode;
     isActive?: boolean;
+    permission?: string;
     items?: {
       title: string;
       url: string;
@@ -38,14 +40,20 @@ export function NavMain({
   }[];
 }) {
   const { pathname } = useLocation();
-  const { state, isMobile } = useSidebar();
+  const { state, isMobile, setOpenMobile } = useSidebar();
+  const closeMobileSidebar = () => {
+    if (isMobile) setOpenMobile(false);
+  };
   const [collapsedOpen, setCollapsedOpen] = useState<string | null>(null);
   const [, setPinnedOpen] = useState<string | null>(null);
   const [popupTop, setPopupTop] = useState(0);
+  const [popupLeft, setPopupLeft] = useState(0);
   return (
     <SidebarGroup>
       <SidebarMenu className="w-full">
-        {items.map((item) => {
+        {items
+          .filter((item) => !item.permission || hasPermission(item.permission))
+          .map((item) => {
           const visibleSubItems = item.items?.filter(
             (subItem) =>
               !subItem.permission || hasPermission(subItem.permission),
@@ -70,15 +78,21 @@ export function NavMain({
                     aria-label={item.title}
                     aria-expanded={collapsedOpen === item.title}
                     onMouseEnter={(event) => {
-                      setPopupTop(event.currentTarget.getBoundingClientRect().top);
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setPopupTop(rect.top);
+                      setPopupLeft(rect.right);
                       setCollapsedOpen(item.title);
                     }}
                     onFocus={(event) => {
-                      setPopupTop(event.currentTarget.getBoundingClientRect().top);
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setPopupTop(rect.top);
+                      setPopupLeft(rect.right);
                       setCollapsedOpen(item.title);
                     }}
                     onClick={(event) => {
-                      setPopupTop(event.currentTarget.getBoundingClientRect().top);
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setPopupTop(rect.top);
+                      setPopupLeft(rect.right);
                       setPinnedOpen((open) => {
                         const next = open === item.title ? null : item.title;
                         setCollapsedOpen(next);
@@ -94,21 +108,25 @@ export function NavMain({
                     title={item.title}
                     onClick={() => { setCollapsedOpen(null); setPinnedOpen(null); }}
                     onMouseEnter={(event) => {
-                      setPopupTop(event.currentTarget.getBoundingClientRect().top);
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setPopupTop(rect.top);
+                      setPopupLeft(rect.right);
                       setCollapsedOpen(item.title);
                     }}
                     onFocus={(event) => {
-                      setPopupTop(event.currentTarget.getBoundingClientRect().top);
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setPopupTop(rect.top);
+                      setPopupLeft(rect.right);
                       setCollapsedOpen(item.title);
                     }}
                     className={cn("flex h-12 w-full! min-w-full! items-center justify-center text-slate-900 transition-colors hover:bg-sekunder-20 hover:text-sekunder-60 [&_svg]:size-5 dark:text-white dark:hover:bg-sekunder-100/30", isCurrent && "item-menuActive")}
                   >{item.icon}</NavLink>
                 )}
-                {collapsedOpen === item.title && (
+                {collapsedOpen === item.title && createPortal(
                   <div
                     onMouseEnter={() => setCollapsedOpen(item.title)}
-                    className="fixed z-50 w-44 rounded-r-lg border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900"
-                    style={{ left: "var(--sidebar-width-icon)", top: popupTop }}
+                    className="fixed z-[100] w-44 rounded-r-lg border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                    style={{ left: popupLeft, top: popupTop }}
                   >
                     {hasChildren ? (
                       <p className="mb-2 text-xs font-bold uppercase text-slate-900 dark:text-white">{item.title}</p>
@@ -124,7 +142,8 @@ export function NavMain({
                         </NavLink>
                       ))}
                     </div>}
-                  </div>
+                  </div>,
+                  document.body,
                 )}
               </SidebarMenuItem>
             );
@@ -136,6 +155,7 @@ export function NavMain({
               <SidebarMenuItem key={item.title} className="p-0">
                 <NavLink
                   to={item.url}
+                  onClick={closeMobileSidebar}
                   className={({ isActive }) =>
                     cn("block w-full", isActive && "menuActive")
                   }
@@ -197,6 +217,7 @@ export function NavMain({
                     <SidebarMenuSubItem key={subItem.title}>
                       <NavLink
                         to={subItem.url}
+                        onClick={closeMobileSidebar}
                         className={({ isActive }) =>
                           isActive ? "item-sub-menuActive" : "item-sub-menuBase"
                         }
@@ -209,7 +230,7 @@ export function NavMain({
               </CollapsibleContent>
             </Collapsible>
           );
-        })}
+          })}
       </SidebarMenu>
     </SidebarGroup>
   );
