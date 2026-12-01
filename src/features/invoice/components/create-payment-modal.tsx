@@ -169,7 +169,7 @@ export default function CreatePaymentModal({
     createEmptyPaymentForm,
   );
 
-  const [uploadType, setUploadType] = useState<UploadType>("");
+  const [uploadType, setUploadType] = useState<UploadType>("bukti_bayar");
 
   const [suratKeteranganFiles, setSuratKeteranganFiles] = useState<File[]>([]);
 
@@ -179,7 +179,7 @@ export default function CreatePaymentModal({
 
   useEffect(() => {
     if (open) {
-      setUploadType(initialUploadType);
+      setUploadType(initialUploadType || "bukti_bayar");
       setSuratKeteranganFiles([]);
       setValidationErrors({});
 
