@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toast } from "@/components/ui/toast";
 import { formatTanggal } from "@/lib/utils";
 import type {
   ReservasiListParams,
@@ -13,7 +14,7 @@ const useReservasi = () => {
     [],
   );
   const [loadingData, setLoadingData] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // Search dan status
   const [searchData, setSearchData] = useState("");
@@ -42,7 +43,7 @@ const useReservasi = () => {
 
     const fetchReservasi = async () => {
       setLoadingData(true);
-      setError(null);
+      setLoadFailed(false);
 
       const params: ReservasiListParams = {
         page: currentPage,
@@ -119,11 +120,12 @@ const useReservasi = () => {
         setFromPage(null);
         setToPage(null);
 
-        setError(
-          fetchError instanceof Error
-            ? fetchError.message
-            : "Gagal mengambil data reservasi.",
-        );
+        setLoadFailed(true);
+        toast.add({
+          title: "Gagal memuat daftar reservasi",
+          description: fetchError instanceof Error ? fetchError.message : undefined,
+          type: "error",
+        });
       } finally {
         if (!controller.signal.aborted) {
           setLoadingData(false);
@@ -227,7 +229,7 @@ const useReservasi = () => {
   return {
     dataReservasi,
     loadingData,
-    error,
+    loadFailed,
 
     // Search
     searchData,

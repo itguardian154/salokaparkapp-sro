@@ -140,15 +140,25 @@ export const getReservasiDetail = async (
 export const createReservasi = async (
   payload: CreateReservasi,
 ) => {
-  const formData = buildFormData(
-    payload as unknown as Record<string, unknown>,
+  // API menerima lokasi melalui location_id. Nama lokasi dipakai di tampilan.
+  const eventOrders = payload.event_orders.map(
+    ({ serving_location: _servingLocation, attachments, ...order }) => ({
+      ...order,
+      attachments: (attachments ?? []).filter(
+        (attachment): attachment is File => attachment instanceof File,
+      ),
+    }),
   );
+  const formData = buildFormData({ ...payload, event_orders: eventOrders });
 
   const response = await axios.post<ReservasiDetailResponse>(
     reservasiUrl,
     formData,
     {
-      headers: getAuthHeaders(),
+      headers: {
+        ...getAuthHeaders(),
+        "Content-Type": "multipart/form-data",
+      },
     },
   );
 

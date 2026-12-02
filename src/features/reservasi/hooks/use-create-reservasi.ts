@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { toast } from "@/components/ui/toast";
 
 import {
   getInvoices,
@@ -22,6 +23,7 @@ import type {
   CreateReservasi,
   CreateReservasiEventOrder,
 } from "../types/reservasi";
+import { isEventOrderRefundEnabled } from "../utils/reservasi";
 
 export type ReservasiInvoiceDetail = InvoiceDetail & {
   partner_name?: string | null;
@@ -47,13 +49,12 @@ export type EventOrderForm = Omit<
   attachments?: (string | File)[] | null;
 };
 
-const getErrorMessage = (error: unknown) => {
+const getErrorMessage = (error: unknown): string => {
   if (axios.isAxiosError(error)) {
-    return (
-      error.response?.data?.message ||
-      error.response?.data?.error ||
-      error.message
-    );
+    const { message, error: detail } = error.response?.data ?? {};
+    if (typeof message === "string" && message.trim()) return message;
+    if (typeof detail === "string" && detail.trim()) return detail;
+    return error.message;
   }
 
   return error instanceof Error ? error.message : "Terjadi kesalahan.";
@@ -112,8 +113,6 @@ export default function useCreateReservasi() {
   // ==============================
 
   const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
 
   // ==============================
   // LOAD INVOICE
@@ -128,7 +127,6 @@ export default function useCreateReservasi() {
       async () => {
         try {
           setSearchLoading(true);
-          setErrorMessage("");
 
           const keyword = searchInvoice.trim();
 
@@ -136,6 +134,7 @@ export default function useCreateReservasi() {
             {
               page: 1,
               per_page: 10,
+              "filter[has_sales_order]": 0,
               ...(keyword ? { "filter[search]": keyword } : {}),
             },
             controller.signal,
@@ -147,7 +146,11 @@ export default function useCreateReservasi() {
         } catch (error) {
           if (!controller.signal.aborted) {
             setInvoiceResults([]);
-            setErrorMessage(getErrorMessage(error));
+            toast.add({
+              title: "Gagal mencari invoice",
+              description: getErrorMessage(error),
+              type: "error",
+            });
           }
         } finally {
           if (!controller.signal.aborted) {
@@ -193,6 +196,15 @@ export default function useCreateReservasi() {
           department_id: item.department_id,
           department_name: item.department_name,
           description: item.description,
+          ...(item.department_id === "DP013" && {
+            is_refund: isEventOrderRefundEnabled(item.is_refund) ? 1 : 0,
+            refund_amount: item.refund_amount ?? 0,
+            refund_bank_name: item.refund_bank_name ?? null,
+            refund_bank_branch: item.refund_bank_branch ?? null,
+            refund_account_number: item.refund_account_number ?? null,
+            refund_account_name: item.refund_account_name ?? null,
+            refund_account_phone: item.refund_account_phone ?? null,
+          }),
           meal_voucher: item.meal_voucher ?? null,
           voucher_tour_leader: item.voucher_tour_leader ?? null,
           shopping_voucher: Array.isArray(item.shopping_voucher)
@@ -237,8 +249,6 @@ export default function useCreateReservasi() {
     try {
       setInvoiceLoading(true);
       setOpenInvoice(false);
-      setErrorMessage("");
-      setSuccessMessage("");
 
       resetReservasiForm();
 
@@ -249,9 +259,19 @@ export default function useCreateReservasi() {
       setSelectedInvoice(reservasiDetail);
       setSearchInvoice(reservasiDetail.invoice_number ?? "");
 
-      await loadEventOrders(reservasiDetail.id);
+      await loadEventOrders(reservasiDetail.id).catch((error: unknown) => {
+        toast.add({
+          title: "Gagal membuat Event Order",
+          description: getErrorMessage(error),
+          type: "error",
+        });
+      });
     } catch (error) {
-      setErrorMessage(getErrorMessage(error));
+      toast.add({
+        title: "Gagal memuat detail invoice",
+        description: getErrorMessage(error),
+        type: "error",
+      });
     } finally {
       setInvoiceLoading(false);
     }
@@ -268,9 +288,6 @@ export default function useCreateReservasi() {
     setOpenInvoice(false);
 
     resetReservasiForm();
-
-    setErrorMessage("");
-    setSuccessMessage("");
   };
 
   // ==============================
@@ -328,42 +345,32 @@ export default function useCreateReservasi() {
   // ==============================
 
   const handleSubmit = async () => {
-    setErrorMessage("");
-    setSuccessMessage("");
+    if (submitting) return;
 
     if (!selectedInvoice) {
-      setErrorMessage("Silakan pilih invoice terlebih dahulu.");
+      toast.add({ title: "Silakan pilih invoice terlebih dahulu.", type: "warning" });
       return;
     }
 
     if (!arrivalType.trim()) {
-      setErrorMessage("Arrival Type wajib diisi.");
+      toast.add({ title: "Arrival Type wajib diisi.", type: "warning" });
       return;
     }
 
     if (!arrivalTime) {
-      setErrorMessage("Arrival Time wajib diisi.");
+      toast.add({ title: "Arrival Time wajib diisi.", type: "warning" });
       return;
     }
 
     if (eventOrders.length === 0) {
-      setErrorMessage("Minimal harus ada satu Event Order.");
+      toast.add({ title: "Minimal harus ada satu Event Order.", type: "warning" });
       return;
     }
 
     const payload: CreateReservasi = {
       invoice_id: selectedInvoice.id,
 
-      event_orders: eventOrders.map((item) => ({
-        ...item,
-
-        // File tetap berupa objek File.
-        // Service akan mengubahnya menjadi multipart FormData.
-        attachments: (item.attachments ?? []).filter(
-          (attachment): attachment is File =>
-            attachment instanceof File,
-        ),
-      })),
+      event_orders: eventOrders,
 
       access_tour_leader: Number(accessTourLeader) || 0,
       arrival_type: arrivalType,
@@ -375,13 +382,14 @@ export default function useCreateReservasi() {
 
       await createReservasi(payload);
 
-      setSuccessMessage("Reservasi berhasil dibuat.");
-
-      setTimeout(() => {
-        navigate("/reservation");
-      }, 1000);
+      toast.add({ title: "Reservasi berhasil dibuat.", type: "success" });
+      navigate("/reservation");
     } catch (error) {
-      setErrorMessage(getErrorMessage(error));
+      toast.add({
+        title: "Reservasi gagal dibuat",
+        description: getErrorMessage(error),
+        type: "error",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -419,8 +427,6 @@ export default function useCreateReservasi() {
 
     // Submit
     submitting,
-    errorMessage,
-    successMessage,
     handleSubmit,
 
     // Reset

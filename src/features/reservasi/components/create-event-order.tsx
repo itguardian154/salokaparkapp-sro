@@ -3,7 +3,14 @@ import AppModal from "@/components/base-modal";
 import SearchablePopover from "@/components/searchable-popover";
 import DateRangePicker from "@/components/date-range-picker";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
     Select,
@@ -13,15 +20,23 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/components/ui/toast";
 
 import type { Departemen } from "@/features/departemen/types/departemen";
 import type { LokasiPenyajianRecord } from "@/features/master/lokasi-penyajian/types/lokasi-penyajian";
-import type { CreateReservasiEventOrder } from "../types/reservasi";
+import type {
+    CreateReservasiEventOrder,
+    EventOrderAttachment,
+    EventOrderLocation,
+    EventOrderRefund,
+} from "../types/reservasi";
+import { isEventOrderRefundEnabled } from "../utils/reservasi";
 
 import { getMasterLokasiPenyajian } from "@/features/master/lokasi-penyajian/service/lokasi-penyajian-service";
 import { formatDateTime, formatRupiah } from "@/lib/utils";
 
 import { useEffect, useRef, useState } from "react";
+import { ChevronDownIcon } from "lucide-react";
 import { FaSave } from "react-icons/fa";
 import {
     FaDatabase,
@@ -56,6 +71,15 @@ type EventOrderFormData = Omit<
     attachments?: (string | File)[] | null;
 };
 
+type EventOrderInitialData = Omit<
+    EventOrderFormData,
+    "is_refund" | "sub_department_id" | "attachments"
+> & Pick<EventOrderRefund, "is_refund"> & {
+    sub_department_id: string | number | null;
+    location?: EventOrderLocation | null;
+    attachments?: (string | File | EventOrderAttachment)[] | null;
+};
+
 type CreateEventOrderModalProps = {
     open: boolean;
     onClose: () => void;
@@ -63,7 +87,7 @@ type CreateEventOrderModalProps = {
         payload: EventOrderFormData,
         attachments: File[],
     ) => Promise<void>;
-    initialData?: EventOrderFormData | null;
+    initialData?: EventOrderInitialData | null;
     departemenOptions: DepartemenOptions;
     invoiceItems: InvoiceItem[];
     submitting?: boolean;
@@ -168,6 +192,16 @@ const CreateEventOrderModal = ({
     const [selectedDepartemen, setSelectedDepartemen] =
         useState<Departemen | null>(null);
 
+    useEffect(() => {
+        if (open && openDepartemen && departemenError) {
+            toast.add({
+                title: "Gagal memuat departemen",
+                description: departemenError,
+                type: "error",
+            });
+        }
+    }, [open, openDepartemen, departemenError]);
+
     const [selectedInvoiceItemId, setSelectedInvoiceItemId] = useState("");
 
     const [lokasiPenyajianOptions, setLokasiPenyajianOptions] =
@@ -183,7 +217,6 @@ const CreateEventOrderModal = ({
     // Satu state untuk seluruh file attachment.
     const [attachments, setAttachments] = useState<File[]>([]);
 
-    const [attachmentError, setAttachmentError] = useState("");
     const [draggingFiles, setDraggingFiles] = useState(false);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -192,6 +225,9 @@ const CreateEventOrderModal = ({
     const isIR = formData.department_id === "DP005";
     const isFA = formData.department_id === "DP013";
     const isEdit = Boolean(initialData);
+    const selectedLocation = lokasiPenyajianOptions.find(
+        (item) => item.id === formData.location_id,
+    );
 
     const namaKaryawan = localStorage.getItem("namakaryawan") ?? "";
     const departemenPembuat = localStorage.getItem("departemen") ?? "";
@@ -247,6 +283,10 @@ const CreateEventOrderModal = ({
                         "Gagal mengambil lokasi penyajian:",
                         error,
                     );
+                    toast.add({
+                        title: "Gagal memuat lokasi penyajian",
+                        type: "error",
+                    });
                 }
             } finally {
                 if (!controller.signal.aborted) {
@@ -267,13 +307,20 @@ const CreateEventOrderModal = ({
         setDateTime(getCurrentDateTime());
 
         if (initialData) {
+            const { location, ...savedOrder } = initialData;
             const savedFiles = (initialData.attachments ?? []).filter(
                 (item): item is File => item instanceof File,
             );
 
             setFormData({
                 ...EMPTY_FORM,
-                ...initialData,
+                ...savedOrder,
+                sub_department_id: savedOrder.sub_department_id == null
+                    ? null
+                    : String(savedOrder.sub_department_id),
+                location_id: savedOrder.location_id ?? location?.id ?? null,
+                serving_location: location?.name || savedOrder.serving_location,
+                is_refund: isEventOrderRefundEnabled(initialData.is_refund) ? 1 : 0,
                 attachments: savedFiles,
             });
 
@@ -321,7 +368,6 @@ const CreateEventOrderModal = ({
             ]);
         }
 
-        setAttachmentError("");
         setDraggingFiles(false);
     }, [open, initialData]);
 
@@ -338,7 +384,6 @@ const CreateEventOrderModal = ({
         setOpenDepartemen(false);
         setKuponBelanja([]);
         setAttachments([]);
-        setAttachmentError("");
         setDraggingFiles(false);
 
         revokePreviewUrls();
@@ -436,9 +481,11 @@ const CreateEventOrderModal = ({
         );
 
         if (validFiles.length === 0) {
-            setAttachmentError(
-                "Format file harus PDF, JPG, JPEG, atau PNG dengan ukuran maksimal 5 MB.",
-            );
+            toast.add({
+                title: "Lampiran tidak valid",
+                description: "Gunakan PDF, JPG, JPEG, atau PNG dengan ukuran maksimal 5 MB.",
+                type: "warning",
+            });
             return;
         }
 
@@ -456,11 +503,13 @@ const CreateEventOrderModal = ({
         createPreviewUrl(selectedFile);
         setAttachments([selectedFile]);
 
-        setAttachmentError(
-            incoming.length > 1
-                ? "API hanya menerima satu file baru. File pertama yang dipilih akan digunakan."
-                : "",
-        );
+        if (incoming.length > 1) {
+            toast.add({
+                title: "Hanya satu lampiran yang dapat ditambahkan",
+                description: "File pertama yang memenuhi syarat akan digunakan.",
+                type: "warning",
+            });
+        }
     };
 
     const removeAttachment = (file: File) => {
@@ -483,8 +532,16 @@ const CreateEventOrderModal = ({
     const handleSubmit = async () => {
         if (submitting || !formData.department_id) return;
 
+        const isRefund = isFA && formData.is_refund === 1;
         const payload: EventOrderFormData = {
             ...formData,
+            is_refund: isFA ? formData.is_refund ?? 0 : undefined,
+            refund_amount: isFA ? (isRefund ? formData.refund_amount ?? 0 : 0) : undefined,
+            refund_bank_name: isFA ? (isRefund ? formData.refund_bank_name?.trim() || null : null) : undefined,
+            refund_bank_branch: isFA ? (isRefund ? formData.refund_bank_branch?.trim() || null : null) : undefined,
+            refund_account_number: isFA ? (isRefund ? formData.refund_account_number?.trim() || null : null) : undefined,
+            refund_account_name: isFA ? (isRefund ? formData.refund_account_name?.trim() || null : null) : undefined,
+            refund_account_phone: isFA ? (isRefund ? formData.refund_account_phone?.trim() || null : null) : undefined,
             shopping_voucher: kuponBelanja
                 .filter(
                     (item) =>
@@ -506,10 +563,18 @@ const CreateEventOrderModal = ({
 
         try {
             await onSubmit(payload, attachments);
+            toast.add({
+                title: isEdit ? "Perubahan Event Order diterapkan." : "Event Order ditambahkan.",
+                type: "success",
+            });
             clearForm();
             onClose();
-        } catch {
-            // Parent menangani error.
+        } catch (error) {
+            toast.add({
+                title: "Event Order gagal disimpan",
+                description: error instanceof Error ? error.message : undefined,
+                type: "error",
+            });
         }
     };
 
@@ -587,7 +652,9 @@ const CreateEventOrderModal = ({
                             emptyText={
                                 loadingDepartemen
                                     ? "Memuat departemen..."
-                                    : departemenError ?? "Departemen tidak ditemukan"
+                                    : departemenError
+                                        ? "Departemen tidak tersedia"
+                                        : "Departemen tidak ditemukan"
                             }
                         />
                     </Field>
@@ -680,10 +747,15 @@ const CreateEventOrderModal = ({
                             <Field>
                                 <FieldLabel>Tempat Penyajian</FieldLabel>
                                 <Select
-                                    value={formData.serving_location ?? ""}
-                                    onValueChange={(value) =>
-                                        updateField("serving_location", value || null)
-                                    }
+                                    value={formData.location_id}
+                                    onValueChange={(locationId) => {
+                                        const location = lokasiPenyajianOptions.find((item) => item.id === locationId);
+                                        setFormData((current) => ({
+                                            ...current,
+                                            location_id: location?.id ?? null,
+                                            serving_location: location?.name ?? null,
+                                        }));
+                                    }}
                                 >
                                     <SelectTrigger className="w-full">
                                         <SelectValue
@@ -692,11 +764,13 @@ const CreateEventOrderModal = ({
                                                     ? "Memuat lokasi..."
                                                     : "Pilih tempat penyajian"
                                             }
-                                        />
+                                        >
+                                            {selectedLocation?.name || formData.serving_location || undefined}
+                                        </SelectValue>
                                     </SelectTrigger>
                                     <SelectContent>
                                         {lokasiPenyajianOptions.map((item) => (
-                                            <SelectItem key={item.id} value={item.name}>
+                                            <SelectItem key={item.id} value={item.id}>
                                                 {item.name}
                                             </SelectItem>
                                         ))}
@@ -888,6 +962,114 @@ const CreateEventOrderModal = ({
                                     placeholder="Masukkan jumlah"
                                 />
                             </Field>
+
+                            <Field>
+                                <FieldLabel htmlFor="event-order-is-refund">Refund</FieldLabel>
+                                <DropdownMenu modal={false}>
+                                    <DropdownMenuTrigger
+                                        id="event-order-is-refund"
+                                        render={<Button type="button" variant="outline" className="w-full justify-between" />}
+                                    >
+                                        {formData.is_refund === 1 ? "Iya" : "Tidak"}
+                                        <ChevronDownIcon className="size-4 text-muted-foreground" />
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent positionerClassName="z-[100001]">
+                                        <DropdownMenuRadioGroup
+                                            value={formData.is_refund ?? 0}
+                                            onValueChange={(value: 0 | 1) =>
+                                                updateField("is_refund", value)
+                                            }
+                                        >
+                                            <DropdownMenuRadioItem value={1}>Iya</DropdownMenuRadioItem>
+                                            <DropdownMenuRadioItem value={0}>Tidak</DropdownMenuRadioItem>
+                                        </DropdownMenuRadioGroup>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </Field>
+
+                            {formData.is_refund === 1 && (
+                                <>
+                                    <Field>
+                                        <FieldLabel htmlFor="event-order-refund-amount">
+                                            Jumlah Refund (Rp)
+                                        </FieldLabel>
+                                        <Input
+                                            id="event-order-refund-amount"
+                                            type="text"
+                                            inputMode="numeric"
+                                            placeholder="Rp 0"
+                                            value={formData.refund_amount ? formatRupiah(formData.refund_amount) : ""}
+                                            onChange={(event) => {
+                                                const digits = event.target.value.replace(/\D/g, "");
+                                                const amount = Number(digits);
+                                                updateField(
+                                                    "refund_amount",
+                                                    Number.isSafeInteger(amount) ? amount : formData.refund_amount,
+                                                );
+                                            }}
+                                        />
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel htmlFor="refund_bank_name">Nama Bank</FieldLabel>
+                                        <Input
+                                            id="refund_bank_name"
+                                            type="text"
+                                            value={formData.refund_bank_name ?? ""}
+                                            onChange={(event) =>
+                                                updateField("refund_bank_name", event.target.value)
+                                            }
+                                        />
+                                    </Field>
+
+                                    <Field>
+                                        <FieldLabel htmlFor="refund_bank_branch">Cabang Bank</FieldLabel>
+                                        <Input
+                                            id="refund_bank_branch"
+                                            type="text"
+                                            value={formData.refund_bank_branch ?? ""}
+                                            onChange={(event) =>
+                                                updateField("refund_bank_branch", event.target.value)
+                                            }
+                                        />
+                                    </Field>
+
+                                    <Field>
+                                        <FieldLabel htmlFor="refund_account_number">Nomor Rekening</FieldLabel>
+                                        <Input
+                                            id="refund_account_number"
+                                            inputMode="numeric"
+                                            value={formData.refund_account_number ?? ""}
+                                            onChange={(event) =>
+                                                updateField("refund_account_number", event.target.value)
+                                            }
+                                        />
+                                    </Field>
+
+                                    <Field>
+                                        <FieldLabel htmlFor="refund_account_name">Nama Pemilik Rekening</FieldLabel>
+                                        <Input
+                                            id="refund_account_name"
+                                            type="text"
+                                            value={formData.refund_account_name ?? ""}
+                                            onChange={(event) =>
+                                                updateField("refund_account_name", event.target.value)
+                                            }
+                                        />
+                                    </Field>
+
+                                    <Field>
+                                        <FieldLabel htmlFor="refund_account_phone">Nomor Telepon</FieldLabel>
+                                        <Input
+                                            id="refund_account_phone"
+                                            type="tel"
+                                            value={formData.refund_account_phone ?? ""}
+                                            onChange={(event) =>
+                                                updateField("refund_account_phone", event.target.value)
+                                            }
+                                        />
+                                    </Field>
+                                </>
+                            )}
                         </div>
                     )}
 
@@ -952,12 +1134,6 @@ const CreateEventOrderModal = ({
                                 PDF, JPG, JPEG, PNG (Maksimal 5 MB)
                             </span>
                         </button>
-
-                        {attachmentError && (
-                            <FieldDescription className="text-red-600">
-                                {attachmentError}
-                            </FieldDescription>
-                        )}
 
                         {/* FILE ATTACHMENT */}
                         {attachments.map((file) => {

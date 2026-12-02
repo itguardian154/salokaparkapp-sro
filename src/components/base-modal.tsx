@@ -58,14 +58,14 @@ const AppModal: AppModalComponent = ({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-99999 flex items-center justify-center overflow-y-auto bg-black/60 p-4 font-poppins backdrop-blur-sm">
+    <div className="fixed inset-0 z-99999 flex items-center justify-center overflow-hidden bg-black/60 p-4 font-poppins backdrop-blur-sm">
       <div
         className={`
           flex min-h-0 w-full max-w-4xl flex-col
           overflow-hidden rounded-3xl
           bg-slate-50 shadow-2xl
           dark:bg-slate-900
-          max-h-[calc(100dvh-2rem)]
+          max-h-full
           ${className}
         `}
       >
@@ -92,7 +92,7 @@ const AppModal: AppModalComponent = ({
         </div>
 
         {/* CONTENT MODAL */}
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
           {children}
         </div>
 

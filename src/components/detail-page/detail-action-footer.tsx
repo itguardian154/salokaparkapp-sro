@@ -22,6 +22,7 @@ type MobileActionProps = {
   icon?: ReactNode;
   label: ReactNode;
   color?: string;
+  disabled?: boolean;
   onClick?: () => void;
 };
 
@@ -29,11 +30,13 @@ const MobileAction = ({
   icon,
   label,
   color = "bg-sky-600",
+  disabled,
   onClick,
 }: MobileActionProps) => {
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onClick}
       className={`
         flex
@@ -48,8 +51,9 @@ const MobileAction = ({
         shadow-[0_3px_10px_rgba(0,0,0,0.22)]
         transition-transform
         duration-200
-        hover:scale-105
-        active:scale-95
+        enabled:hover:scale-105
+        enabled:active:scale-95
+        disabled:opacity-60
         ${color}
       `}
     >
@@ -288,6 +292,7 @@ export default function DetailActionFooter({
                       <MobileAction
                         icon={action.icon}
                         label={action.label}
+                        disabled={action.disabled}
                         color={
                           action.mobileColor ||
                           "bg-sky-600"

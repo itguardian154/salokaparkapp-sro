@@ -4,7 +4,9 @@ import { useCallback, useState } from "react";
 import {
     createTickets,
     getPrintCandidates,
+    getSalesOrderTickets,
     markTicketsPrinted,
+    resetPrintedStatus,
 } from "../service/tiket-service";
 
 import type {
@@ -74,6 +76,8 @@ export const useTiket = (salesOrderId: number) => {
         loading,
         buatTiket,
         ambilKandidatCetak,
+        ambilDaftarTiket: getSalesOrderTickets,
+        resetStatusCetak: resetPrintedStatus,
         tandaiSudahDicetak,
     };
 };

@@ -4,7 +4,9 @@ import { Building2, Paperclip, ExternalLink } from "lucide-react";
 import { FaPen } from "react-icons/fa6";
 import { Button } from "@/components/ui/button";
 import API_URLS from "@/config/env";
-import { formatTanggal } from "@/lib/utils";
+import { formatRupiah, formatTanggal } from "@/lib/utils";
+import type { EventOrderLocation, EventOrderRefund } from "../types/reservasi";
+import { isEventOrderRefundEnabled } from "../utils/reservasi";
 
 type ShoppingVoucherView = {
     name: string;
@@ -21,7 +23,7 @@ type EventOrderApiAttachment = {
     url: string;
 };
 
-export type EventOrderDisplayData = {
+export type EventOrderDisplayData = EventOrderRefund & {
     id?: number | string;
     department_id: string | number;
     department_name: string | null;
@@ -32,6 +34,7 @@ export type EventOrderDisplayData = {
     serving_type: string | null;
     serving_time: string | null;
     serving_location: string | null;
+    location?: EventOrderLocation | null;
     ticket_print_date: string | null;
     meal_voucher: number | null;
     voucher_tour_leader: number | null;
@@ -261,7 +264,7 @@ const EventOrderContent = ({
                                 <InfoItem label="Jumlah Pax" value={item.quantity} />
                                 <InfoItem label="Jam Penyajian" value={item.serving_time} />
                                 <InfoItem label="Harga" value={item.unit_price} />
-                                <InfoItem label="Tempat Penyajian" value={item.serving_location} />
+                                <InfoItem label="Tempat Penyajian" value={item.location?.name || item.serving_location} />
                                 <InfoItem label="Detail Menu" value={item.product_description} />
                             </div>
                         </div>
@@ -302,31 +305,37 @@ const EventOrderContent = ({
                                 label="Kupon Belanja"
                                 value={
                                     item.shopping_voucher?.length ? (
-                                        <div className="flex flex-col gap-1">
-                                            {item.shopping_voucher.map(
-                                                (voucher, index) => (
-                                                    <div key={index}>
-                                                        {index + 1}. {voucher.name} (
-                                                        {voucher.quantity} x Rp
-                                                        {Number(
-                                                            voucher.pecahan,
-                                                        ).toLocaleString("id-ID")}
-                                                        )
-                                                    </div>
-                                                ),
-                                            )}
-                                        </div>
+                                        <ul className="space-y-2">
+                                            {item.shopping_voucher.map((voucher, index) => (
+                                                <li key={index}>
+                                                    <p className="wrap-break-word">{voucher.name}</p>
+                                                    <p className="text-xs font-normal text-slate-600 dark:text-slate-300">
+                                                        {voucher.quantity} kupon × {formatRupiah(voucher.pecahan)}
+                                                    </p>
+                                                </li>
+                                            ))}
+                                        </ul>
                                     ) : (
                                         "-"
                                     )
                                 }
                             />
-
                             <InfoItem
                                 label="Voucher Tour Leader"
                                 value={item.voucher_tour_leader}
                             />
                         </div>
+                        {isEventOrderRefundEnabled(item.is_refund) && (
+                            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                                <InfoItem label="Refund" value="Iya" />
+                                <InfoItem label="Jumlah Refund" value={formatRupiah(item.refund_amount ?? 0)} />
+                                <InfoItem label="Nama Bank" value={item.refund_bank_name} />
+                                <InfoItem label="Cabang Bank" value={item.refund_bank_branch} />
+                                <InfoItem label="Nomor Rekening" value={item.refund_account_number} />
+                                <InfoItem label="Nama Pemilik Rekening" value={item.refund_account_name} />
+                                <InfoItem label="Nomor Telepon" value={item.refund_account_phone} />
+                            </div>
+                        )}
                     </div>
                 )}
 

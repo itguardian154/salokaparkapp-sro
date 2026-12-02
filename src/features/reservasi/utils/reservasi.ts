@@ -7,7 +7,11 @@ import type {
 } from "@/features/invoice/types/invoice";
 
 import type { ActivityItemData } from "@/components/activity/activity-item";
-import type { ReservasiActivity } from "../types/reservasi";
+import type { EventOrderRefund, ReservasiActivity } from "../types/reservasi";
+
+export const isEventOrderRefundEnabled = (
+    value: EventOrderRefund["is_refund"],
+): boolean => value === true || value === 1 || value === "1";
 
 export const hasValue = (value: unknown): boolean => {
     if (value === null || value === undefined) return false;

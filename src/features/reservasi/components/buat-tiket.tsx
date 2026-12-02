@@ -6,6 +6,7 @@ import AppModal from "@/components/base-modal";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
 
 import { useTiket } from "../hooks/use-tiket";
 
@@ -18,7 +19,7 @@ interface CreateTicketModalProps {
   total_ticket_count: number;
   ticket_printed_count: number;
   ticket_used_count: number;
-  onSuccess: () => void;
+  onSuccess: () => Promise<void>;
 }
 
 const CreateTicketModal = ({
@@ -33,10 +34,11 @@ const CreateTicketModal = ({
   onSuccess,
 }: CreateTicketModalProps) => {
   const [quantity, setQuantity] = useState(String(defaultQuantity));
-  const [error, setError] = useState("");
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const { buatTiket, loading } = useTiket(salesOrderId);
+  const { buatTiket, loading: creating } = useTiket(salesOrderId);
+  const loading = creating || refreshing;
 
   const remainingTickets = Math.max(
     0,
@@ -49,7 +51,6 @@ const CreateTicketModal = ({
   useEffect(() => {
     if (open) {
       setQuantity(String(defaultQuantity));
-      setError("");
       setShowConfirmation(false);
     }
   }, [open, defaultQuantity]);
@@ -57,7 +58,6 @@ const CreateTicketModal = ({
   // CLEAR FORM
   const clearForm = () => {
     setQuantity(String(defaultQuantity));
-    setError("");
     setShowConfirmation(false);
   };
 
@@ -74,18 +74,19 @@ const CreateTicketModal = ({
     if (loading) return;
 
     if (!Number.isInteger(parsedQuantity) || parsedQuantity <= 0) {
-      setError("Jumlah tiket harus berupa angka bulat lebih dari 0.");
+      toast.add({ title: "Jumlah tiket harus berupa angka bulat lebih dari 0.", type: "warning" });
       return;
     }
 
     if (parsedQuantity > remainingTickets) {
-      setError(
-        `Jumlah tiket melebihi sisa tiket yang dapat dibuat (${remainingTickets.toLocaleString("id-ID")} tiket).`,
-      );
+      toast.add({
+        title: "Jumlah tiket melebihi batas",
+        description: `Sisa tiket yang dapat dibuat: ${remainingTickets.toLocaleString("id-ID")} tiket.`,
+        type: "warning",
+      });
       return;
     }
 
-    setError("");
     setShowConfirmation(true);
   };
 
@@ -96,22 +97,33 @@ const CreateTicketModal = ({
     try {
       const response = await buatTiket(parsedQuantity);
 
-      if (response?.data?.sales_order_id) {
-        clearForm();
-        onClose();
-        onSuccess();
-      } else {
-        setShowConfirmation(false);
-        setError(response?.message || "Gagal membuat tiket.");
+      if (!response?.data?.sales_order_id) {
+        throw new Error(response?.message || "Pembuatan tiket belum terkonfirmasi.");
       }
     } catch (err) {
       setShowConfirmation(false);
+      toast.add({
+        title: "Gagal membuat tiket",
+        description: err instanceof Error ? err.message : undefined,
+        type: "error",
+      });
+      return;
+    }
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Terjadi kesalahan saat membuat tiket.",
-      );
+    toast.add({ title: "Tiket berhasil dibuat.", type: "success" });
+    setRefreshing(true);
+    try {
+      await onSuccess();
+    } catch {
+      toast.add({
+        title: "Gagal memperbarui detail reservasi",
+        description: "Muat ulang halaman untuk melihat jumlah tiket terbaru sebelum membuat tiket lagi.",
+        type: "error",
+      });
+    } finally {
+      setRefreshing(false);
+      clearForm();
+      onClose();
     }
   };
 
@@ -203,10 +215,7 @@ const CreateTicketModal = ({
                 placeholder="Masukkan jumlah tiket"
                 value={quantity}
                 disabled={loading}
-                onChange={(event) => {
-                  setQuantity(event.target.value);
-                  setError("");
-                }}
+                onChange={(event) => setQuantity(event.target.value)}
               />
 
               <p className="text-xs text-muted-foreground">
@@ -216,12 +225,6 @@ const CreateTicketModal = ({
                   {remainingTickets.toLocaleString("id-ID")}
                 </span>
               </p>
-
-              {error && (
-                <p role="alert" className="text-sm text-red-500">
-                  {error}
-                </p>
-              )}
             </Field>
           </AppModal.Section>
         </div>

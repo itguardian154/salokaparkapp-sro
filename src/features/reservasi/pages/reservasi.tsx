@@ -108,7 +108,7 @@ export default function ReservasiPage() {
   const {
     dataReservasi,
     loadingData,
-    error,
+    loadFailed,
     searchData,
     setSearchData,
     statusFilter,
@@ -481,26 +481,23 @@ export default function ReservasiPage() {
           </div>
 
           <div className="hidden min-h-0 min-w-0 flex-1 flex-col md:flex">
-            {error && (
-              <p role="alert" className="px-4 py-3 text-sm text-red-600">
-                {error}
+            {loadFailed ? (
+              <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+                Daftar reservasi tidak tersedia.
               </p>
+            ) : (
+              <DataTable
+                table={table}
+                loading={loadingData}
+                cellClassName="px-3 py-2"
+              />
             )}
-
-            <DataTable
-              table={table}
-              loading={loadingData}
-              cellClassName="px-3 py-2"
-            />
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto p-3 scrollbar-thin scrollbar-thumb-slate-300/60 scrollbar-track-transparent hover:scrollbar-thumb-slate-400 dark:scrollbar-thumb-slate-700 md:hidden">
-            {error ? (
-              <p
-                role="alert"
-                className="px-2 py-4 text-center text-sm text-red-600"
-              >
-                {error}
+            {loadFailed ? (
+              <p className="px-2 py-8 text-center text-sm text-muted-foreground">
+                Daftar reservasi tidak tersedia.
               </p>
             ) : loadingData ? (
               <p className="px-2 py-8 text-center text-sm text-slate-500">

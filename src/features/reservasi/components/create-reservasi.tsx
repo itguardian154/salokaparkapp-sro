@@ -225,8 +225,6 @@ export default function CreateReservasi() {
     handleCloseEventOrderModal,
 
     submitting,
-    errorMessage,
-    successMessage,
     handleSubmit,
   } = useCreateReservasi();
 
@@ -253,10 +251,10 @@ export default function CreateReservasi() {
   const actions: DetailAction[] = [
     {
       id: "save",
-      label: submitting ? "Menyimpan..." : "Simpan Reservasi",
+      label: submitting ? "Memproses..." : "Save",
       icon: <FaSave size={15} />,
-      variant: "primer",
-      mobileColor: "bg-primer-60",
+      variant: "success",
+      mobileColor: "bg-green-600",
       position: "right",
       disabled:
         submitting ||
@@ -279,20 +277,6 @@ export default function CreateReservasi() {
       onClose={() => navigate("/reservation")}
       footer={<DetailActionFooter actions={actions} />}
     >
-      {/* NOTIFICATION */}
-
-      {errorMessage && (
-        <div className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
-          {errorMessage}
-        </div>
-      )}
-
-      {successMessage && (
-        <div className="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/20 dark:text-emerald-300">
-          {successMessage}
-        </div>
-      )}
-
       {/* PILIH INVOICE */}
 
       <DetailSection

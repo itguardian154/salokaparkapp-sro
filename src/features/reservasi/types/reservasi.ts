@@ -111,7 +111,17 @@ export type GenerateReservasiEventOrderResponse = {
     event_orders: GenerateReservasiEventOrder[];
 };
 
-export type GenerateReservasiEventOrder = {
+export type EventOrderRefund = {
+    is_refund?: boolean | 0 | 1 | "0" | "1" | null;
+    refund_amount?: number;
+    refund_bank_name?: string | null;
+    refund_bank_branch?: string | null;
+    refund_account_number?: string | null;
+    refund_account_name?: string | null;
+    refund_account_phone?: string | null;
+};
+
+export type GenerateReservasiEventOrder = EventOrderRefund & {
     department_id: string;
     department_name: string;
     description: string;
@@ -145,7 +155,8 @@ export type ShoppingVoucher = {
 // CREATE EVENT ORDER
 // ==============================
 
-export type CreateReservasiEventOrder = {
+export type CreateReservasiEventOrder = Omit<EventOrderRefund, "is_refund"> & {
+    is_refund?: 0 | 1;
     department_id: string;
     department_name: string;
     sub_department_id: string | null;
@@ -186,7 +197,7 @@ export type CreateReservasiEventOrder = {
 // EDIT EVENT ORDER
 // ==============================
 
-export type EditReservasiEventOrder = {
+export type EditReservasiEventOrder = EventOrderRefund & {
     department_id: string;
     department_name: string;
     sub_department_id: string | null;
@@ -264,7 +275,12 @@ export type EventOrderAttachment = {
 // RESERVASI DETAIL EVENT ORDER
 // ==============================
 
-export type ReservasiDetailEO = {
+export type EventOrderLocation = {
+    id: number;
+    name: string;
+};
+
+export type ReservasiDetailEO = EventOrderRefund & {
     id: number;
     sales_order_id: number;
 
@@ -278,6 +294,7 @@ export type ReservasiDetailEO = {
 
     location_id: number | null;
     location_detail: string | null;
+    location?: EventOrderLocation | null;
 
     product_id: number | null;
     product_code: string | null;
