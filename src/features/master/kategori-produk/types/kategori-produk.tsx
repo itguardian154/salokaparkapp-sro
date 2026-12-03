@@ -6,7 +6,14 @@ export type KategoriProdukRecord = {
   updated_at: string;
 };
 
-export type KategoriProdukDetail = KategoriProdukRecord;
+export type KategoriProdukFlags = {
+  is_ticket: boolean;
+  is_food_beverage: boolean;
+  is_retail_merchandise: boolean;
+};
+
+export type KategoriProdukDetail = KategoriProdukRecord &
+  Partial<KategoriProdukFlags>;
 export type KategoriProdukDetailResponse = {
   data: KategoriProdukDetail;
 };
@@ -56,13 +63,10 @@ export type KategoriProdukQueryParams = {
 };
 
 
-export type CreateKategoriProdukPayload = {
+export type CreateKategoriProdukPayload = KategoriProdukFlags & {
   name: string;
   is_active: boolean;
 };
 
 
-export type UpdateKategoriProdukPayload = {
-  name: string;
-  is_active: boolean;
-};
+export type UpdateKategoriProdukPayload = CreateKategoriProdukPayload;

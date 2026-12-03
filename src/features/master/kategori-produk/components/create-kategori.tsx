@@ -8,8 +8,10 @@ import type { CreateKategoriProdukPayload } from "../types/kategori-produk";
 import { useState } from "react";
 import {
   createKategoriProdukFormSchema,
+  defaultKategoriProdukFlags,
   type CreateKategoriProdukFormValues,
 } from "../schemas/create-kategori-schema";
+import { KategoriProdukFlagsFields } from "./kategori-produk-flags";
 
 type CreateMasterProps = {
   open: boolean;
@@ -32,6 +34,7 @@ const CreateMasterKategoriProduk = ({
 }: CreateMasterProps) => {
   const [formData, setFormData] = useState<KategoriProdukFormData>({
     name: "",
+    ...defaultKategoriProdukFlags,
   });
 
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>(
@@ -41,6 +44,7 @@ const CreateMasterKategoriProduk = ({
   const clearForm = () => {
     setFormData({
       name: "",
+      ...defaultKategoriProdukFlags,
     });
     setValidationErrors({});
   };
@@ -53,9 +57,7 @@ const CreateMasterKategoriProduk = ({
   const handleSubmit = async () => {
     if (submitting) return;
 
-    const validation = createKategoriProdukFormSchema.safeParse({
-      name: formData.name,
-    });
+    const validation = createKategoriProdukFormSchema.safeParse(formData);
 
     if (!validation.success) {
       const nextErrors: ValidationErrors = {};
@@ -69,7 +71,7 @@ const CreateMasterKategoriProduk = ({
 
     setValidationErrors({});
     const payload: CreateKategoriProdukPayload = {
-      name: validation.data.name,
+      ...validation.data,
       is_active: true,
     };
 
@@ -125,6 +127,12 @@ const CreateMasterKategoriProduk = ({
             </p>
           )}
         </Field>
+        <KategoriProdukFlagsFields
+          value={formData}
+          onChange={(name, checked) =>
+            setFormData((current) => ({ ...current, [name]: checked }))
+          }
+        />
       </AppModal.Section>
     </AppModal>
   );

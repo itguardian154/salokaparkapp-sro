@@ -102,7 +102,11 @@ export function getMasterProdukColumns(
         <div className="flex items-center justify-center">
           <DropdownActions
             onDetail={() => onDetail(row.original)}
-            onEdit={canEdit ? () => onEdit(row.original) : undefined}
+            onEdit={
+              canEdit && row.original.status?.toLowerCase() === "draft"
+                ? () => onEdit(row.original)
+                : undefined
+            }
           />
         </div>
       ),

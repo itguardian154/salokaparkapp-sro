@@ -16,7 +16,6 @@ export type CreateProdukPayload = {
   department_owners: { department_id: string; department_name: string }[];
   day_type: string;
   min_qty: number;
-  is_ticket: boolean;
   is_active: boolean;
 };
 
@@ -27,7 +26,6 @@ export type UpdateProdukPayload = {
   price: number;
   department_owners: { department_id: string; department_name: string }[];
   day_type: string;
-  is_ticket: boolean;
   is_active: boolean;
 };
 
@@ -35,7 +33,7 @@ export type ProdukRecord = {
   id: number;
   name: string;
   product_category_id?: number | null;
-  product_category?: { id: number; name: string } | null;
+  category?: { id: number; name: string } | null;
   reference?: string | null;
   reference_file?: ProdukReferenceFile | string | null;
   department_owner?: ProdukDepartmentOwner[] | null;
@@ -151,7 +149,7 @@ export type ProdukListResponse = {
 
 export type ProdukFilter = {
   department_id: string;
-  product_category_id: string;
+  category_id: string;
   status: string;
   is_active: string;
 };
@@ -165,7 +163,7 @@ export type ProdukQueryParams = {
   per_page: number;
   "filter[search]"?: string;
   "filter[department_id]"?: string;
-  "filter[product_category_id]"?: string;
+  "filter[category_id]"?: string;
   "filter[is_active]"?: string;
   "filter[status]"?: string;
 };

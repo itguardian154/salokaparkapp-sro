@@ -49,7 +49,6 @@ type EditProdukFormData = {
   price: string;
   day_type: string;
   is_active: boolean;
-  is_ticket: boolean;
   department_owners: SelectedDepartment[];
   product_category_id: number | null;
 };
@@ -85,7 +84,6 @@ const EditMasterProduk = ({
     price: "",
     day_type: "",
     is_active: true,
-    is_ticket: false,
     department_owners: [],
     product_category_id: null,
   });
@@ -109,9 +107,8 @@ const EditMasterProduk = ({
       price: Number.isFinite(price) ? String(Math.trunc(price)) : "",
       day_type: produk.day_type,
       is_active: produk.is_active,
-      is_ticket: produk.is_ticket,
       product_category_id:
-        produk.product_category_id ?? produk.product_category?.id ?? null,
+        produk.product_category_id ?? produk.category?.id ?? null,
       department_owners: (produk.department_owner ?? []).map((owner) => ({
         id: owner.department_id,
         name: owner.department_name,
@@ -133,7 +130,6 @@ const EditMasterProduk = ({
       price: "",
       day_type: "",
       is_active: true,
-      is_ticket: false,
       department_owners: [],
       product_category_id: null,
     });
@@ -154,7 +150,6 @@ const EditMasterProduk = ({
       product_category_id: formData.product_category_id ?? 0,
       price: formData.price,
       typeDay: formData.day_type,
-      is_ticket: formData.is_ticket,
       department_owners: formData.department_owners,
     });
 
@@ -179,7 +174,6 @@ const EditMasterProduk = ({
         department_name: owner.name,
       })),
       day_type: formData.day_type,
-      is_ticket: formData.is_ticket,
       is_active: formData.is_active,
     };
 
@@ -283,7 +277,7 @@ const EditMasterProduk = ({
                   kategoriProduk.find(
                     (kategori) => kategori.id === formData.product_category_id,
                   )?.name ??
-                  produk.product_category?.name ??
+                  produk.category?.name ??
                   null
                 }
                 selectedKey={
@@ -316,31 +310,6 @@ const EditMasterProduk = ({
                   {validationErrors.product_category_id}
                 </p>
               )}
-            </Field>
-            <Field>
-              <FieldLabel>
-                Apakah ini produk tiket?{" "}
-                <span className="text-xs text-red-500">*</span>
-              </FieldLabel>
-              <Select
-                value={String(formData.is_ticket)}
-                onValueChange={(value) =>
-                  setFormData((current) => ({
-                    ...current,
-                    is_ticket: value === "true",
-                  }))
-                }
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue>
-                    {formData.is_ticket ? "Ya" : "Tidak"}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent align="start" alignItemWithTrigger={false}>
-                  <SelectItem value="true">Ya</SelectItem>
-                  <SelectItem value="false">Tidak</SelectItem>
-                </SelectContent>
-              </Select>
             </Field>
 
             <Field>

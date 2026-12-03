@@ -33,7 +33,6 @@ type ProdukFormData = Pick<
   "name" | "price" | "typeDay"
 > & {
   description: string;
-  is_ticket: boolean | null;
 };
 
 type CreateMasterProps = {
@@ -76,7 +75,6 @@ const CreateMasterProduk = ({
     description: "",
     price: "",
     typeDay: "",
-    is_ticket: null,
   });
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>(
     {},
@@ -151,7 +149,6 @@ const CreateMasterProduk = ({
       description: "",
       price: "",
       typeDay: "",
-      is_ticket: null,
     });
     setSelectedKategoriProduk(null);
     setOpenKategoriProduk(false);
@@ -180,7 +177,6 @@ const CreateMasterProduk = ({
       product_category_id: selectedKategoriProduk?.id ?? 0,
       price: formData.price,
       typeDay: formData.typeDay,
-      is_ticket: formData.is_ticket,
       department_owners: selectedDepartemen,
     });
 
@@ -206,7 +202,6 @@ const CreateMasterProduk = ({
       })),
       day_type: validation.data.typeDay,
       min_qty: 1,
-      is_ticket: validation.data.is_ticket,
       is_active: false,
     };
 
@@ -293,47 +288,6 @@ const CreateMasterProduk = ({
             {validationErrors.product_category_id && (
               <p role="alert" className="text-sm text-red-500">
                 {validationErrors.product_category_id}
-              </p>
-            )}
-          </Field>
-
-          <Field>
-            <FieldLabel>Apakah ini produk tiket ? <span className="text-xs text-red-500">*</span></FieldLabel>
-
-            <Select
-              value={formData.is_ticket === null ? "" : String(formData.is_ticket)}
-              onValueChange={(selectedValue) => {
-                const value = selectedValue === "true"
-                  ? true
-                  : selectedValue === "false"
-                    ? false
-                    : null;
-                setFormData((current) => ({ ...current, is_ticket: value }));
-                if (value !== null) {
-                  setValidationErrors((current) => ({
-                    ...current,
-                    is_ticket: undefined,
-                  }));
-                }
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Pilih status tiket">
-                  {formData.is_ticket === null
-                    ? undefined
-                    : formData.is_ticket
-                      ? "Ya"
-                      : "Tidak"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align="start" alignItemWithTrigger={false}>
-                <SelectItem value="true">Ya</SelectItem>
-                <SelectItem value="false">Tidak</SelectItem>
-              </SelectContent>
-            </Select>
-            {validationErrors.is_ticket && (
-              <p role="alert" className="text-sm text-red-500">
-                {validationErrors.is_ticket}
               </p>
             )}
           </Field>

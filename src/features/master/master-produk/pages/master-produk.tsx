@@ -155,7 +155,7 @@ export default function MasterProdukPage() {
       filter: {
         ...current.filter,
         department_id: "",
-        product_category_id: "",
+        category_id: "",
         status: "",
         is_active: "",
       },
@@ -357,7 +357,7 @@ export default function MasterProdukPage() {
                   onSearchChange={setSearchData}
                   active={Boolean(
                     filterData.filter.department_id ||
-                    filterData.filter.product_category_id ||
+                    filterData.filter.category_id ||
                     filterData.filter.status ||
                     filterData.filter.is_active,
                   )}
@@ -426,7 +426,7 @@ export default function MasterProdukPage() {
                             ...current,
                             filter: {
                               ...current.filter,
-                              product_category_id: kategori
+                              category_id: kategori
                                 ? String(kategori.id)
                                 : "",
                             },

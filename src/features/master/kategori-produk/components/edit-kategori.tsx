@@ -16,7 +16,11 @@ import type {
   KategoriProdukDetail,
   UpdateKategoriProdukPayload,
 } from "../types/kategori-produk";
-import { createKategoriProdukFormSchema } from "../schemas/create-kategori-schema";
+import {
+  createKategoriProdukFormSchema,
+  defaultKategoriProdukFlags,
+} from "../schemas/create-kategori-schema";
+import { KategoriProdukFlagsFields } from "./kategori-produk-flags";
 
 type EditMasterProps = {
   open: boolean;
@@ -41,12 +45,18 @@ const EditMasterKategoriProduk = ({
 }: EditMasterProps) => {
   const [name, setName] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [flags, setFlags] = useState(defaultKategoriProdukFlags);
   const [nameError, setNameError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !produk) return;
     setName(produk.name);
     setIsActive(produk.is_active);
+    setFlags({
+      is_ticket: produk.is_ticket ?? false,
+      is_food_beverage: produk.is_food_beverage ?? false,
+      is_retail_merchandise: produk.is_retail_merchandise ?? false,
+    });
     setNameError(null);
   }, [open, produk]);
 
@@ -54,7 +64,7 @@ const EditMasterKategoriProduk = ({
     event.preventDefault();
     if (submitting || !produk) return;
 
-    const validation = createKategoriProdukFormSchema.safeParse({ name });
+    const validation = createKategoriProdukFormSchema.safeParse({ name, ...flags });
     if (!validation.success) {
       setNameError(
         validation.error.issues[0]?.message ?? "Nama kategori tidak valid.",
@@ -64,7 +74,7 @@ const EditMasterKategoriProduk = ({
 
     setNameError(null);
     try {
-      await onSubmit({ name: validation.data.name, is_active: isActive });
+      await onSubmit({ ...validation.data, is_active: isActive });
     } catch {
       // Parent menampilkan pesan gagal dan mempertahankan nilai form.
     }
@@ -141,6 +151,13 @@ const EditMasterKategoriProduk = ({
                   </SelectContent>
                 </Select>
               </Field>
+
+              <KategoriProdukFlagsFields
+                value={flags}
+                onChange={(name, checked) =>
+                  setFlags((current) => ({ ...current, [name]: checked }))
+                }
+              />
 
               {submitError && (
                 <p role="alert" className="text-sm text-red-600">

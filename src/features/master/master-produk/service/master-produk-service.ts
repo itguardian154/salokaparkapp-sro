@@ -34,7 +34,6 @@ export const createMasterProduk = async (
   formData.append("day_type", payload.day_type);
   formData.append("min_qty", String(payload.min_qty));
   // Laravel menerima boolean multipart sebagai 1/0; teks "true"/"false" ditolak.
-  formData.append("is_ticket", payload.is_ticket ? "1" : "0");
   formData.append("is_active", payload.is_active ? "1" : "0");
   payload.department_owners.forEach((owner, index) => {
     formData.append(
@@ -78,7 +77,6 @@ export const updateMasterProduk = async (
   formData.append("price", String(payload.price));
   formData.append("day_type", payload.day_type);
   // Laravel menerima boolean multipart sebagai 1/0; teks "true"/"false" ditolak.
-  formData.append("is_ticket", payload.is_ticket ? "1" : "0");
   formData.append("is_active", payload.is_active ? "1" : "0");
   payload.department_owners.forEach((owner, index) => {
     formData.append(

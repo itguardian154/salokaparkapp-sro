@@ -2052,6 +2052,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                           : (agentsError ?? "Agen tidak ditemukan.")
                       }
                       debounceDelay={500}
+                      disabled={approvalStatus !== "draft" && mode === "detail"}
                     />
                     {renderValidationError("travelAgent")}
                   </Field>
@@ -2496,6 +2497,9 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                       manualEntry={isCustomerManualEntrySegment}
                       existingOnly={isTravelSegment}
                       hideClearButton={mode === "detail"}
+                      searchButtonDisabled={
+                        approvalStatus !== "draft" && mode === "detail"
+                      }
                       inputDisabled={
                         isEducationSegment &&
                         !isEducationNameReady &&

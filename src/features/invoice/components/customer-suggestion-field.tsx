@@ -20,6 +20,7 @@ type CustomerSuggestionFieldProps = {
   inputDisabled?: boolean;
   hideClearButton?: boolean;
   searchEnabled?: boolean;
+  searchButtonDisabled?: boolean;
   placeholder?: string;
 };
 
@@ -37,6 +38,7 @@ export default function CustomerSuggestionField({
   inputDisabled = false,
   hideClearButton = false,
   searchEnabled = true,
+  searchButtonDisabled = false,
   placeholder,
 }: CustomerSuggestionFieldProps) {
   const [open, setOpen] = useState(false);
@@ -213,12 +215,13 @@ export default function CustomerSuggestionField({
           {searchEnabled && (
             <button
               type="button"
+              disabled={searchButtonDisabled}
               onClick={() => {
                 setExistingSearch("");
                 setSearchExistingMode(true);
                 setOpen(true);
               }}
-              className="customer-search-button absolute right-1 top-1/2 z-10 inline-flex h-7 w-auto min-h-0 -translate-y-1/2 items-center justify-center gap-1 rounded-md bg-emerald-50 px-2 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900"
+              className="customer-search-button absolute right-1 top-1/2 z-10 inline-flex h-7 w-auto min-h-0 -translate-y-1/2 items-center justify-center gap-1 rounded-md bg-emerald-50 px-2 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900"
             >
               <Search className="h-3 w-3" />
               <span className="hidden md:inline">Cari Group</span>

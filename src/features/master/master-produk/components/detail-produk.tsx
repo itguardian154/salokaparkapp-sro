@@ -213,7 +213,7 @@ const DetailMasterProduk = ({
                     <InfoItem label="Nama Produk" value={produk.name} />
                     <InfoItem
                       label="Kategori Produk"
-                      value={produk.product_category?.name ?? "-"}
+                      value={produk.category?.name ?? "-"}
                     />
                     <InfoItem
                       label="Harga"
@@ -234,10 +234,6 @@ const DetailMasterProduk = ({
                     />
                     <InfoItem label="Tipe Hari" value={produk.day_type} />
 
-                    <InfoItem
-                      label="Jenis Produk"
-                      value={produk.is_ticket ? "Tiket" : "Non-tiket"}
-                    />
                   </div>
 
                   <div className="grid grid-cols-1 gap-5 border-t border-slate-200 pt-5 dark:border-slate-700 sm:grid-cols-2 lg:grid-cols-1 lg:border-l lg:border-t-0 lg:py-0 lg:pl-6">

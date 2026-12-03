@@ -16,7 +16,7 @@ const useMasterProduk = () => {
   const [filterData, setFilterData] = useState<ProdukFilters>({
     filter: {
       department_id: "",
-      product_category_id: "",
+      category_id: "",
       status: "",
       is_active: "",
     },
@@ -57,9 +57,8 @@ const useMasterProduk = () => {
           ...(filterData.filter.department_id && {
             "filter[department_id]": filterData.filter.department_id,
           }),
-          ...(filterData.filter.product_category_id && {
-            "filter[product_category_id]":
-              filterData.filter.product_category_id,
+          ...(filterData.filter.category_id && {
+            "filter[category_id]": filterData.filter.category_id,
           }),
           ...(filterData.filter.is_active && {
             "filter[is_active]":
