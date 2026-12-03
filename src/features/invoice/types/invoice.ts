@@ -64,6 +64,7 @@ export type InvoiceListParams = {
 };
 
 export type InvoiceDetailItem = {
+  category_id?: number | null;
   id: number;
   product_id: number | null;
   product_name: string;

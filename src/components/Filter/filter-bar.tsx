@@ -16,6 +16,7 @@ type FilterBarProps = {
   debounceDelay?: number;
   placeholder?: string;
   active?: boolean;
+  filterPanelClassName?: string;
   children?: ReactNode;
   onReset?: () => void;
 };
@@ -26,6 +27,7 @@ export default function FilterBar({
   debounceDelay = 600,
   placeholder = "Cari data disini...",
   active = false,
+  filterPanelClassName = "lg:w-150",
   children,
   onReset,
 }: FilterBarProps) {
@@ -84,6 +86,7 @@ export default function FilterBar({
         {hasFilter ? (
           <Popover>
             <PopoverTrigger
+              aria-label={active ? "Buka filter aktif" : "Buka filter"}
               className="
                   absolute
                   right-1
@@ -105,7 +108,7 @@ export default function FilterBar({
                   focus:ring-primer-80/30
                 "
             >
-                <FaFilter className="h-3.5 w-3.5" />
+                <FaFilter className="h-3.5 w-3.5" aria-hidden="true" />
 
                 {active && (
                   <span
@@ -127,14 +130,14 @@ export default function FilterBar({
             <PopoverContent
               align="end"
               sideOffset={10}
-              className="
-              lg:w-150
+              className={`
+              ${filterPanelClassName}
               rounded-2xl
               p-4
               space-y-1
               bg-white
               dark:bg-slate-700
-            "
+            `}
           >
             {children}
 

@@ -1,6 +1,7 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
+import { toast } from "@/components/ui/toast";
 
 import { getReservasiDetail } from "../service/reservasi-service";
 
@@ -26,12 +27,19 @@ export type ReservasiDetailView = Omit<ReservasiDetail, "payments"> & {
 export const useDetailReservasi = (id?: string) => {
     const [detail, setDetail] = useState<ReservasiDetailView | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+
+    const refreshDetail = useCallback(async (signal?: AbortSignal) => {
+        if (!id) throw new Error("ID reservasi tidak ditemukan.");
+
+        const response = await getReservasiDetail(id, signal);
+        if (!signal?.aborted) {
+            setDetail(response as ReservasiDetailView);
+        }
+    }, [id]);
 
     useEffect(() => {
         if (!id) {
             setDetail(null);
-            setError("ID reservasi tidak ditemukan.");
             setLoading(false);
             return;
         }
@@ -41,14 +49,8 @@ export const useDetailReservasi = (id?: string) => {
         const fetchDetail = async () => {
             try {
                 setLoading(true);
-                setError("");
-
-                const response = await getReservasiDetail(
-                    id,
-                    controller.signal,
-                );
-
-                setDetail(response as ReservasiDetailView);
+                setDetail(null);
+                await refreshDetail(controller.signal);
             } catch (err) {
                 if (axios.isCancel(err) || controller.signal.aborted) {
                     return;
@@ -56,18 +58,14 @@ export const useDetailReservasi = (id?: string) => {
 
                 console.error("Gagal mengambil detail reservasi:", err);
 
-                if (axios.isAxiosError(err)) {
-                    setError(
-                        err.response?.data?.message ??
-                            "Gagal mengambil detail reservasi.",
-                    );
-                } else if (err instanceof Error) {
-                    setError(err.message);
-                } else {
-                    setError(
-                        "Terjadi kesalahan saat mengambil detail reservasi.",
-                    );
-                }
+                const message = axios.isAxiosError(err) ? err.response?.data?.message : undefined;
+                toast.add({
+                    title: "Gagal memuat detail reservasi",
+                    description: typeof message === "string"
+                        ? message
+                        : err instanceof Error ? err.message : undefined,
+                    type: "error",
+                });
             } finally {
                 if (!controller.signal.aborted) {
                     setLoading(false);
@@ -80,12 +78,12 @@ export const useDetailReservasi = (id?: string) => {
         return () => {
             controller.abort();
         };
-    }, [id]);
+    }, [id, refreshDetail]);
 
     return {
         detail,
         setDetail,
         loading,
-        error,
+        refreshDetail,
     };
 };

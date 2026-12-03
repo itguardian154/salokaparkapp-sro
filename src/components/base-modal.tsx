@@ -66,7 +66,7 @@ const AppModal: AppModalComponent = ({
           overflow-hidden rounded-3xl
           bg-slate-50 shadow-2xl
           dark:bg-slate-900
-          max-h-[calc(100dvh-2rem)]
+          max-h-full
           ${className}
         `}
       >
@@ -93,7 +93,7 @@ const AppModal: AppModalComponent = ({
         </div>
 
         {/* CONTENT MODAL */}
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
           {children}
         </div>
 

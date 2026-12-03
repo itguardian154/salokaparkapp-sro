@@ -111,7 +111,18 @@ export type GenerateReservasiEventOrderResponse = {
     event_orders: GenerateReservasiEventOrder[];
 };
 
-export type GenerateReservasiEventOrder = {
+export type EventOrderRefund = {
+    is_refund?: boolean | 0 | 1 | "0" | "1" | null;
+    refund_amount?: number;
+    refund_description?: string | null;
+    refund_bank_name?: string | null;
+    refund_bank_branch?: string | null;
+    refund_account_number?: string | null;
+    refund_account_name?: string | null;
+    refund_account_phone?: string | null;
+};
+
+export type GenerateReservasiEventOrder = EventOrderRefund & {
     department_id: string;
     department_name: string;
     description: string;
@@ -121,9 +132,15 @@ export type GenerateReservasiEventOrder = {
     shopping_voucher?: number | null;
 
     product_id?: number | null;
+    product_code?: string | null;
+    product_description?: string | null;
     quantity?: string | number | null;
     unit_price?: string | number | null;
     total_price?: string | number | null;
+    serving_locations?: EventOrderServingAllocation[];
+    location_id?: number | null;
+    location_detail?: string | null;
+    serving_type_id?: number | null;
 
     attachments?: string[] | null;
 
@@ -145,7 +162,18 @@ export type ShoppingVoucher = {
 // CREATE EVENT ORDER
 // ==============================
 
-export type CreateReservasiEventOrder = {
+export type EventOrderPackageRequest = {
+    id: number | string;
+    name: string;
+    time: string;
+    servingType: string;
+    locationId: number | null;
+    locationName: string;
+    description: string;
+};
+
+export type CreateReservasiEventOrder = Omit<EventOrderRefund, "is_refund"> & {
+    is_refund?: 0 | 1;
     department_id: string;
     department_name: string;
     sub_department_id: string | null;
@@ -172,6 +200,7 @@ export type CreateReservasiEventOrder = {
     serving_time: string | null;
     serving_location: string | null;
     serving_type: string | null;
+    serving_locations?: EventOrderServingAllocation[] | null;
 
     start_at: string | null;
     end_at: string | null;
@@ -186,7 +215,7 @@ export type CreateReservasiEventOrder = {
 // EDIT EVENT ORDER
 // ==============================
 
-export type EditReservasiEventOrder = {
+export type EditReservasiEventOrder = EventOrderRefund & {
     department_id: string;
     department_name: string;
     sub_department_id: string | null;
@@ -226,6 +255,7 @@ export type EditReservasiEventOrder = {
 // ==============================
 
 export type ReservasiItem = {
+    category_id?: number | null;
     id: number;
     invoice_item_id: number;
     product_id: number;
@@ -264,7 +294,31 @@ export type EventOrderAttachment = {
 // RESERVASI DETAIL EVENT ORDER
 // ==============================
 
-export type ReservasiDetailEO = {
+export type EventOrderLocation = {
+    id: number;
+    name: string;
+};
+
+export type FoodServingType = {
+    id: number;
+    name: string;
+};
+
+export type EventOrderServingAllocation = {
+    location_id: number | null;
+    location_detail: string | null;
+    quantity: number | string;
+    serving_type_id: number | null;
+    location?: EventOrderLocation | null;
+    serving_type?: { name: string } | null;
+};
+
+export type EventOrderServingUpdate = {
+    orderIndex: number;
+    servingLocations: EventOrderServingAllocation[];
+};
+
+export type ReservasiDetailEO = EventOrderRefund & {
     id: number;
     sales_order_id: number;
 
@@ -278,6 +332,8 @@ export type ReservasiDetailEO = {
 
     location_id: number | null;
     location_detail: string | null;
+    location?: EventOrderLocation | null;
+    serving_locations?: EventOrderServingAllocation[];
 
     product_id: number | null;
     product_code: string | null;
@@ -360,7 +416,11 @@ export type ReservasiActivityChange = {
 // ==============================
 
 export type ReservasiApproval = {
-    [key: string]: unknown;
+    action: string;
+    employee_name?: string | null;
+    grade?: string | null;
+    position?: string | null;
+    department?: string | null;
 };
 
 // ==============================

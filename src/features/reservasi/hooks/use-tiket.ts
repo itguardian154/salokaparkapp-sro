@@ -4,13 +4,14 @@ import { useCallback, useState } from "react";
 import {
     createTickets,
     getPrintCandidates,
+    getSalesOrderTickets,
     markTicketsPrinted,
+    resetPrintedStatus,
 } from "../service/tiket-service";
 
 import type {
     Ticket,
     TicketQuantityPayload,
-    MarkTicketsPrintedPayload,
 } from "../service/tiket-service";
 
 export const useTiket = (salesOrderId: number) => {
@@ -53,27 +54,13 @@ export const useTiket = (salesOrderId: number) => {
         }
     }, [salesOrderId]);
 
-    // ==============================
-    // TANDAI TIKET SUDAH DICETAK
-    // ==============================
-
-    const tandaiSudahDicetak = useCallback(async (ticketIds: number[]) => {
-        setLoading(true);
-
-        try {
-            return await markTicketsPrinted(salesOrderId, {
-                ticket_ids: ticketIds,
-            } satisfies MarkTicketsPrintedPayload);
-        } finally {
-            setLoading(false);
-        }
-    }, [salesOrderId]);
-
     return {
         tickets,
         loading,
         buatTiket,
         ambilKandidatCetak,
-        tandaiSudahDicetak,
+        ambilDaftarTiket: getSalesOrderTickets,
+        resetStatusCetak: (ticketIds: number[]) => resetPrintedStatus(salesOrderId, ticketIds),
+        tandaiSudahDicetak: (ticketIds: number[]) => markTicketsPrinted(salesOrderId, ticketIds),
     };
 };

@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import {
-    AlertCircle,
     Loader2,
     Printer,
-    Ticket,
 } from "lucide-react";
 
 import AppModal from "@/components/base-modal";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "@/components/ui/toast";
 
 import { useTiket } from "../hooks/use-tiket";
 import { usePrinter } from "../hooks/use-printer";
@@ -24,8 +25,17 @@ interface CetakTiketModalProps {
     ticket_created_count: number;
     ticket_printed_count: number;
     items: ReservasiItem[];
-    onSuccess?: () => void;
+    onSuccess?: () => void | Promise<void>;
+    mode?: "print" | "reprint";
 }
+
+type PrintPhase =
+    | "idle"
+    | "sending"
+    | "syncing"
+    | "sync_failed"
+    | "unknown"
+    | "done";
 
 const formatTicketDate = (value: string | null): string => {
     if (!value) return "-";
@@ -78,8 +88,6 @@ const CetakTiketModal = ({
     onSuccess,
 }: CetakTiketModalProps) => {
     const {
-        tickets,
-        loading,
         ambilKandidatCetak,
         tandaiSudahDicetak,
     } = useTiket(salesOrderId);
@@ -90,38 +98,68 @@ const CetakTiketModal = ({
     } = usePrinter();
 
     const [loadingCandidates, setLoadingCandidates] = useState(false);
-    const [error, setError] = useState("");
-    const [successMessage, setSuccessMessage] = useState("");
 
-    const requestedQuantity = Math.max(
+    // Ref mengunci klik secara sinkron sebelum React melakukan render ulang.
+    const printLockRef = useRef(false);
+    const [printPhase, setPrintPhase] = useState<PrintPhase>("idle");
+    const [candidates, setCandidates] = useState<{
+        key: string;
+        tickets: TicketData[];
+    } | null>(null);
+    const [quantityInput, setQuantityInput] = useState<string | null>(null);
+
+    const remainingQuantity = Math.max(
         ticket_created_count - ticket_printed_count,
         0,
+    );
+    const quantityValue = quantityInput ?? String(remainingQuantity);
+    const requestedQuantity = Number(quantityValue);
+    const isValidQuantity =
+        Number.isInteger(requestedQuantity) &&
+        requestedQuantity > 0 &&
+        requestedQuantity <= remainingQuantity;
+
+    const candidateKey = `${salesOrderId}:${quantityValue}`;
+    const candidatesReady = open && candidates?.key === candidateKey;
+    const tickets = useMemo(
+        () => candidatesReady ? candidates.tickets : [],
+        [candidatesReady, candidates],
     );
 
     // Mengambil kandidat tiket yang belum dicetak.
     useEffect(() => {
-        if (!open || requestedQuantity <= 0) return;
+        // Jangan mengambil ulang kandidat dari batch yang sudah dikirim
+        // atau yang hasil pengirimannya belum dapat dipastikan.
+        if (printLockRef.current) return;
+
+        setCandidates(null);
+        if (!open || !isValidQuantity) {
+            setLoadingCandidates(false);
+            return;
+        }
 
         let cancelled = false;
 
         const fetchCandidates = async () => {
-            setLoadingCandidates(true);
-            setError("");
-            setSuccessMessage("");
-
             try {
-                await ambilKandidatCetak(requestedQuantity);
+                const response = await ambilKandidatCetak(requestedQuantity);
+                if (!cancelled) {
+                    setCandidates({
+                        key: candidateKey,
+                        tickets: response.data.tickets ?? [],
+                    });
+                }
             } catch (err) {
                 if (cancelled) return;
 
-                setError(
-                    axios.isAxiosError(err)
-                        ? err.response?.data?.message ??
-                          "Gagal mengambil daftar tiket."
-                        : err instanceof Error
-                          ? err.message
-                          : "Gagal mengambil daftar tiket.",
-                );
+                const message = axios.isAxiosError(err) ? err.response?.data?.message : undefined;
+                toast.add({
+                    title: "Gagal mengambil daftar tiket",
+                    description: typeof message === "string"
+                        ? message
+                        : err instanceof Error ? err.message : undefined,
+                    type: "error",
+                });
             } finally {
                 if (!cancelled) {
                     setLoadingCandidates(false);
@@ -129,12 +167,14 @@ const CetakTiketModal = ({
             }
         };
 
-        fetchCandidates();
+        setLoadingCandidates(true);
+        const timeout = window.setTimeout(fetchCandidates, 300);
 
         return () => {
             cancelled = true;
+            window.clearTimeout(timeout);
         };
-    }, [open, requestedQuantity, ambilKandidatCetak]);
+    }, [open, requestedQuantity, isValidQuantity, candidateKey, ambilKandidatCetak]);
 
     // Pemetaan harga berdasarkan produk.
     const productPriceMap = useMemo(() => {
@@ -174,62 +214,116 @@ const CetakTiketModal = ({
         });
     }, [tickets, productPriceMap]);
 
-    // Proses pengiriman tiket ke aplikasi printer.
+    const isLoading = loadingCandidates;
+    const isBusy =
+        printing || printPhase === "sending" || printPhase === "syncing";
+
+    const hasValidCandidates =
+        printerPayload.length > 0 &&
+        printerPayload.length === requestedQuantity &&
+        new Set(printerPayload.map((ticket) => ticket.id)).size ===
+            printerPayload.length &&
+        new Set(printerPayload.map((ticket) => ticket.barcode)).size ===
+            printerPayload.length &&
+        printerPayload.every((ticket) => Boolean(String(ticket.barcode ?? "").trim()));
+
+    useEffect(() => {
+        if (candidatesReady && !isLoading && printPhase === "idle" && !hasValidCandidates) {
+            toast.add({
+                title: "Kandidat tiket tidak sesuai",
+                description: `Periksa jumlah, ID, dan barcode sebelum mencetak (${printerPayload.length}/${requestedQuantity} tiket).`,
+                type: "warning",
+            });
+        }
+    }, [candidatesReady, isLoading, printPhase, hasValidCandidates, printerPayload.length, requestedQuantity]);
+
+    const canPrint =
+        !isLoading &&
+        !isBusy &&
+        isValidQuantity &&
+        printPhase === "idle" &&
+        candidatesReady &&
+        hasValidCandidates;
+
+    // Satu kali percobaan pengiriman untuk instance modal ini.
+    // Kegagalan request printer bisa terjadi setelah job diterima.
     const handlePrint = async () => {
-        if (printerPayload.length === 0) {
-            setError("Tidak ada tiket yang tersedia untuk dicetak.");
-            return;
-        }
+        if (printLockRef.current || !canPrint) return;
 
-        if (printerPayload.length !== requestedQuantity) {
-            setError(
-                `Jumlah tiket tersedia (${printerPayload.length}) tidak sesuai dengan jumlah tiket belum dicetak (${requestedQuantity}). Periksa kembali data tiket.`,
-            );
-            return;
-        }
+        // Snapshot batch yang akan dikirim ke printer.
+        const payload = [...printerPayload];
 
-        setError("");
-        setSuccessMessage("");
+        printLockRef.current = true;
+        setPrintPhase("sending");
 
         try {
-            // 1. Kirim tiket ke aplikasi printer lokal.
-            await cetakTiket(printerPayload);
-
-            // 2. Jika aplikasi printer menerima request,
-            // perbarui status tiket pada backend SRO.
-            try {
-                await tandaiSudahDicetak(
-                    tickets.map((ticket) => ticket.id),
-                );
-
-                setSuccessMessage(
-                    `${tickets.length} tiket berhasil dikirim ke aplikasi printer dan statusnya diperbarui di SRO.`,
-                );
-
-                onSuccess?.();
-            } catch {
-                setError(
-                    "Tiket berhasil dikirim ke aplikasi printer, tetapi status tiket gagal diperbarui di SRO. Periksa status cetak sebelum mencoba kembali agar tidak terjadi cetak ganda.",
-                );
-            }
+            await cetakTiket(payload);
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Terjadi kesalahan saat mengirim tiket ke printer.",
-            );
+            setPrintPhase("unknown");
+            const message =
+                err instanceof Error ? err.message : "Request printer gagal.";
+
+            toast.add({
+                title: "Hasil pengiriman tiket belum dapat dipastikan",
+                description: `${message} Periksa antrian printer dan hasil cetak sebelum mencoba kembali.`,
+                type: "warning",
+            });
+            return;
         }
-    };
 
-    const handleClose = () => {
-        if (printing || loadingCandidates || loading) return;
+        toast.add({ title: "Tiket dikirim ke printer.", type: "success" });
+        setPrintPhase("syncing");
 
-        setError("");
-        setSuccessMessage("");
+        let statusConfirmed = false;
+        try {
+            const result = await tandaiSudahDicetak(payload.map(({ id }) => id));
+            statusConfirmed = Number(result?.sales_order_id) === salesOrderId;
+        } catch {
+            // Request dapat gagal setelah backend memperbarui status tiket.
+        }
+
+        if (!statusConfirmed) {
+            toast.add({
+                title: "Status cetak batch belum terkonfirmasi",
+                description: "Periksa hasil cetak dan status tiket sebelum mencetak lagi.",
+                type: "error",
+            });
+        }
+
+        try {
+            await onSuccess?.();
+        } catch {
+            setPrintPhase("sync_failed");
+            toast.add({
+                title: "Gagal memperbarui detail reservasi",
+                description: "Periksa hasil cetak dan muat ulang data reservasi sebelum mengirim tiket kembali.",
+                type: "error",
+            });
+            return;
+        }
+
+        if (!statusConfirmed || !onSuccess) {
+            setPrintPhase(statusConfirmed ? "done" : "sync_failed");
+            return;
+        }
+
+        setCandidates(null);
+        setQuantityInput(null);
+        setPrintPhase("idle");
+        printLockRef.current = false;
         onClose();
     };
 
-    const isLoading = loadingCandidates || loading;
+    const handleClose = () => {
+        if (isBusy || isLoading) return;
+
+        // Pertahankan status batch yang terkunci saat modal ditutup/dibuka.
+        if (!printLockRef.current) {
+            setCandidates(null);
+            setQuantityInput(null);
+        }
+        onClose();
+    };
 
     return (
         <AppModal
@@ -237,14 +331,14 @@ const CetakTiketModal = ({
             onClose={handleClose}
             title="Cetak Tiket"
             icon={<Printer size={18} />}
-            className="max-w-2xl"
+            className="max-w-lg"
             footer={
                 <div className="flex w-full justify-end gap-2">
                     <Button
                         type="button"
-                        variant="outline"
+                        variant="destructive"
                         onClick={handleClose}
-                        disabled={printing || isLoading}
+                        disabled={isBusy || isLoading}
                     >
                         Tutup
                     </Button>
@@ -252,22 +346,25 @@ const CetakTiketModal = ({
                     <Button
                         type="button"
                         onClick={handlePrint}
-                        disabled={
-                            printing ||
-                            isLoading ||
-                            printerPayload.length === 0
-                        }
+                        disabled={!canPrint}
+                        variant="blue"
                         className="gap-2"
                     >
-                        {printing ? (
+                        {isBusy ? (
                             <>
                                 <Loader2 className="h-4 w-4 animate-spin" />
-                                Mengirim Tiket...
+                                {printPhase === "syncing"
+                                    ? "Memperbarui Status..."
+                                    : "Mengirim Tiket..."}
                             </>
                         ) : (
                             <>
                                 <Printer className="h-4 w-4" />
-                                Cetak {printerPayload.length} Tiket
+                                {printPhase === "done" || printPhase === "sync_failed"
+                                    ? "Tiket Sudah Dikirim"
+                                    : printPhase === "unknown"
+                                        ? "Status Pengiriman Belum Pasti"
+                                        : `Cetak ${candidatesReady ? printerPayload.length : 0} Tiket`}
                             </>
                         )}
                     </Button>
@@ -275,111 +372,47 @@ const CetakTiketModal = ({
             }
         >
             <div className="space-y-5">
-                {/* Ringkasan tiket */}
-                <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-lg border bg-slate-50 p-4 dark:bg-slate-900">
-                        <p className="text-xs font-medium text-muted-foreground">
-                            Total Tiket Dibuat
+                {remainingQuantity > 0 && (
+                    <div className="space-y-2">
+                        <Label htmlFor="ticket-print-quantity">Jumlah tiket yang akan dicetak</Label>
+                        <Input
+                            id="ticket-print-quantity"
+                            type="number"
+                            min={1}
+                            max={remainingQuantity}
+                            step={1}
+                            value={quantityValue}
+                            onChange={(event) => {
+                                setCandidates(null);
+                                setQuantityInput(event.target.value);
+                            }}
+                            disabled={printPhase !== "idle"}
+                            aria-invalid={!isValidQuantity}
+                            aria-describedby="ticket-print-quantity-range"
+                        />
+                        <p id="ticket-print-quantity-range" className="text-xs text-muted-foreground">
+                            Masukkan jumlah bulat dari 1 sampai {remainingQuantity} tiket.
                         </p>
-
-                        <p className="mt-1 text-2xl font-bold">
-                            {ticket_created_count}
-                        </p>
-                    </div>
-
-                    <div className="rounded-lg border bg-slate-50 p-4 dark:bg-slate-900">
-                        <p className="text-xs font-medium text-muted-foreground">
-                            Belum Dicetak
-                        </p>
-
-                        <p className="mt-1 text-2xl font-bold">
-                            {requestedQuantity}
-                        </p>
-                    </div>
-                </div>
-
-                {/* Pesan error */}
-                {error && (
-                    <div className="flex gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
-                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                        <p>{error}</p>
                     </div>
                 )}
 
-                {/* Pesan berhasil */}
-                {successMessage && (
-                    <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950/30 dark:text-green-300">
-                        {successMessage}
-                    </div>
-                )}
-
-                {/* Loading */}
                 {isLoading ? (
-                    <div className="flex min-h-36 flex-col items-center justify-center gap-3">
-                        <Loader2 className="h-7 w-7 animate-spin text-primary" />
-
-                        <p className="text-sm text-muted-foreground">
-                            Mengambil daftar tiket...
-                        </p>
-                    </div>
-                ) : printerPayload.length > 0 ? (
-                    /* Daftar tiket */
-                    <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                            <p className="text-sm font-semibold">
-                                Daftar Tiket
-                            </p>
-
-                            <span className="text-xs text-muted-foreground">
-                                {printerPayload.length} tiket siap dicetak
-                            </span>
-                        </div>
-
-                        <div className="max-h-72 space-y-2 overflow-y-auto rounded-lg border p-3">
-                            {tickets.map((ticket) => (
-                                <div
-                                    key={ticket.id}
-                                    className="flex items-center gap-3 rounded-md border p-3"
-                                >
-                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                                        <Ticket className="h-5 w-5 text-primary" />
-                                    </div>
-
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-semibold">
-                                            {ticket.product_name}
-                                        </p>
-
-                                        <p className="truncate text-xs text-muted-foreground">
-                                            {ticket.barcode}
-                                        </p>
-                                    </div>
-
-                                    <span className="text-xs text-muted-foreground">
-                                        #{ticket.id}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                ) : (
-                    /* Kondisi tiket kosong */
-                    <div className="rounded-lg border border-dashed p-8 text-center">
-                        <Ticket className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
-
-                        <p className="text-sm font-medium">
-                            Tidak ada tiket yang perlu dicetak.
-                        </p>
-
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            Semua tiket sudah dicetak atau belum tersedia.
-                        </p>
-                    </div>
+                    <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Loader2 className="size-4 animate-spin text-primary" />
+                        Menyiapkan tiket untuk dicetak...
+                    </p>
+                ) : (!candidatesReady || printerPayload.length === 0) && (isValidQuantity || remainingQuantity === 0) && (
+                    <p className="text-sm text-muted-foreground">
+                        {remainingQuantity > 0
+                            ? "Tiket untuk dicetak belum tersedia. Buka kembali modal untuk mencoba lagi."
+                            : "Tidak ada tiket yang perlu dicetak."}
+                    </p>
                 )}
 
                 <p className="text-xs leading-relaxed text-muted-foreground">
                     Pastikan aplikasi printer sudah berjalan di laptop ini
-                    sebelum menekan tombol Cetak.
+                    sebelum menekan tombol Cetak. Request yang diterima aplikasi
+                    printer belum tentu berarti hasil cetak fisik berhasil.
                 </p>
             </div>
         </AppModal>

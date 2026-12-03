@@ -30,7 +30,7 @@ export default function AuthBootstrap({
   );
 
   const [fadeOut, setFadeOut] = useState(false);
-  const [showDashboard, setShowDashboard] = useState(hasShownLoading);
+  const [showPage, setShowPage] = useState(hasShownLoading);
   const [isFirstLoading, setIsFirstLoading] = useState(!hasShownLoading);
 
   // Deteksi ukuran layar untuk menentukan video
@@ -81,15 +81,15 @@ export default function AuthBootstrap({
     }
   }, [status, errorMessage]);
 
-  // Transisi loading ke dashboard
+  // Transisi dari layar loading ke halaman yang dibuka
   useEffect(() => {
     if (status !== "authenticated" || !minimumLoadingDone) {
       return;
     }
 
-    // Refresh: langsung tampilkan dashboard tanpa animasi
+    // Refresh: langsung tampilkan halaman tanpa animasi
     if (!showLoading) {
-      setShowDashboard(true);
+      setShowPage(true);
       return;
     }
 
@@ -98,7 +98,7 @@ export default function AuthBootstrap({
 
     const timer = setTimeout(() => {
       setShowLoading(false);
-      setShowDashboard(true);
+      setShowPage(true);
       setIsFirstLoading(false);
     }, 800);
 
@@ -107,7 +107,7 @@ export default function AuthBootstrap({
 
   // Kunci scroll hanya selama loading dan transisi
   useEffect(() => {
-    const isTransitioning = showLoading || !showDashboard;
+    const isTransitioning = showLoading || !showPage;
 
     const html = document.documentElement;
     const body = document.body;
@@ -140,7 +140,7 @@ export default function AuthBootstrap({
       html.style.overscrollBehavior = previousHtmlOverscroll;
       body.style.overscrollBehavior = previousBodyOverscroll;
     };
-  }, [showLoading, showDashboard]);
+  }, [showLoading, showPage]);
 
   if (status === "error") {
     return null;
@@ -152,7 +152,7 @@ export default function AuthBootstrap({
 
   return (
     <div className="relative min-h-[100dvh] w-full overflow-x-hidden">
-      {/* DASHBOARD */}
+      {/* HALAMAN AKTIF */}
       {status === "authenticated" && (
         <div
           className={`
@@ -160,7 +160,7 @@ export default function AuthBootstrap({
             ${
               isFirstLoading
                 ? `transition-all duration-1000 ease-out ${
-                    showDashboard
+                    showPage
                       ? "translate-y-0 scale-100 opacity-100"
                       : "translate-y-3 scale-[0.99] opacity-0"
                   }`

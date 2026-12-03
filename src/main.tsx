@@ -29,6 +29,7 @@ import MasterSegmentPage from "./features/master/master-segment/pages/master-seg
 import MasterLokasiPenyajianPage from "./features/master/lokasi-penyajian/pages/lokasi-penyajian"
 import ReservasiPage from "./features/reservasi/pages/reservasi";
 import ArrivalCotrolPage from "./features/arrival-control/pages/arrival-control";
+import RefundPage from "./features/ticket-adjustment/refund/pages/refund";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -101,6 +102,8 @@ createRoot(document.getElementById("root")!).render(
 
                  {/* Arrival Control */}
                 <Route path="/arrival-control" element={<ArrivalCotrolPage />} />
+
+                <Route path="/ticket-adjustment/refund" element={<RefundPage />} />
 
               </Route>
             </Routes>

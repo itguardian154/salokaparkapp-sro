@@ -1,4 +1,5 @@
-
+import { useIrOrderItems } from "../hooks/use-ir-order-items";
+import { IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
 import { useNavigate } from "react-router-dom";
 import type { ReactNode } from "react";
 
@@ -225,14 +226,28 @@ export default function CreateReservasi() {
     handleCloseEventOrderModal,
 
     submitting,
-    errorMessage,
-    successMessage,
     handleSubmit,
   } = useCreateReservasi();
 
   // ==============================
   // DETAIL PESANAN
   // ==============================
+
+  const irOrders = eventOrders.filter((item) => item.department_id === IR_DEPARTMENT_ID);
+  const firstIrOrder = irOrders[0];
+  const editIrOrder = irOrders.find((item) => item.serving_locations?.length) ?? firstIrOrder;
+  const irItems = useIrOrderItems(selectedInvoice?.items, Boolean(selectedInvoice));
+  const editingEventOrder = editingEventOrderIndex === null ? null : eventOrders[editingEventOrderIndex];
+  const irPackageDrafts = editingEventOrder?.department_id === IR_DEPARTMENT_ID && editingEventOrder.serving_locations
+    ? eventOrders.flatMap((order, orderIndex) => {
+      if (order.department_id !== IR_DEPARTMENT_ID || !order.serving_locations) return [];
+
+      const selected = orderIndex === editingEventOrderIndex;
+      const merchandiseOnly = irItems.merchandise.some((item) => item.product_id === order.product_id) &&
+        !irItems.food.some((item) => item.product_id === order.product_id);
+      return selected || !merchandiseOnly ? [{ orderIndex, order, selected }] : [];
+    })
+    : undefined;
 
   const detailPesanan = selectedInvoice
     ? mapInvoiceItemsToOrders(selectedInvoice.items ?? [])
@@ -253,10 +268,10 @@ export default function CreateReservasi() {
   const actions: DetailAction[] = [
     {
       id: "save",
-      label: submitting ? "Menyimpan..." : "Simpan Reservasi",
+      label: submitting ? "Memproses..." : "Save",
       icon: <FaSave size={15} />,
-      variant: "primer",
-      mobileColor: "bg-primer-60",
+      variant: "success",
+      mobileColor: "bg-green-600",
       position: "right",
       disabled:
         submitting ||
@@ -279,20 +294,6 @@ export default function CreateReservasi() {
       onClose={() => navigate("/reservation")}
       footer={<DetailActionFooter actions={actions} />}
     >
-      {/* NOTIFICATION */}
-
-      {errorMessage && (
-        <div className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
-          {errorMessage}
-        </div>
-      )}
-
-      {successMessage && (
-        <div className="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/20 dark:text-emerald-300">
-          {successMessage}
-        </div>
-      )}
-
       {/* PILIH INVOICE */}
 
       <DetailSection
@@ -822,11 +823,14 @@ export default function CreateReservasi() {
             variant="orange"
           >
             <div className="space-y-4 p-5">
-              {eventOrders.map((item, index) => (
+              {eventOrders.map((item, index) => item.department_id === IR_DEPARTMENT_ID &&
+                item !== firstIrOrder ? null : (
                 <EventOrderContent
                   key={index}
                   item={item}
-                  onEdit={() => handleEditEventOrder(index)}
+                  irItems={irItems}
+                  irOrders={item === firstIrOrder ? irOrders : undefined}
+                  onEdit={() => handleEditEventOrder(item === firstIrOrder && editIrOrder ? eventOrders.indexOf(editIrOrder) : index)}
                 />
               ))}
             </div>
@@ -843,12 +847,10 @@ export default function CreateReservasi() {
         onClose={handleCloseEventOrderModal}
         onSubmit={handleSubmitEventOrder}
         submitting={submitting}
-        initialData={
-          editingEventOrderIndex !== null
-            ? eventOrders[editingEventOrderIndex]
-            : null
-        }
+        initialData={editingEventOrder}
         departemenOptions={departemenOptions}
+        irItems={irItems}
+        irPackageDrafts={irPackageDrafts}
         invoiceItems={(selectedInvoice?.items ?? [])
           .filter(
             (item): item is typeof item & { product_id: number } =>

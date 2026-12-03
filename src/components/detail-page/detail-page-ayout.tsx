@@ -9,6 +9,7 @@ type DetailPageLayoutProps = {
   onClose: () => void;
   children?: ReactNode;
   footer?: ReactNode;
+  headerNavigation?: ReactNode;
 };
 
 export default function DetailPageLayout({
@@ -18,6 +19,7 @@ export default function DetailPageLayout({
   onClose,
   children,
   footer,
+  headerNavigation,
 }: DetailPageLayoutProps) {
   return createPortal(
     <main className="fixed inset-x-0 top-0 z-[100] flex h-dvh flex-col bg-slate-50 dark:bg-slate-900">
@@ -26,6 +28,7 @@ export default function DetailPageLayout({
         title={title}
         subtitle={subtitle}
         onClose={onClose}
+        navigation={headerNavigation}
       />
 
       <div className="flex-1 overflow-y-auto">

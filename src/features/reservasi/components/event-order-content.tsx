@@ -1,10 +1,19 @@
-
+import type { IrOrderItems } from "../hooks/use-ir-order-items";
+import { readIrPackageRequests, type IrPackageServing } from "../utils/ir-package-requests";
+import IrOrderItemCards, { type IrOrderCardItem } from "./ir-order-items";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Building2, Paperclip, ExternalLink } from "lucide-react";
 import { FaPen } from "react-icons/fa6";
 import { Button } from "@/components/ui/button";
 import API_URLS from "@/config/env";
-import { formatTanggal } from "@/lib/utils";
+import {
+    formatRupiah,
+    formatTanggal,
+    formatDateTime,
+} from "@/lib/utils";
+import type { EventOrderLocation, EventOrderPackageRequest, EventOrderRefund, EventOrderServingAllocation } from "../types/reservasi";
+import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../utils/reservasi";
+import { IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
 
 type ShoppingVoucherView = {
     name: string;
@@ -21,17 +30,24 @@ type EventOrderApiAttachment = {
     url: string;
 };
 
-export type EventOrderDisplayData = {
+export type EventOrderDisplayData = EventOrderRefund & {
     id?: number | string;
     department_id: string | number;
     department_name: string | null;
     description: string | null;
+    product_id?: number | null;
+    product_code?: string | null;
     product_description: string | null;
     quantity: number | string | null;
     unit_price: number | string | null;
     serving_type: string | null;
     serving_time: string | null;
     serving_location: string | null;
+    serving_locations?: EventOrderServingAllocation[] | null;
+    location?: EventOrderLocation | null;
+    location_detail?: string | null;
+    location_id?: number | null;
+    packageRequests?: EventOrderPackageRequest[];
     ticket_print_date: string | null;
     meal_voucher: number | null;
     voucher_tour_leader: number | null;
@@ -46,8 +62,9 @@ export type EventOrderDisplayData = {
 
 type EventOrderContentProps = {
     item: EventOrderDisplayData;
+    irItems?: IrOrderItems;
+    irOrders?: EventOrderDisplayData[];
     onEdit?: () => void;
-    isAssignedDepartment?: boolean;
     status?: {
         label: string;
         positive: boolean;
@@ -58,6 +75,131 @@ const hasValue = (value: unknown) =>
     value !== null &&
     value !== undefined &&
     String(value).trim() !== "";
+
+const formatJam = (value: string | null | undefined): string => {
+    if (!value?.trim()) return "-";
+
+    const time = value.trim();
+
+    if (/^\d{2}:\d{2}(:\d{2})?$/.test(time)) {
+        if (!/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time)) {
+            return "-";
+        }
+
+        return formatDateTime(`2000-01-01T${time}`, "HH:mm");
+    }
+
+    return formatDateTime(time, "HH:mm");
+};
+
+const getIrPackageServing = (order: EventOrderDisplayData, items: IrOrderItems["food"]) => {
+    const { requests, remainingDescription } = readIrPackageRequests(order.description, items);
+    const primary = order.product_id == null && items.length === 1 ? items[0] : items.find((item) =>
+        item.product_id != null && item.product_id === order.product_id && Number(item.quantity) === Number(order.quantity) &&
+        Number(item.unit_price) === Number(order.unit_price),
+    ) ?? items.find((item) => item.product_id != null && item.product_id === order.product_id);
+    const servingByItem = new Map<string | number, IrPackageServing>();
+
+    for (const item of items) {
+        const draft = order.packageRequests?.find((request) => String(request.id) === String(item.invoice_item_id ?? item.id));
+        const saved = requests.get(item.id);
+        const serving = draft ?? (item === primary ? {
+            time: order.serving_time ?? saved?.time ?? "",
+            servingType: order.serving_type ?? saved?.servingType ?? "",
+            locationName: order.location?.name || order.serving_location ||
+                (order.location_id === null ? "" : saved?.locationName ?? ""),
+            locationDetail: order.location_detail,
+            description: saved?.description || order.product_description || "",
+        } : saved);
+        if (serving) servingByItem.set(item.id, { ...serving, time: formatJam(serving.time) });
+    }
+
+    return { servingByItem, description: remainingDescription };
+};
+
+function buildIrPackageCards(orders: EventOrderDisplayData[], irItems?: IrOrderItems) {
+    const foodItems = irItems?.food ?? [];
+    const merchandise = irItems?.merchandise ?? [];
+    const cards = new Map<string, IrOrderCardItem>();
+    const legacyServing = new Map<string | number, IrPackageServing>();
+    const requestDescriptions = new Set<string>();
+
+    orders.forEach((order, index) => {
+        const allocations = order.serving_locations;
+        const legacy = allocations?.length ? undefined : getIrPackageServing(order, foodItems);
+        const requestDescription = legacy?.description ?? order.description;
+        if (requestDescription?.trim()) requestDescriptions.add(requestDescription);
+        legacy?.servingByItem.forEach((serving, id) => legacyServing.set(id, serving));
+
+        const invoiceProduct = order.product_id == null ? undefined : foodItems.find((food) =>
+            food.product_id === order.product_id && Number(food.unit_price) === Number(order.unit_price),
+        ) ?? foodItems.find((food) => food.product_id === order.product_id);
+        if (order.product_id != null && !invoiceProduct &&
+            merchandise.some((item) => item.product_id === order.product_id)) return;
+        const hasServingDetails = order.product_description || order.location_id || order.location?.name ||
+            order.serving_location || order.serving_type || order.serving_time || order.location_detail;
+        if (order.product_id == null && !allocations?.length && (foodItems.length || !hasServingDetails)) return;
+
+        const serving = invoiceProduct ? legacy?.servingByItem.get(invoiceProduct.id) : undefined;
+        const menu = serving?.description || order.product_description || invoiceProduct?.product_description || null;
+        const name = invoiceProduct?.product_name || order.product_code ||
+            (order.product_id == null ? "-" : `Produk #${order.product_id}`);
+        const locations = allocations?.length ? allocations.map((allocation) => ({
+            name: allocation.location?.name || (allocation.location_id == null ? "" : `Lokasi #${allocation.location_id}`),
+            detail: allocation.location_detail,
+            servingType: allocation.serving_type?.name ||
+                (allocation.serving_type_id == null ? null : `#${allocation.serving_type_id}`),
+            quantity: allocation.quantity,
+        })) : [{
+            name: order.location?.name || order.serving_location || serving?.locationName ||
+                (order.location_id == null ? "" : `Lokasi #${order.location_id}`),
+            detail: order.location_detail ?? serving?.locationDetail,
+            servingType: order.serving_type || serving?.servingType,
+            quantity: order.quantity,
+        }];
+        const key = JSON.stringify([
+            order.product_id ?? order.product_code ?? `row-${index}`,
+            Number(order.unit_price),
+            order.product_description || invoiceProduct?.product_description,
+            requestDescription,
+            order.serving_time,
+        ]);
+        const existing = cards.get(key);
+        if (existing) {
+            cards.set(key, {
+                ...existing,
+                quantity: Number(existing.quantity ?? 0) + Number(order.quantity ?? 0),
+                locations: [...(existing.locations ?? []), ...locations],
+            });
+            return;
+        }
+
+        cards.set(key, {
+            id: `eo-${index}`,
+            product_id: order.product_id,
+            product_name: name,
+            product_description: menu,
+            quantity: order.quantity,
+            unit_price: order.unit_price,
+            serving: { time: formatJam(order.serving_time || serving?.time) },
+            locations,
+        });
+    });
+
+    const packages = [...cards.values()];
+    const remainingFoodItems = foodItems.filter((item) => item.product_id == null ||
+        !packages.some((card) => card.product_id === item.product_id && Number(card.unit_price) === Number(item.unit_price)),
+    );
+
+    return {
+        packages: [...packages, ...remainingFoodItems.map((item) => ({
+            ...item,
+            id: `invoice-${item.id}`,
+            serving: legacyServing.get(item.id),
+        }))],
+        requestDescription: [...requestDescriptions].join("\n\n"),
+    };
+}
 
 const resolveAttachmentUrl = (url: string) => {
     if (/^https?:\/\//i.test(url)) {
@@ -107,27 +249,33 @@ const InfoItem = ({
 
 const EventOrderContent = ({
     item,
+    irItems,
+    irOrders,
     onEdit,
     status,
-    isAssignedDepartment = false,
 }: EventOrderContentProps) => {
-    const isIR = String(item.department_id) === "DP005";
+    const isIR = String(item.department_id) === IR_DEPARTMENT_ID;
     const isFinance = String(item.department_id) === "DP013";
+    const orders = useMemo(() => isIR && irOrders?.length ? irOrders : [item], [isIR, irOrders, item]);
+    const irSummary = isIR ? buildIrPackageCards(orders, irItems) : undefined;
+    const financeDescriptions = isFinance ? readEventOrderDescriptions(item.description, item.refund_description) : null;
+    const requestDescription = financeDescriptions ? financeDescriptions.description : irSummary?.requestDescription ?? item.description;
+    const attachments = useMemo(() => orders.flatMap((order) => order.attachments ?? []), [orders]);
 
     // Attachment berbentuk URL string.
     const attachmentUrls = useMemo(
         () =>
-            (item.attachments ?? []).filter(
+            [...new Set(attachments.filter(
                 (attachment): attachment is string =>
                     typeof attachment === "string",
-            ),
-        [item.attachments],
+            ))],
+        [attachments],
     );
 
     // Attachment berbentuk object dari response GET Detail.
     const apiAttachments = useMemo(
         () =>
-            (item.attachments ?? []).filter(
+            [...new Map(attachments.filter(
                 (
                     attachment,
                 ): attachment is EventOrderApiAttachment =>
@@ -135,20 +283,20 @@ const EventOrderContent = ({
                     attachment !== null &&
                     !(attachment instanceof File) &&
                     "url" in attachment,
-            ),
-        [item.attachments],
+            ).map((attachment) => [attachment.id, attachment])).values()],
+        [attachments],
     );
 
     // File baru dari proses edit/upload tetap dipertahankan.
     const attachmentFiles = useMemo(
-        () => [
-            ...(item.attachments ?? []).filter(
+        () => [...new Set([
+            ...attachments.filter(
                 (attachment): attachment is File =>
                     attachment instanceof File,
             ),
-            ...(item.attachmentFiles ?? []),
-        ],
-        [item.attachments, item.attachmentFiles],
+            ...orders.flatMap((order) => order.attachmentFiles ?? []),
+        ])],
+        [attachments, orders],
     );
 
     // Membuat URL preview untuk file baru.
@@ -176,29 +324,11 @@ const EventOrderContent = ({
         filePreviews.length > 0;
 
     return (
-        <div
-            className={`overflow-hidden rounded-xl border transition-colors ${
-                isAssignedDepartment
-                    ? "border-emerald-300 bg-emerald-50/30 dark:border-emerald-700 dark:bg-emerald-950/10"
-                    : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
-            }`}
-        >
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
             {/* HEADER CARD DEPARTEMEN */}
-            <div
-                className={`flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 ${
-                    isAssignedDepartment
-                        ? "border-emerald-200 bg-emerald-100/70 dark:border-emerald-800 dark:bg-emerald-950/40"
-                        : "border-slate-100 bg-slate-50/80 dark:border-slate-700 dark:bg-slate-900/30"
-                }`}
-            >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-slate-700 dark:bg-slate-900/30">
                 <div className="flex min-w-0 items-center gap-3">
-                    <div
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-                            isAssignedDepartment
-                                ? "bg-emerald-100 text-emerald-600 dark:bg-emerald-900/50 dark:text-emerald-400"
-                                : "bg-orange-50 text-orange-600 dark:bg-orange-950/50 dark:text-orange-400"
-                        }`}
-                    >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600 dark:bg-orange-950/50 dark:text-orange-400">
                         <Building2 size={19} />
                     </div>
 
@@ -212,12 +342,6 @@ const EventOrderContent = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                    {isAssignedDepartment && (
-                        <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
-                            Departemen Anda
-                        </span>
-                    )}
-
                     {status && (
                         <span
                             className={`rounded-full px-2.5 py-1 text-xs font-medium ${
@@ -255,15 +379,11 @@ const EventOrderContent = ({
                                 Food & Beverage
                             </h4>
 
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                <InfoItem label="Paket" value={item.product_description} />
-                                <InfoItem label="Penyajian" value={item.serving_type} />
-                                <InfoItem label="Jumlah Pax" value={item.quantity} />
-                                <InfoItem label="Jam Penyajian" value={item.serving_time} />
-                                <InfoItem label="Harga" value={item.unit_price} />
-                                <InfoItem label="Tempat Penyajian" value={item.serving_location} />
-                                <InfoItem label="Detail Menu" value={item.product_description} />
-                            </div>
+                            {irSummary?.packages.length ? (
+                                <IrOrderItemCards items={irSummary.packages} kind="food" />
+                            ) : (
+                                <p className="text-sm text-muted-foreground">Tidak ada item F&B yang teridentifikasi.</p>
+                            )}
                         </div>
 
                         <div className="border-t border-slate-100 pt-4 dark:border-slate-700">
@@ -271,11 +391,9 @@ const EventOrderContent = ({
                                 Retail & Merchandise
                             </h4>
 
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                <InfoItem label="Nama Barang" value={item.product_description} />
-                                <InfoItem label="Jumlah" value={item.quantity} />
-                                <InfoItem label="Harga" value={item.unit_price} />
-                            </div>
+                            {irItems?.merchandise.length ? <IrOrderItemCards items={irItems.merchandise} kind="merchandise" /> : (
+                                <p className="text-sm text-muted-foreground">Tidak ada item merchandise yang teridentifikasi.</p>
+                            )}
                         </div>
                     </>
                 )}
@@ -286,47 +404,59 @@ const EventOrderContent = ({
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                             <InfoItem
                                 label="Tanggal Cetak Tiket"
-                                value={
-                                    hasValue(item.ticket_print_date)
-                                        ? formatTanggal(String(item.ticket_print_date))
-                                        : "-"
-                                }
+                                value={formatTanggal(item.ticket_print_date)}
                             />
 
                             <InfoItem
                                 label="Kupon Makan"
-                                value={item.meal_voucher}
+                                value={formatRupiah(item.meal_voucher, false)}
                             />
 
                             <InfoItem
                                 label="Kupon Belanja"
                                 value={
                                     item.shopping_voucher?.length ? (
-                                        <div className="flex flex-col gap-1">
-                                            {item.shopping_voucher.map(
-                                                (voucher, index) => (
-                                                    <div key={index}>
-                                                        {index + 1}. {voucher.name} (
-                                                        {voucher.quantity} x Rp
-                                                        {Number(
-                                                            voucher.pecahan,
-                                                        ).toLocaleString("id-ID")}
-                                                        )
-                                                    </div>
-                                                ),
-                                            )}
-                                        </div>
+                                        <ul className="space-y-2">
+                                            {item.shopping_voucher.map((voucher, index) => (
+                                                <li key={index}>
+                                                    <p className="wrap-break-word">{voucher.name}</p>
+                                                    <p className="text-xs font-normal text-slate-600 dark:text-slate-300">
+                                                        {formatRupiah(voucher.quantity, false)} kupon × {formatRupiah(voucher.pecahan)}
+                                                    </p>
+                                                </li>
+                                            ))}
+                                        </ul>
                                     ) : (
                                         "-"
                                     )
                                 }
                             />
-
                             <InfoItem
                                 label="Voucher Tour Leader"
-                                value={item.voucher_tour_leader}
+                                value={formatRupiah(item.voucher_tour_leader, false)}
                             />
                         </div>
+                        {isEventOrderRefundEnabled(item.is_refund) && (
+                            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                                <InfoItem label="Refund" value="Iya" />
+                                <InfoItem label="Jumlah Refund" value={formatRupiah(item.refund_amount)} />
+                                <InfoItem label="Nama Bank" value={item.refund_bank_name} />
+                                <InfoItem label="Cabang Bank" value={item.refund_bank_branch} />
+                                <InfoItem label="Nomor Rekening" value={item.refund_account_number} />
+                                <InfoItem label="Nama Pemilik Rekening" value={item.refund_account_name} />
+                                <InfoItem label="Nomor Telepon" value={item.refund_account_phone} />
+                                <div className="col-span-full">
+                                    <InfoItem
+                                        label="Deskripsi Refund"
+                                        value={
+                                            <span className="whitespace-pre-wrap">
+                                                {financeDescriptions?.refundDescription?.trim() || "-"}
+                                            </span>
+                                        }
+                                    />
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -345,13 +475,13 @@ const EventOrderContent = ({
                 )}
 
                 {/* DESKRIPSI TAMBAHAN */}
-                {(isIR || isFinance) && (
+                {(isFinance || (isIR && hasValue(requestDescription))) && (
                     <div className="border-t border-slate-100 pt-4 dark:border-slate-700">
                         <InfoItem
                             label="Desc Request"
                             value={
-                                <p className="text-sm italic leading-relaxed text-slate-600 dark:text-slate-300">
-                                    "{item.description}"
+                                <p className="whitespace-pre-wrap text-sm italic leading-relaxed text-slate-600 dark:text-slate-300">
+                                    {requestDescription}
                                 </p>
                             }
                         />

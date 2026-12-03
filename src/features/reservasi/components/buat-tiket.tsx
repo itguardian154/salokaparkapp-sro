@@ -1,71 +1,46 @@
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Ticket, Loader2, AlertCircle } from "lucide-react";
 
 import AppModal from "@/components/base-modal";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
 
 import { useTiket } from "../hooks/use-tiket";
 
 interface CreateTicketModalProps {
-  open: boolean;
   onClose: () => void;
   salesOrderId: number;
-  defaultQuantity: number;
   ticket_created_count: number;
   total_ticket_count: number;
   ticket_printed_count: number;
   ticket_used_count: number;
-  onSuccess: () => void;
+  onSuccess: () => Promise<void>;
 }
 
 const CreateTicketModal = ({
-  open,
   onClose,
   salesOrderId,
-  defaultQuantity,
   ticket_created_count,
   total_ticket_count,
-  ticket_printed_count,
-  ticket_used_count,
   onSuccess,
 }: CreateTicketModalProps) => {
-  const [quantity, setQuantity] = useState(String(defaultQuantity));
-  const [error, setError] = useState("");
+  const remainingTickets = Math.max(0, total_ticket_count - ticket_created_count);
+  const [quantity, setQuantity] = useState(String(remainingTickets));
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const { buatTiket, loading } = useTiket(salesOrderId);
-
-  const remainingTickets = Math.max(
-    0,
-    total_ticket_count - ticket_created_count,
-  );
+  const { buatTiket, loading: creating } = useTiket(salesOrderId);
+  const loading = creating || refreshing;
 
   const parsedQuantity = Number(quantity);
-
-  // RESET FORM SAAT MODAL DIBUKA
-  useEffect(() => {
-    if (open) {
-      setQuantity(String(defaultQuantity));
-      setError("");
-      setShowConfirmation(false);
-    }
-  }, [open, defaultQuantity]);
-
-  // CLEAR FORM
-  const clearForm = () => {
-    setQuantity(String(defaultQuantity));
-    setError("");
-    setShowConfirmation(false);
-  };
 
   // TUTUP MODAL
   const handleClose = () => {
     if (loading) return;
 
-    clearForm();
     onClose();
   };
 
@@ -74,18 +49,19 @@ const CreateTicketModal = ({
     if (loading) return;
 
     if (!Number.isInteger(parsedQuantity) || parsedQuantity <= 0) {
-      setError("Jumlah tiket harus berupa angka bulat lebih dari 0.");
+      toast.add({ title: "Jumlah tiket harus berupa angka bulat lebih dari 0.", type: "warning" });
       return;
     }
 
     if (parsedQuantity > remainingTickets) {
-      setError(
-        `Jumlah tiket melebihi sisa tiket yang dapat dibuat (${remainingTickets.toLocaleString("id-ID")} tiket).`,
-      );
+      toast.add({
+        title: "Jumlah tiket melebihi batas",
+        description: `Sisa tiket yang dapat dibuat: ${remainingTickets.toLocaleString("id-ID")} tiket.`,
+        type: "warning",
+      });
       return;
     }
 
-    setError("");
     setShowConfirmation(true);
   };
 
@@ -96,49 +72,39 @@ const CreateTicketModal = ({
     try {
       const response = await buatTiket(parsedQuantity);
 
-      if (response?.data?.sales_order_id) {
-        clearForm();
-        onClose();
-        onSuccess();
-      } else {
-        setShowConfirmation(false);
-        setError(response?.message || "Gagal membuat tiket.");
+      if (!response?.data?.sales_order_id) {
+        throw new Error(response?.message || "Pembuatan tiket belum terkonfirmasi.");
       }
     } catch (err) {
       setShowConfirmation(false);
+      toast.add({
+        title: "Gagal membuat tiket",
+        description: err instanceof Error ? err.message : undefined,
+        type: "error",
+      });
+      return;
+    }
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Terjadi kesalahan saat membuat tiket.",
-      );
+    toast.add({ title: "Tiket berhasil dibuat.", type: "success" });
+    setRefreshing(true);
+    try {
+      await onSuccess();
+    } catch {
+      toast.add({
+        title: "Gagal memperbarui detail reservasi",
+        description: "Muat ulang halaman untuk melihat jumlah tiket terbaru sebelum membuat tiket lagi.",
+        type: "error",
+      });
+    } finally {
+      setRefreshing(false);
+      onClose();
     }
   };
-
-  // RINCIAN TIKET
-  const ticketDetails = [
-    {
-      label: "Total Tiket",
-      value: total_ticket_count,
-    },
-    {
-      label: "Tiket Dibuat",
-      value: ticket_created_count,
-    },
-    {
-      label: "Tiket Dicetak",
-      value: ticket_printed_count,
-    },
-    {
-      label: "Tiket Digunakan",
-      value: ticket_used_count,
-    },
-  ];
 
   return (
     <>
       <AppModal
-        open={open && !showConfirmation}
+        open={!showConfirmation}
         onClose={handleClose}
         title="Buat Tiket"
         icon={<Ticket size={18} />}
@@ -167,26 +133,6 @@ const CreateTicketModal = ({
         }
       >
         <div className="max-h-[70vh] space-y-6 overflow-y-auto pr-1">
-          {/* RINCIAN TIKET */}
-          <AppModal.Section title="Rincian Tiket">
-            <div className="grid grid-cols-2 gap-3">
-              {ticketDetails.map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900"
-                >
-                  <p className="text-xs text-muted-foreground">
-                    {item.label}
-                  </p>
-
-                  <p className="mt-1 text-xl font-semibold tabular-nums">
-                    {(Number(item.value) || 0).toLocaleString("id-ID")}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </AppModal.Section>
-
           {/* JUMLAH TIKET */}
           <AppModal.Section title="Jumlah Tiket">
             <Field>
@@ -203,10 +149,7 @@ const CreateTicketModal = ({
                 placeholder="Masukkan jumlah tiket"
                 value={quantity}
                 disabled={loading}
-                onChange={(event) => {
-                  setQuantity(event.target.value);
-                  setError("");
-                }}
+                onChange={(event) => setQuantity(event.target.value)}
               />
 
               <p className="text-xs text-muted-foreground">
@@ -216,12 +159,6 @@ const CreateTicketModal = ({
                   {remainingTickets.toLocaleString("id-ID")}
                 </span>
               </p>
-
-              {error && (
-                <p role="alert" className="text-sm text-red-500">
-                  {error}
-                </p>
-              )}
             </Field>
           </AppModal.Section>
         </div>
@@ -229,7 +166,7 @@ const CreateTicketModal = ({
 
       {/* KONFIRMASI PEMBUATAN TIKET */}
       <AppModal
-        open={open && showConfirmation}
+        open={showConfirmation}
         onClose={() => {
           if (!loading) setShowConfirmation(false);
         }}

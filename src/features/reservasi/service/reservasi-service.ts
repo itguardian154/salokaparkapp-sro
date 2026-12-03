@@ -7,7 +7,11 @@ import type {
   ReservasiListParams,
   GenerateReservasiEventOrderResponse,
   CreateReservasi,
+  FoodServingType,
+  ReservasiDetailEO,
 } from "../types/reservasi";
+import { getServingAllocations, IR_DEPARTMENT_ID, isValidServingId } from "../utils/ir-serving-locations";
+import { formatEventOrderDescription } from "../utils/reservasi";
 
 const reservasiUrl = `${API_URLS.sro}sales-orders`;
 
@@ -22,6 +26,38 @@ const getAuthHeaders = () => {
     Authorization: `Bearer ${token}`,
     Accept: "application/json",
   };
+};
+
+export async function getFoodServingTypes(signal?: AbortSignal): Promise<FoodServingType[]> {
+  const options: FoodServingType[] = [];
+  const headers = getAuthHeaders();
+  let lastPage = 1;
+
+  for (let page = 1; page <= lastPage; page += 1) {
+    const { data } = await axios.get<{ data: FoodServingType[]; meta: { last_page: number } }>(
+      `${API_URLS.sro}food-serving-types`,
+      { headers, signal, params: { page, per_page: 100 } },
+    );
+    options.push(...data.data);
+    lastPage = data.meta.last_page;
+  }
+
+  return options;
+}
+
+type ServingLocationPayload = Pick<ReservasiDetailEO, "location_id" | "location_detail">;
+type EventOrderServingLocation = ServingLocationPayload & Pick<ReservasiDetailEO, "location">;
+
+export const updateEventOrderServingLocation = async (
+  eventOrderId: number,
+  payload: ServingLocationPayload,
+): Promise<EventOrderServingLocation> => {
+  const response = await axios.put<{ data: EventOrderServingLocation }>(
+    `${API_URLS.sro}event-orders/${eventOrderId}/serving-location`,
+    payload,
+    { headers: getAuthHeaders() },
+  );
+  return response.data.data;
 };
 
 const buildFormData = (payload: Record<string, unknown>): FormData => {
@@ -140,15 +176,66 @@ export const getReservasiDetail = async (
 export const createReservasi = async (
   payload: CreateReservasi,
 ) => {
-  const formData = buildFormData(
-    payload as unknown as Record<string, unknown>,
-  );
+  const eventOrders = payload.event_orders.map(({
+    serving_location: _servingLocation,
+    serving_locations,
+    location_id,
+    location_detail,
+    serving_type: _servingType,
+    serving_time,
+    description,
+    refund_description,
+    attachments,
+    ...order
+  }, orderIndex) => {
+    const isFinance = order.department_id === "DP013";
+    const isIR = order.department_id === IR_DEPARTMENT_ID;
+    const usesServingLocations = isIR &&
+      (serving_locations != null || (order.product_id != null && order.quantity != null));
+    const allocations = usesServingLocations ? getServingAllocations(
+      serving_locations?.length ? serving_locations : [{
+        location_id,
+        location_detail,
+        quantity: order.quantity ?? "",
+        serving_type_id: null,
+      }],
+      order.quantity,
+    ) : undefined;
+
+    const invalidLocationIndex = allocations?.findIndex((allocation) =>
+      !isValidServingId(allocation.location_id) || !isValidServingId(allocation.serving_type_id),
+    );
+    if (invalidLocationIndex !== undefined && invalidLocationIndex >= 0) {
+      throw new Error(`Isi tempat dan jenis penyajian untuk lokasi ${invalidLocationIndex + 1} di EO ${orderIndex + 1}.`);
+    }
+
+    return {
+      ...order,
+      description: isFinance
+        ? formatEventOrderDescription(description, refund_description)
+        : description,
+      serving_locations: allocations?.map((allocation) => ({
+        location_id: allocation.location_id,
+        location_detail: allocation.location_detail?.trim() ?? "",
+        quantity: allocation.quantity,
+        serving_type_id: allocation.serving_type_id,
+      })),
+      serving_time: isIR ? serving_time || undefined : undefined,
+      attachments: (attachments ?? []).filter(
+        (attachment): attachment is File => attachment instanceof File,
+      ),
+    };
+  });
+  const formData = buildFormData({ ...payload, event_orders: eventOrders });
 
   const response = await axios.post<ReservasiDetailResponse>(
     reservasiUrl,
     formData,
     {
-      headers: getAuthHeaders(),
+      headers: {
+        ...getAuthHeaders(),
+        "Content-Type": "multipart/form-data",
+      },
     },
   );
 
