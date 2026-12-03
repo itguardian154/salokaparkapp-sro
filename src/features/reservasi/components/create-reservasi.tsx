@@ -1,4 +1,5 @@
-
+import { useIrOrderItems } from "../hooks/use-ir-order-items";
+import { IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
 import { useNavigate } from "react-router-dom";
 import type { ReactNode } from "react";
 
@@ -231,6 +232,22 @@ export default function CreateReservasi() {
   // ==============================
   // DETAIL PESANAN
   // ==============================
+
+  const irOrders = eventOrders.filter((item) => item.department_id === IR_DEPARTMENT_ID);
+  const firstIrOrder = irOrders[0];
+  const editIrOrder = irOrders.find((item) => item.serving_locations?.length) ?? firstIrOrder;
+  const irItems = useIrOrderItems(selectedInvoice?.items, Boolean(selectedInvoice));
+  const editingEventOrder = editingEventOrderIndex === null ? null : eventOrders[editingEventOrderIndex];
+  const irPackageDrafts = editingEventOrder?.department_id === IR_DEPARTMENT_ID && editingEventOrder.serving_locations
+    ? eventOrders.flatMap((order, orderIndex) => {
+      if (order.department_id !== IR_DEPARTMENT_ID || !order.serving_locations) return [];
+
+      const selected = orderIndex === editingEventOrderIndex;
+      const merchandiseOnly = irItems.merchandise.some((item) => item.product_id === order.product_id) &&
+        !irItems.food.some((item) => item.product_id === order.product_id);
+      return selected || !merchandiseOnly ? [{ orderIndex, order, selected }] : [];
+    })
+    : undefined;
 
   const detailPesanan = selectedInvoice
     ? mapInvoiceItemsToOrders(selectedInvoice.items ?? [])
@@ -806,11 +823,14 @@ export default function CreateReservasi() {
             variant="orange"
           >
             <div className="space-y-4 p-5">
-              {eventOrders.map((item, index) => (
+              {eventOrders.map((item, index) => item.department_id === IR_DEPARTMENT_ID &&
+                item !== firstIrOrder ? null : (
                 <EventOrderContent
                   key={index}
                   item={item}
-                  onEdit={() => handleEditEventOrder(index)}
+                  irItems={irItems}
+                  irOrders={item === firstIrOrder ? irOrders : undefined}
+                  onEdit={() => handleEditEventOrder(item === firstIrOrder && editIrOrder ? eventOrders.indexOf(editIrOrder) : index)}
                 />
               ))}
             </div>
@@ -827,12 +847,10 @@ export default function CreateReservasi() {
         onClose={handleCloseEventOrderModal}
         onSubmit={handleSubmitEventOrder}
         submitting={submitting}
-        initialData={
-          editingEventOrderIndex !== null
-            ? eventOrders[editingEventOrderIndex]
-            : null
-        }
+        initialData={editingEventOrder}
         departemenOptions={departemenOptions}
+        irItems={irItems}
+        irPackageDrafts={irPackageDrafts}
         invoiceItems={(selectedInvoice?.items ?? [])
           .filter(
             (item): item is typeof item & { product_id: number } =>

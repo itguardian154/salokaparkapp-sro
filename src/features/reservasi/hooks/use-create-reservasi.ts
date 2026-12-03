@@ -22,8 +22,12 @@ import {
 import type {
   CreateReservasi,
   CreateReservasiEventOrder,
+  EventOrderPackageRequest,
+  EventOrderServingUpdate,
 } from "../types/reservasi";
 import { isEventOrderRefundEnabled } from "../utils/reservasi";
+import { formatIrPackageRequests } from "../utils/ir-package-requests";
+import { IR_DEPARTMENT_ID, mergeGeneratedIrOrders } from "../utils/ir-serving-locations";
 
 export type ReservasiInvoiceDetail = InvoiceDetail & {
   partner_name?: string | null;
@@ -47,6 +51,7 @@ export type EventOrderForm = Omit<
   "attachments"
 > & {
   attachments?: (string | File)[] | null;
+  packageRequests?: EventOrderPackageRequest[];
 };
 
 const getErrorMessage = (error: unknown): string => {
@@ -192,13 +197,17 @@ export default function useCreateReservasi() {
       const generated = await generateEventOrders(Number(invoiceId));
 
       setEventOrders(
-        (generated.event_orders ?? []).map((item) => ({
+        mergeGeneratedIrOrders(generated.event_orders ?? []).map((item) => ({
           department_id: item.department_id,
           department_name: item.department_name,
-          description: item.description,
+          description: item.department_id === IR_DEPARTMENT_ID && item.product_id != null &&
+            item.product_description?.trim() && item.description?.trim() === item.product_description.trim()
+            ? null
+            : item.description,
           ...(item.department_id === "DP013" && {
             is_refund: isEventOrderRefundEnabled(item.is_refund) ? 1 : 0,
             refund_amount: item.refund_amount ?? 0,
+            refund_description: item.refund_description ?? null,
             refund_bank_name: item.refund_bank_name ?? null,
             refund_bank_branch: item.refund_bank_branch ?? null,
             refund_account_number: item.refund_account_number ?? null,
@@ -211,6 +220,11 @@ export default function useCreateReservasi() {
             ? item.shopping_voucher
             : [],
           product_id: item.product_id ?? null,
+          product_code: item.product_code ?? null,
+          product_description: item.product_description ?? null,
+          serving_locations: item.department_id === IR_DEPARTMENT_ID && item.product_id != null
+            ? item.serving_locations ?? null
+            : null,
           quantity: item.quantity ?? null,
           unit_price: item.unit_price ?? null,
           total_price: item.total_price ?? null,
@@ -226,8 +240,6 @@ export default function useCreateReservasi() {
           sub_department_name: null,
           location_id: null,
           location_detail: null,
-          product_code: null,
-          product_description: null,
           ticket_print_date: null,
           serving_time: null,
           serving_location: null,
@@ -302,6 +314,7 @@ export default function useCreateReservasi() {
   const handleSubmitEventOrder = async (
     payload: EventOrderForm,
     attachments: File[] = [],
+    servingUpdates: EventOrderServingUpdate[] = [],
   ): Promise<void> => {
     const payloadAttachments = payload.attachments ?? [];
 
@@ -322,12 +335,17 @@ export default function useCreateReservasi() {
     if (editingEventOrderIndex === null) {
       setEventOrders((prev) => [...prev, updatedEventOrder]);
     } else {
+      const servingLocationsByIndex = new Map(servingUpdates.map((update) => [
+        update.orderIndex,
+        update.servingLocations,
+      ]));
       setEventOrders((prev) =>
-        prev.map((item, index) =>
-          index === editingEventOrderIndex
-            ? updatedEventOrder
-            : item,
-        ),
+        prev.map((item, index) => {
+          if (index === editingEventOrderIndex) return updatedEventOrder;
+
+          const servingLocations = servingLocationsByIndex.get(index);
+          return servingLocations ? { ...item, serving_locations: servingLocations } : item;
+        }),
       );
     }
 
@@ -370,7 +388,14 @@ export default function useCreateReservasi() {
     const payload: CreateReservasi = {
       invoice_id: selectedInvoice.id,
 
-      event_orders: eventOrders,
+      event_orders: eventOrders.map(({ packageRequests, ...order }) => {
+        if (!packageRequests?.length) return order;
+
+        return {
+          ...order,
+          description: [order.description, formatIrPackageRequests(packageRequests)].filter(Boolean).join("\n\n"),
+        };
+      }),
 
       access_tour_leader: Number(accessTourLeader) || 0,
       arrival_type: arrivalType,

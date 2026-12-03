@@ -1,4 +1,5 @@
-
+import { useIrOrderItems } from "../hooks/use-ir-order-items";
+import { IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ReactNode } from "react";
@@ -33,6 +34,7 @@ import DetailActionFooter, {
 } from "@/components/detail-page/detail-action-footer";
 import DetailPageLayout from "@/components/detail-page/detail-page-ayout";
 import DetailSection from "@/components/detail-page/detail-section";
+import SROHistoryApproval from "@/components/detail-page/history-approval";
 
 import DetailOrderTable from "@/features/invoice/components/detail-order-table";
 import DetailPaymentTable from "@/features/invoice/components/detail-payment-table";
@@ -41,9 +43,10 @@ import PaymentInformation from "@/features/invoice/components/payment-informatio
 import type { InvoiceOrder } from "@/features/invoice/types/invoice-order";
 import type { ActivityItemData } from "@/components/activity/activity-item";
 
-import { useDepartemen } from "@/features/departemen/hooks/use-departemen";
 import { useDetailReservasi } from "../hooks/use-detail-reservasi";
 import useReservasiApproval from "../hooks/use-reservasi-approval";
+import { updateEventOrderServingLocation } from "../service/reservasi-service";
+import type { TicketStatusSummary } from "../service/tiket-service";
 
 import {
     formatDate,
@@ -58,7 +61,6 @@ import type {
     ReservasiItem,
     ReservasiDetailEO,
     ReservasiActivity,
-    CreateReservasiEventOrder,
 } from "../types/reservasi";
 
 import CreateEventOrderModal from "./create-event-order";
@@ -66,8 +68,17 @@ import ActivitySheet from "@/components/activity/activity-sheet";
 import EventOrderContent from "./event-order-content";
 import CreateTicketModal from "./buat-tiket";
 import CetakTiketModal from "./cetak-tiket";
-import DaftarTiket from "./cetak-ulang-tiket";
+import DaftarTiket from "./daftar-tiket";
 import BackToDraftReservasiModal from "./back-to-draft-reservasi";
+
+
+const approvalActionLabels: Record<string, string> = {
+    submit: "Dibuat oleh,",
+    approve: "Disetujui oleh,",
+    reject: "Ditolak oleh,",
+    accept: "Diterima oleh,",
+    back_to_draft: "Dikembalikan ke Draft oleh,",
+};
 
 const detailTabClassName =
     "inline-flex min-h-9 items-center justify-start border-b-2 border-transparent px-4 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary data-active:border-primary data-active:text-primary";
@@ -172,17 +183,24 @@ const DetailReservasi = () => {
     const [ticketTabVisited, setTicketTabVisited] = useState(false);
     const [ticketListVersion, setTicketListVersion] = useState(0);
 
-    const refreshTickets = useCallback(async () => {
-        await refreshDetail();
+    const refreshTickets = useCallback(async (summary?: TicketStatusSummary) => {
+        if (summary) {
+            setDetail((current) => current && Number(current.id) === Number(id)
+                ? {
+                    ...current,
+                    ticket_created_count: summary.ticket_created_count,
+                    ticket_printed_count: summary.ticket_printed_count,
+                    ticket_used_count: summary.ticket_used_count,
+                }
+                : current);
+        } else {
+            await refreshDetail();
+        }
         setTicketListVersion((version) => version + 1);
-    }, [refreshDetail]);
+    }, [id, refreshDetail, setDetail]);
 
     // Modal Event Order
-    const [openCreateEventOrder, setOpenCreateEventOrder] =
-        useState(false);
-
-    const [editingEventOrderIndex, setEditingEventOrderIndex] =
-        useState<number | null>(null);
+    const [editingEventOrderId, setEditingEventOrderId] = useState<number | null>(null);
 
     // ==============================
     // DEPARTEMEN
@@ -194,24 +212,6 @@ const DetailReservasi = () => {
         departmentId,
         subDepartmentId,
     );
-
-    const loginDepartmentId = departmentId;
-
-    const {
-        departemen,
-        searchDepartemen,
-        setSearchDepartemen,
-        loading: loadingDepartemen,
-        error: departemenError,
-    } = useDepartemen();
-
-    const departemenOptions = {
-        items: departemen,
-        search: searchDepartemen,
-        onSearchChange: setSearchDepartemen,
-        loading: loadingDepartemen,
-        error: departemenError,
-    };
 
     // ==============================
     // ACTIVITY LOGS
@@ -241,9 +241,12 @@ const DetailReservasi = () => {
         }));
     }, [detail?.items]);
 
-    // Jumlah awal mengikuti total quantity seluruh item pesanan.
-    const defaultTicketQuantity = useMemo(() => {
-        return ((detail?.items ?? []) as ReservasiItem[]).reduce(
+    const orderedTicketQuantity = useMemo(() => {
+        const items = detail?.items ?? [];
+        const ticketItems = items.some((item) => item.is_ticket != null)
+            ? items.filter((item) => item.is_ticket === true)
+            : items;
+        return ticketItems.reduce(
             (total, item) => total + (Number(item.quantity) || 0),
             0,
         );
@@ -253,91 +256,52 @@ const DetailReservasi = () => {
     // EVENT ORDER
     // ==============================
 
-    const eventOrders: ReservasiDetailEO[] = useMemo(
-        () => detail?.event_orders ?? [],
-        [detail?.event_orders],
+    const eventOrders = useMemo(
+        () => [...(detail?.event_orders ?? [])].sort((first, second) =>
+            Number(second.department_id === departmentId) - Number(first.department_id === departmentId),
+        ),
+        [detail?.event_orders, departmentId],
     );
 
-    // ==============================
-    // EVENT ORDER HANDLERS
-    // ==============================
+    const canEditEventOrder = (eventOrder: ReservasiDetailEO) =>
+        departmentId === IR_DEPARTMENT_ID && eventOrder.department_id === IR_DEPARTMENT_ID &&
+        !eventOrder.serving_locations?.length;
+    const irOrders = eventOrders.filter((item) => item.department_id === IR_DEPARTMENT_ID);
+    const firstIrOrder = irOrders[0];
+    const editIrOrder = irOrders.find(canEditEventOrder);
+    const irItems = useIrOrderItems(detail?.items, irOrders.length > 0);
 
-    const handleEditEventOrder = (index: number) => {
-        const selectedEventOrder = eventOrders[index];
+    const editingEventOrder = eventOrders.find((eventOrder) => eventOrder.id === editingEventOrderId);
 
-        if (
-            !loginDepartmentId ||
-            !selectedEventOrder ||
-            String(selectedEventOrder.department_id) !==
-            String(loginDepartmentId)
-        ) {
-            return;
+    const handleSubmitServingLocation = async (
+        locationId: number | null,
+        locationDetail: string | null,
+    ) => {
+        if (!editingEventOrder || !canEditEventOrder(editingEventOrder)) {
+            throw new Error("Hanya departemen IR yang dapat mengubah lokasi penyajian Event Order IR.");
         }
 
-        setEditingEventOrderIndex(index);
-        setOpenCreateEventOrder(true);
-    };
-
-    const handleCloseEventOrderModal = () => {
-        setOpenCreateEventOrder(false);
-        setEditingEventOrderIndex(null);
-    };
-
-    const handleSubmitEventOrder = async (
-        payload: CreateReservasiEventOrder,
-        attachments: File[],
-    ): Promise<void> => {
-        if (editingEventOrderIndex === null) return;
-
-        // Tidak mengubah mekanisme upload.
-        void attachments;
-
-        const toNullableNumber = (
-            value: number | string | null | undefined,
-        ): number | null => {
-            if (value === null || value === undefined || value === "") {
-                return null;
-            }
-
-            const numberValue = Number(value);
-
-            return Number.isNaN(numberValue) ? null : numberValue;
-        };
-
-        const {
-            attachments: _payloadAttachments,
-            ...payloadWithoutAttachments
-        } = payload;
-
-        setDetail((prev) => {
-            if (!prev) return prev;
-
-            const updatedEventOrders: ReservasiDetailEO[] =
-                prev.event_orders.map((event, index) => {
-                    if (index !== editingEventOrderIndex) {
-                        return event;
-                    }
-
-                    return {
-                        ...event,
-                        ...payloadWithoutAttachments,
-                        location: payload.location_id === (event.location_id ?? event.location?.id)
-                            ? event.location
-                            : null,
-                        attachments: event.attachments ?? [],
-                        quantity: toNullableNumber(payload.quantity),
-                        unit_price: toNullableNumber(payload.unit_price),
-                        total_price: toNullableNumber(payload.total_price),
-                    };
-                });
-
-            return {
-                ...prev,
-                event_orders: updatedEventOrders,
-            };
+        const updated = await updateEventOrderServingLocation(editingEventOrder.id, {
+            location_id: locationId,
+            location_detail: locationDetail,
         });
 
-        handleCloseEventOrderModal();
+        setDetail((current) => {
+            if (!current || current.id !== detail?.id) return current;
+
+            return {
+                ...current,
+                event_orders: current.event_orders.map((eventOrder) =>
+                    eventOrder.id === editingEventOrder.id ? {
+                        ...eventOrder,
+                        location_id: updated.location_id,
+                        location_detail: updated.location_detail,
+                        location: updated.location,
+                        serving_location: updated.location?.name ?? null,
+                    } : eventOrder,
+                ),
+            };
+        });
     };
 
     // ==============================
@@ -368,7 +332,7 @@ const DetailReservasi = () => {
     // Gunakan quantity pesanan agar Buat Tiket tetap muncul sebelum generate.
     const totalTicketCount =
         apiTotalTicketCount === 0
-            ? defaultTicketQuantity
+            ? orderedTicketQuantity
             : apiTotalTicketCount;
 
     const ticketCreatedCount = Number(
@@ -393,10 +357,7 @@ const DetailReservasi = () => {
         0,
     );
 
-    const showCreateTicket =
-        remainingCreateCount > 0 &&
-        Boolean(detail?.items?.length) &&
-        defaultTicketQuantity > 0;
+    const showCreateTicket = remainingCreateCount > 0;
 
     const showPrintTicket = remainingPrintCount > 0;
 
@@ -896,6 +857,12 @@ const DetailReservasi = () => {
                             </DetailSection>
                         )}
 
+                        <SROHistoryApproval approvals={(detail.approvals ?? []).map((approval) => ({
+                            action: approvalActionLabels[approval.action.replaceAll("-", "_")] ?? approval.action,
+                            name: approval.employee_name ?? "-",
+                            grade: approval.grade ?? approval.position ?? approval.department ?? "-",
+                        }))} />
+
                         {/* EVENT ORDER */}
 
                         <DetailSection
@@ -904,25 +871,16 @@ const DetailReservasi = () => {
                             variant="orange"
                         >
                             <div className="space-y-4 p-5">
-                                {eventOrders.map((item, index) => {
-                                    const isMyDepartment =
-                                        Boolean(loginDepartmentId) &&
-                                        String(item.department_id) ===
-                                        String(loginDepartmentId);
-
-                                    return (
-                                        <EventOrderContent
-                                            key={item.id ?? index}
-                                            item={item}
-                                            isAssignedDepartment={isMyDepartment}
-                                            onEdit={
-                                                isMyDepartment
-                                                    ? () => handleEditEventOrder(index)
-                                                    : undefined
-                                            }
-                                        />
-                                    );
-                                })}
+                                {eventOrders.filter((item) => item.department_id !== IR_DEPARTMENT_ID || item === firstIrOrder,
+                                ).map((item) => (
+                                    <EventOrderContent
+                                        key={item.id}
+                                        item={item}
+                                        irItems={irItems}
+                                        irOrders={item === firstIrOrder ? irOrders : undefined}
+                                        onEdit={item === firstIrOrder && editIrOrder ? () => setEditingEventOrderId(editIrOrder.id) : undefined}
+                                    />
+                                ))}
                             </div>
                         </DetailSection>
                     </Tabs.Panel>
@@ -933,6 +891,8 @@ const DetailReservasi = () => {
                                 key={`${detail.id}-${ticketListVersion}`}
                                 salesOrderId={Number(detail.id)}
                                 salesOrderNumber={detail.sales_order_number}
+                                ticketCreatedCount={ticketCreatedCount}
+                                remainingCreateCount={remainingCreateCount}
                                 ticketPrintedCount={ticketPrintedCount}
                                 onSuccess={refreshTickets}
                                 renderActions={(disabled) =>
@@ -969,22 +929,19 @@ const DetailReservasi = () => {
                         )}
                     </Tabs.Panel>
 
-                    {/* MODAL EVENT ORDER */}
-
-                    <CreateEventOrderModal
-                        open={openCreateEventOrder}
-                        onClose={handleCloseEventOrderModal}
-                        onSubmit={handleSubmitEventOrder}
-                        initialData={
-                            editingEventOrderIndex !== null
-                                ? eventOrders[editingEventOrderIndex]
-                                : null
-                        }
-                        departemenOptions={departemenOptions}
-                        invoiceItems={detail.items ?? []}
-                    />
                 </DetailPageLayout>
             </Tabs.Root>
+
+            {editingEventOrder && canEditEventOrder(editingEventOrder) && (
+                <CreateEventOrderModal
+                    open
+                    mode="serving-location"
+                    key={editingEventOrder.id}
+                    initialData={editingEventOrder}
+                    onClose={() => setEditingEventOrderId(null)}
+                    onSubmit={handleSubmitServingLocation}
+                />
+            )}
 
             {openBackToDraft && canBackToDraft && (
                 <BackToDraftReservasiModal
@@ -1006,17 +963,17 @@ const DetailReservasi = () => {
 
             {/* MODAL BUAT TIKET */}
 
-            <CreateTicketModal
-                open={openCreateTicket}
-                onClose={() => setOpenCreateTicket(false)}
-                salesOrderId={Number(detail.id)}
-                defaultQuantity={defaultTicketQuantity}
-                ticket_created_count={ticketCreatedCount}
-                total_ticket_count={totalTicketCount}
-                ticket_printed_count={ticketPrintedCount}
-                ticket_used_count={ticketUsedCount}
-                onSuccess={refreshTickets}
-            />
+            {openCreateTicket && (
+                <CreateTicketModal
+                    onClose={() => setOpenCreateTicket(false)}
+                    salesOrderId={Number(detail.id)}
+                    ticket_created_count={ticketCreatedCount}
+                    total_ticket_count={totalTicketCount}
+                    ticket_printed_count={ticketPrintedCount}
+                    ticket_used_count={ticketUsedCount}
+                    onSuccess={refreshTickets}
+                />
+            )}
 
             {/* MODAL CETAK TIKET */}
 

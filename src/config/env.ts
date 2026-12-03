@@ -27,6 +27,7 @@ const API_URLS = isLocal
         cities: "https://serviceevent.salokapark.app/api/get-regencies",
         lokahr: "https://lokahr.salokapark.app/api/",
       }
+
     : {
         sro: "https://srvsro.salokapark.app/api/",
         provinces: "https://serviceevent.salokapark.app/api/get-provinces",

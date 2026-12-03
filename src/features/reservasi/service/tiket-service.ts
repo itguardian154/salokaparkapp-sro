@@ -26,14 +26,17 @@ export interface TicketQuantityPayload {
   quantity: number;
 }
 
-interface TicketListPage {
-  data: Ticket[];
+interface TicketPagination {
+  per_page?: number;
+  from?: number | null;
+  to?: number | null;
+  total?: number;
   last_page?: number;
-  meta?: { last_page?: number };
 }
 
-export interface MarkTicketsPrintedPayload {
-  ticket_ids: number[];
+interface TicketListPage extends TicketPagination {
+  data: Ticket[];
+  meta?: TicketPagination;
 }
 
 export interface CreateTicketsResponse {
@@ -52,17 +55,19 @@ export interface PrintCandidatesResponse {
   };
 }
 
-export interface MarkTicketsPrintedResponse {
-  message: string;
-  data: {
-    sales_order_id: number;
-  };
-}
+export type TicketStatusSummary = {
+  ticket_created_count: number;
+  ticket_printed_count: number;
+  ticket_used_count: number;
+};
+
 export interface ResetPrintedStatusResponse {
   message: string;
   data: {
-    ticket: Ticket;
-    summary: string;
+    sales_order_id: number;
+    reset_count: number;
+    ticket_ids: Record<string, number> | number[];
+    summary?: TicketStatusSummary;
   };
 }
 
@@ -90,29 +95,30 @@ const getAuthHeaders = () => {
 
 export const getSalesOrderTickets = async (
   salesOrderNumber: string,
-): Promise<Ticket[]> => {
-  const tickets: Ticket[] = [];
-  const headers = getAuthHeaders();
-  let lastPage = 1;
+  page: number,
+  signal?: AbortSignal,
+) => {
+  const { data: response } = await axios.get<
+    Omit<TicketListPage, "data"> & { data: Ticket[] | TicketListPage }
+  >(`${API_URLS.sro}sales-order-tickets`, {
+    headers: getAuthHeaders(),
+    params: { "filter[sales_order_number]": salesOrderNumber.trim(), page },
+    signal,
+  });
 
-  for (let page = 1; page <= lastPage; page += 1) {
-    const { data: response } = await axios.get<
-      Omit<TicketListPage, "data"> & { data: Ticket[] | TicketListPage }
-    >(`${API_URLS.sro}sales-order-tickets`, {
-      headers,
-      params: { "filter[sales_order_number]": salesOrderNumber.trim(), page },
-    });
-
-    const result = Array.isArray(response.data) ? response : response.data;
-    if (!Array.isArray(result?.data)) {
-      throw new Error("Format daftar tiket dari SRO tidak sesuai.");
-    }
-
-    tickets.push(...result.data);
-    lastPage = result.meta?.last_page ?? result.last_page ?? 1;
+  const result = Array.isArray(response.data) ? response : response.data;
+  if (!Array.isArray(result?.data)) {
+    throw new Error("Format daftar tiket dari SRO tidak sesuai.");
   }
 
-  return tickets;
+  return {
+    tickets: result.data,
+    perPage: result.meta?.per_page ?? result.per_page,
+    from: result.meta?.from ?? result.from,
+    to: result.meta?.to ?? result.to,
+    total: result.meta?.total ?? result.total,
+    lastPage: result.meta?.last_page ?? result.last_page,
+  };
 };
 
 // ==============================
@@ -157,26 +163,23 @@ export const getPrintCandidates = async (
 // MARK TICKETS AS PRINTED
 // ==============================
 
-export const markTicketsPrinted = async (
-  salesOrderId: number,
-  payload: MarkTicketsPrintedPayload,
-): Promise<MarkTicketsPrintedResponse> => {
-  const response = await axios.post<MarkTicketsPrintedResponse>(
+export const markTicketsPrinted = async (salesOrderId: number, ticketIds: number[]) => {
+  const response = await axios.post<{ data: { sales_order_id: number } }>(
     `${API_URLS.sro}sales-orders/${salesOrderId}/tickets/printed`,
-    payload,
-    {
-      headers: getAuthHeaders(),
-    },
+    { ticket_ids: ticketIds },
+    { headers: getAuthHeaders() },
   );
 
-  return response.data;
+  return response.data.data;
 };
+
 export const resetPrintedStatus = async (
-  salesOrderTicketId: number,
+  salesOrderId: number,
+  ticketIds: number[],
 ): Promise<ResetPrintedStatusResponse> => {
   const response = await axios.post<ResetPrintedStatusResponse>(
-    `${API_URLS.sro}sales-order-tickets/${salesOrderTicketId}/reset-printed-status`,
-    undefined,
+    `${API_URLS.sro}sales-orders/${salesOrderId}/tickets/reset-printed-status`,
+    { ticket_ids: ticketIds },
     {
       headers: getAuthHeaders(),
     },

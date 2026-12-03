@@ -3,8 +3,8 @@ import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 interface TablePaginationProps {
   leftSlot?: React.ReactNode;
   rightSlot?: React.ReactNode;
-  itemPerPage: number;
-  setItemPerPage: (value: number) => void;
+  itemPerPage?: number;
+  setItemPerPage?: (value: number) => void;
   currentPage: number;
   lastPage: number;
   fromPage: number;
@@ -31,7 +31,7 @@ const TablePagination = ({
   const handleItemPerPageChange = (
     event: React.ChangeEvent<HTMLSelectElement>,
   ) => {
-    setItemPerPage(Number(event.target.value));
+    setItemPerPage?.(Number(event.target.value));
   };
 
   return (
@@ -42,27 +42,31 @@ const TablePagination = ({
         <div className="hidden lg:flex items-center gap-2">
           {leftSlot}
 
-          <span className="text-xs whitespace-nowrap">
-            Rows per page
-          </span>
+          {setItemPerPage && (
+            <>
+              <span className="text-xs whitespace-nowrap">
+                Rows per page
+              </span>
 
-          <select
-            value={itemPerPage}
-            onChange={handleItemPerPageChange}
-            className="
-              text-xs cursor-pointer
-              dark:bg-slate-800 bg-white
-              rounded-lg p-2
-              dark:text-white
-              border-none outline-none
-              focus:ring-0
-            "
-          >
-            <option value={25}>25</option>
-            <option value={50}>50</option>
-            <option value={75}>75</option>
-            <option value={100}>100</option>
-          </select>
+              <select
+                value={itemPerPage}
+                onChange={handleItemPerPageChange}
+                className="
+                  text-xs cursor-pointer
+                  dark:bg-slate-800 bg-white
+                  rounded-lg p-2
+                  dark:text-white
+                  border-none outline-none
+                  focus:ring-0
+                "
+              >
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={75}>75</option>
+                <option value={100}>100</option>
+              </select>
+            </>
+          )}
         </div>
 
         {/* MOBILE & DESKTOP */}

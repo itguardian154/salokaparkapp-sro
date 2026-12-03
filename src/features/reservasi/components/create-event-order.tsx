@@ -1,4 +1,6 @@
-
+import type { IrOrderItem, IrOrderItems } from "../hooks/use-ir-order-items";
+import { servingTypeOptions as penyajianOptions } from "../utils/ir-package-requests";
+import axios from "axios";
 import AppModal from "@/components/base-modal";
 import SearchablePopover from "@/components/searchable-popover";
 import DateRangePicker from "@/components/date-range-picker";
@@ -28,9 +30,16 @@ import type {
     CreateReservasiEventOrder,
     EventOrderAttachment,
     EventOrderLocation,
+    EventOrderPackageRequest,
     EventOrderRefund,
+    EventOrderServingAllocation,
+    EventOrderServingUpdate,
+    FoodServingType,
 } from "../types/reservasi";
-import { isEventOrderRefundEnabled } from "../utils/reservasi";
+import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../utils/reservasi";
+import { createServingAllocation, getServingAllocations, isValidServingId, IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
+import { getFoodServingTypes } from "../service/reservasi-service";
+import IrServingLocationsFields from "./ir-serving-locations-fields";
 
 import { getMasterLokasiPenyajian } from "@/features/master/lokasi-penyajian/service/lokasi-penyajian-service";
 import { formatDateTime, formatRupiah } from "@/lib/utils";
@@ -69,6 +78,7 @@ type EventOrderFormData = Omit<
     "attachments"
 > & {
     attachments?: (string | File)[] | null;
+    packageRequests?: EventOrderPackageRequest[];
 };
 
 type EventOrderInitialData = Omit<
@@ -80,18 +90,67 @@ type EventOrderInitialData = Omit<
     attachments?: (string | File | EventOrderAttachment)[] | null;
 };
 
+type IrPackageDraft = {
+    orderIndex: number;
+    order: EventOrderFormData;
+    selected: boolean;
+};
+
 type CreateEventOrderModalProps = {
     open: boolean;
     onClose: () => void;
-    onSubmit: (
-        payload: EventOrderFormData,
-        attachments: File[],
-    ) => Promise<void>;
     initialData?: EventOrderInitialData | null;
-    departemenOptions: DepartemenOptions;
-    invoiceItems: InvoiceItem[];
     submitting?: boolean;
+} & (
+    | {
+        mode?: "reservation-draft";
+        onSubmit: (payload: EventOrderFormData, attachments: File[], servingUpdates?: EventOrderServingUpdate[]) => Promise<void>;
+        departemenOptions: DepartemenOptions;
+        invoiceItems: InvoiceItem[];
+        irItems?: IrOrderItems;
+        irPackageDrafts?: IrPackageDraft[];
+    }
+    | {
+        mode: "serving-location";
+        initialData: EventOrderInitialData;
+        onSubmit: (locationId: number | null, locationDetail: string | null) => Promise<void>;
+        departemenOptions?: never;
+        invoiceItems?: never;
+        irItems?: never;
+        irPackageDrafts?: never;
+    }
+);
+
+const emptyDepartemenOptions: DepartemenOptions = {
+    items: [],
+    search: "",
+    onSearchChange: () => {},
+    loading: false,
+    error: null,
 };
+
+const emptyInvoiceItems: InvoiceItem[] = [];
+
+function matchesIrPackage(order: EventOrderFormData, item: IrOrderItem) {
+    return order.product_id != null && order.product_id === item.product_id &&
+        Number(order.unit_price) === Number(item.unit_price) &&
+        (!order.product_description || !item.product_description ||
+            order.product_description.trim() === item.product_description.trim());
+}
+
+function hasValidServingQuantities(
+    allocations: EventOrderServingAllocation[],
+    packageQuantity: number | string | null,
+) {
+    if (allocations.length <= 1) return true;
+
+    const totalQuantity = Number(packageQuantity);
+    const quantities = allocations.map((allocation) => Number(allocation.quantity));
+    const allocatedQuantity = quantities.reduce((sum, quantity) => sum + quantity, 0);
+    return Number.isFinite(totalQuantity) &&
+        quantities.every((quantity) => Number.isFinite(quantity) && quantity > 0) &&
+        Math.abs(allocatedQuantity - totalQuantity) <= 1e-8;
+}
 
 type KuponBelanja = {
     name: string;
@@ -127,13 +186,6 @@ const EMPTY_FORM: CreateReservasiEventOrder = {
     status_label: "Draft",
 };
 
-const penyajianOptions = [
-    "Box",
-    "Buffet",
-    "Family Style",
-    "Platter",
-];
-
 const pecahanOptions = [
     { label: "Rp 1.000", value: 1000 },
     { label: "Rp 2.000", value: 2000 },
@@ -167,15 +219,19 @@ const formatDateForPayload = (date: Date | undefined) => {
     return `${year}-${month}-${day}`;
 };
 
-const CreateEventOrderModal = ({
-    open,
-    onClose,
-    onSubmit,
-    submitting = false,
-    initialData,
-    departemenOptions,
-    invoiceItems,
-}: CreateEventOrderModalProps) => {
+const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
+    const {
+        open,
+        onClose,
+        initialData,
+        departemenOptions = emptyDepartemenOptions,
+        invoiceItems = emptyInvoiceItems,
+        irItems,
+        irPackageDrafts,
+    } = props;
+    const servingLocationOnly = props.mode === "serving-location";
+    const [savingLocation, setSavingLocation] = useState(false);
+    const submitting = Boolean(props.submitting || savingLocation);
     const {
         items: departemen,
         search: searchDepartemen,
@@ -186,6 +242,10 @@ const CreateEventOrderModal = ({
 
     const [formData, setFormData] =
         useState<CreateReservasiEventOrder>(EMPTY_FORM);
+    const [otherServingLocations, setOtherServingLocations] =
+        useState<Record<number, EventOrderServingAllocation[]>>({});
+    const [foodServingTypes, setFoodServingTypes] = useState<FoodServingType[]>([]);
+    const [loadingFoodServingTypes, setLoadingFoodServingTypes] = useState(false);
 
     const [dateTime, setDateTime] = useState("");
     const [openDepartemen, setOpenDepartemen] = useState(false);
@@ -207,8 +267,8 @@ const CreateEventOrderModal = ({
     const [lokasiPenyajianOptions, setLokasiPenyajianOptions] =
         useState<LokasiPenyajianRecord[]>([]);
 
-    const [loadingLokasiPenyajian, setLoadingLokasiPenyajian] =
-        useState(false);
+    const [loadingLokasiPenyajian, setLoadingLokasiPenyajian] = useState(false);
+    const [locationLoadFailed, setLocationLoadFailed] = useState(false);
 
     const [kuponBelanja, setKuponBelanja] = useState<KuponBelanja[]>([
         { name: "", quantity: "", pecahan: "" },
@@ -222,7 +282,71 @@ const CreateEventOrderModal = ({
     const fileInputRef = useRef<HTMLInputElement>(null);
     const previewUrls = useRef(new Map<File, string>());
 
-    const isIR = formData.department_id === "DP005";
+    const isIR = formData.department_id === IR_DEPARTMENT_ID;
+    const usesServingAllocations = isIR && Array.isArray(formData.serving_locations);
+    const foodItems = irItems?.food ?? [];
+    const allocationPackages = usesServingAllocations
+        ? (irPackageDrafts?.length ? irPackageDrafts : [{ orderIndex: -1, order: formData, selected: true }])
+            .map((draft) => {
+                const order = draft.selected ? formData : draft.order;
+                const locations = draft.selected ? order.serving_locations :
+                    otherServingLocations[draft.orderIndex] ?? order.serving_locations;
+                const invoiceItem = foodItems.find((item) => matchesIrPackage(order, item)) ??
+                    foodItems.find((item) => item.product_id === order.product_id);
+
+                return {
+                    ...draft,
+                    order,
+                    name: invoiceItem?.product_name || order.product_code ||
+                        (order.product_id == null ? "-" : `Produk #${order.product_id}`),
+                    menuDetail: order.product_description || invoiceItem?.product_description || "",
+                    locations: locations?.length ? locations : [createServingAllocation(order.quantity ?? "")],
+                };
+            })
+        : [];
+    const selectedPackage = allocationPackages.find((item) => item.selected);
+    const otherFoodItems = usesServingAllocations ? foodItems.filter((item) =>
+        !allocationPackages.some(({ order }) => matchesIrPackage(order, item)),
+    ) : [];
+    const displayedPackages = [
+        ...allocationPackages.map((draft) => ({
+            key: `order-${draft.orderIndex}`,
+            name: draft.name,
+            quantity: draft.order.quantity,
+            unitPrice: draft.order.unit_price,
+            menuDetail: draft.menuDetail,
+            draft,
+        })),
+        ...otherFoodItems.map((item) => ({
+            key: `invoice-${item.id}`,
+            name: item.product_name,
+            quantity: item.quantity,
+            unitPrice: item.unit_price,
+            menuDetail: item.product_description ?? "",
+            draft: null,
+        })),
+    ];
+    const hasFoodPackages = foodItems.length > 0;
+    const [packageRequestsById, setPackageRequestsById] = useState<Record<string, EventOrderPackageRequest>>({});
+    const getPackageRequest = (item: (typeof foodItems)[number]): EventOrderPackageRequest =>
+        packageRequestsById[String(item.id)] ?? {
+            id: item.id,
+            name: item.product_name,
+            time: formData.serving_time ?? "",
+            servingType: formData.serving_type ?? "",
+            locationId: formData.location_id,
+            locationName: formData.serving_location ?? "",
+            description: item.product_description ?? "",
+        };
+    const updatePackageRequest = (request: EventOrderPackageRequest, changes: Partial<EventOrderPackageRequest>) => {
+        setPackageRequestsById((current) => ({
+            ...current,
+            [String(request.id)]: { ...request, ...changes },
+        }));
+    };
+    const foodInvoiceItems = invoiceItems.filter((item) => foodItems.some((food) => food.id === item.id));
+    const foodInvoiceItem = foodInvoiceItems.find((item) => String(item.id) === selectedInvoiceItemId)
+        ?? foodInvoiceItems[0];
     const isFA = formData.department_id === "DP013";
     const isEdit = Boolean(initialData);
     const selectedLocation = lokasiPenyajianOptions.find(
@@ -267,18 +391,23 @@ const CreateEventOrderModal = ({
             try {
                 setLoadingLokasiPenyajian(true);
 
-                const response = await getMasterLokasiPenyajian(
-                    { page: 1, per_page: 100 },
-                    controller.signal,
-                );
+                setLocationLoadFailed(false);
+                const locations: LokasiPenyajianRecord[] = [];
+                let lastPage = 1;
 
-                if (!controller.signal.aborted) {
-                    setLokasiPenyajianOptions(
-                        response.data.filter((item) => item.is_active),
+                for (let page = 1; page <= lastPage; page += 1) {
+                    const response = await getMasterLokasiPenyajian(
+                        { page, per_page: 100 },
+                        controller.signal,
                     );
+                    locations.push(...response.data.filter((item) => item.is_active));
+                    lastPage = response.meta?.last_page ?? 1;
                 }
+
+                if (!controller.signal.aborted) setLokasiPenyajianOptions(locations);
             } catch (error) {
                 if (!controller.signal.aborted) {
+                    setLocationLoadFailed(true);
                     console.error(
                         "Gagal mengambil lokasi penyajian:",
                         error,
@@ -300,14 +429,43 @@ const CreateEventOrderModal = ({
         return () => controller.abort();
     }, [open]);
 
+    useEffect(() => {
+        if (!open || servingLocationOnly || !usesServingAllocations) return;
+
+        const controller = new AbortController();
+        async function loadFoodServingTypes() {
+            setLoadingFoodServingTypes(true);
+            try {
+                const options = await getFoodServingTypes(controller.signal);
+                if (!controller.signal.aborted) setFoodServingTypes(options);
+            } catch {
+                if (!controller.signal.aborted) {
+                    toast.add({ title: "Gagal memuat jenis penyajian", type: "error" });
+                }
+            } finally {
+                if (!controller.signal.aborted) setLoadingFoodServingTypes(false);
+            }
+        }
+
+        void loadFoodServingTypes();
+        return () => controller.abort();
+    }, [open, servingLocationOnly, usesServingAllocations]);
+
     // Inisialisasi form hanya ketika modal dibuka atau data edit berubah.
     useEffect(() => {
         if (!open) return;
 
         setDateTime(getCurrentDateTime());
+        setOtherServingLocations({});
+        setPackageRequestsById(Object.fromEntries(
+            (initialData?.packageRequests ?? []).map((request) => [String(request.id), request]),
+        ));
 
         if (initialData) {
-            const { location, ...savedOrder } = initialData;
+            const { location, packageRequests: _packageRequests, ...savedOrder } = initialData;
+            const savedDescriptions = initialData.department_id === "DP013"
+                ? readEventOrderDescriptions(initialData.description, initialData.refund_description)
+                : null;
             const savedFiles = (initialData.attachments ?? []).filter(
                 (item): item is File => item instanceof File,
             );
@@ -315,6 +473,10 @@ const CreateEventOrderModal = ({
             setFormData({
                 ...EMPTY_FORM,
                 ...savedOrder,
+                ...(savedDescriptions && {
+                    description: savedDescriptions.description,
+                    refund_description: savedDescriptions.refundDescription,
+                }),
                 sub_department_id: savedOrder.sub_department_id == null
                     ? null
                     : String(savedOrder.sub_department_id),
@@ -378,6 +540,7 @@ const CreateEventOrderModal = ({
 
     const clearForm = () => {
         setFormData({ ...EMPTY_FORM });
+        setOtherServingLocations({});
         setSelectedDepartemen(null);
         setSelectedInvoiceItemId("");
         setSearchDepartemen("");
@@ -407,36 +570,6 @@ const CreateEventOrderModal = ({
 
         setOpenDepartemen(false);
         setSearchDepartemen("");
-    };
-
-    const handleSelectInvoiceItem = (itemId: string | null) => {
-        if (!itemId) {
-            setSelectedInvoiceItemId("");
-            return;
-        }
-
-        const item = invoiceItems.find(
-            (item) => String(item.id) === itemId,
-        );
-
-        if (!item) return;
-
-        const quantity = Number(item.quantity) || 0;
-        const unitPrice = Number(item.unit_price) || 0;
-        const totalPrice = Number(item.subtotal) || quantity * unitPrice;
-
-        setSelectedInvoiceItemId(itemId);
-
-        setFormData((current) => ({
-            ...current,
-            product_id: item.product_id,
-            product_code: null,
-            product_description:
-                item.product_description ?? item.product_name ?? null,
-            quantity,
-            unit_price: unitPrice,
-            total_price: totalPrice,
-        }));
     };
 
     const handleAddKuponBelanja = () => {
@@ -532,11 +665,91 @@ const CreateEventOrderModal = ({
     const handleSubmit = async () => {
         if (submitting || !formData.department_id) return;
 
+        if (props.mode === "serving-location") {
+            setSavingLocation(true);
+            try {
+                await props.onSubmit(formData.location_id, formData.location_detail?.trim() || null);
+                toast.add({ title: "Lokasi penyajian berhasil diperbarui", type: "success" });
+                onClose();
+            } catch (error) {
+                const message = axios.isAxiosError<{ message?: string }>(error)
+                    ? error.response?.data?.message ?? error.message
+                    : error instanceof Error ? error.message : undefined;
+                toast.add({ title: "Submit lokasi penyajian gagal", description: message, type: "error" });
+            } finally {
+                setSavingLocation(false);
+            }
+            return;
+        }
+
+        const invalidPackageIndex = allocationPackages.findIndex((item) =>
+            (item.selected || otherServingLocations[item.orderIndex] !== undefined) &&
+            !hasValidServingQuantities(item.locations, item.order.quantity),
+        );
+        if (invalidPackageIndex !== -1) {
+            toast.add({
+                title: `Jumlah pax per lokasi harus sesuai dengan total Paket ${invalidPackageIndex + 1}.`,
+                type: "warning",
+            });
+            return;
+        }
+
+        const missingServingFieldsIndex = allocationPackages.findIndex((item) =>
+            (item.selected || otherServingLocations[item.orderIndex] !== undefined) &&
+            item.locations.some((location) =>
+                !isValidServingId(location.location_id) || !isValidServingId(location.serving_type_id),
+            ),
+        );
+        if (missingServingFieldsIndex !== -1) {
+            toast.add({
+                title: `Isi tempat dan jenis penyajian untuk setiap lokasi Paket ${missingServingFieldsIndex + 1}.`,
+                type: "warning",
+            });
+            return;
+        }
+
+        const packageItem = isIR && !usesServingAllocations ? foodInvoiceItem : undefined;
+        const packageQuantity = Number(packageItem?.quantity) || 0;
+        const packagePrice = Number(packageItem?.unit_price) || 0;
+        const packageRequests = isIR && !usesServingAllocations && hasFoodPackages
+            ? foodItems.map(getPackageRequest)
+            : undefined;
+        const primaryRequest = packageRequests?.find((request) => request.id === packageItem?.id)
+            ?? packageRequests?.[0];
         const isRefund = isFA && formData.is_refund === 1;
         const payload: EventOrderFormData = {
             ...formData,
+            ...(selectedPackage && {
+                serving_locations: getServingAllocations(selectedPackage.locations, formData.quantity),
+            }),
+            ...(primaryRequest && {
+                packageRequests,
+                serving_time: primaryRequest.time || null,
+                serving_type: primaryRequest.servingType || null,
+                location_id: primaryRequest.locationId,
+                serving_location: primaryRequest.locationName || null,
+            }),
+            ...(packageItem && {
+                product_id: packageItem.product_id,
+                product_code: null,
+                product_description: packageItem.product_description ?? packageItem.product_name ?? null,
+                quantity: packageQuantity,
+                unit_price: packagePrice,
+                total_price: Number(packageItem.subtotal) || packageQuantity * packagePrice,
+            }),
+            ...(!isIR && {
+                location_id: null,
+                location_detail: null,
+                serving_location: null,
+                serving_type: null,
+                serving_time: null,
+                serving_locations: null,
+            }),
             is_refund: isFA ? formData.is_refund ?? 0 : undefined,
             refund_amount: isFA ? (isRefund ? formData.refund_amount ?? 0 : 0) : undefined,
+            refund_description: isFA
+                ? (isRefund ? formData.refund_description?.trim() || null : null)
+                : undefined,
             refund_bank_name: isFA ? (isRefund ? formData.refund_bank_name?.trim() || null : null) : undefined,
             refund_bank_branch: isFA ? (isRefund ? formData.refund_bank_branch?.trim() || null : null) : undefined,
             refund_account_number: isFA ? (isRefund ? formData.refund_account_number?.trim() || null : null) : undefined,
@@ -562,7 +775,15 @@ const CreateEventOrderModal = ({
         };
 
         try {
-            await onSubmit(payload, attachments);
+            const servingUpdates = allocationPackages.flatMap((item) =>
+                !item.selected && otherServingLocations[item.orderIndex] !== undefined
+                    ? [{
+                        orderIndex: item.orderIndex,
+                        servingLocations: getServingAllocations(item.locations, item.order.quantity),
+                    }]
+                    : [],
+            );
+            await props.onSubmit(payload, attachments, servingUpdates);
             toast.add({
                 title: isEdit ? "Perubahan Event Order diterapkan." : "Event Order ditambahkan.",
                 type: "success",
@@ -578,34 +799,99 @@ const CreateEventOrderModal = ({
         }
     };
 
+    const savedLocationId = initialData?.location_id ?? initialData?.location?.id;
+    const savedLocationName = initialData?.location?.name || initialData?.serving_location;
+    const servingLocationField = (
+        <Field>
+            <FieldLabel>Tempat Penyajian</FieldLabel>
+            <Select
+                value={formData.location_id === null ? "none" : String(formData.location_id)}
+                onValueChange={(value) => {
+                    const location = lokasiPenyajianOptions.find((item) => String(item.id) === value);
+                    if (servingLocationOnly && savedLocationId != null && value === String(savedLocationId)) {
+                        setFormData((current) => ({
+                            ...current,
+                            location_id: savedLocationId,
+                            serving_location: location?.name ?? savedLocationName ?? null,
+                        }));
+                    } else {
+                        setFormData((current) => ({
+                            ...current,
+                            location_id: location?.id ?? null,
+                            serving_location: location?.name ?? null,
+                        }));
+                    }
+                }}
+                disabled={servingLocationOnly && (submitting || loadingLokasiPenyajian || locationLoadFailed)}
+            >
+                <SelectTrigger>
+                    <SelectValue>
+                        {selectedLocation?.name || formData.serving_location ||
+                            (loadingLokasiPenyajian ? "Memuat lokasi..." : "Pilih tempat penyajian")}
+                    </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                    {servingLocationOnly && <SelectItem value="none">Tanpa lokasi</SelectItem>}
+                    {servingLocationOnly && savedLocationId != null &&
+                        !lokasiPenyajianOptions.some((item) => item.id === savedLocationId) && (
+                            <SelectItem value={String(savedLocationId)}>
+                                {savedLocationName || `Lokasi #${savedLocationId}`}
+                            </SelectItem>
+                        )}
+                    {lokasiPenyajianOptions.map((item) => (
+                        <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </Field>
+    );
+
+    const footer = (
+        <div className="flex justify-end gap-3">
+            <Button type="button" variant="destructive" onClick={handleClose} disabled={submitting}>
+                Batal
+            </Button>
+            <Button
+                type="button"
+                variant="primer"
+                onClick={() => void handleSubmit()}
+                disabled={submitting || !formData.department_id}
+            >
+                <FaSave size={14} />
+                {submitting ? "Memproses..." : servingLocationOnly ? "Submit" : "Simpan"}
+            </Button>
+        </div>
+    );
+
+    if (servingLocationOnly) {
+        return (
+            <AppModal open={open} onClose={handleClose} title="Edit Event Order" icon={<FaDatabase />} footer={footer} className="max-w-lg">
+                <AppModal.Section title="Lokasi Penyajian" showHeader={false}>
+                    <div className="space-y-4">
+                        {servingLocationField}
+                        <Field>
+                            <FieldLabel>Detail Lokasi</FieldLabel>
+                            <Textarea
+                                value={formData.location_detail ?? ""}
+                                onChange={(event) => updateField("location_detail", event.target.value)}
+                                maxLength={255}
+                                rows={3}
+                                disabled={submitting}
+                            />
+                        </Field>
+                    </div>
+                </AppModal.Section>
+            </AppModal>
+        );
+    }
+
     return (
         <AppModal
             open={open}
             onClose={handleClose}
             title={isEdit ? "Edit Event Order" : "Create Event Order"}
             icon={<FaDatabase />}
-            footer={
-                <div className="flex justify-end gap-3">
-                    <Button
-                        type="button"
-                        variant="destructive"
-                        onClick={handleClose}
-                        disabled={submitting}
-                    >
-                        Batal
-                    </Button>
-
-                    <Button
-                        type="button"
-                        variant="primer"
-                        onClick={() => void handleSubmit()}
-                        disabled={submitting || !formData.department_id}
-                    >
-                        <FaSave size={14} />
-                        {submitting ? "Menyimpan..." : "Simpan"}
-                    </Button>
-                </div>
-            }
+            footer={footer}
         >
             <AppModal.Section title="Event Order" showHeader={false}>
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -668,161 +954,266 @@ const CreateEventOrderModal = ({
                                 </h3>
                             </div>
 
-                            <Field>
-                                <FieldLabel>Paket</FieldLabel>
-                                <Select
-                                    value={selectedInvoiceItemId}
-                                    onValueChange={handleSelectInvoiceItem}
-                                >
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Pilih paket dari invoice" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {invoiceItems.map((item) => (
-                                            <SelectItem
-                                                key={item.id}
-                                                value={String(item.id)}
-                                            >
-                                                {item.product_description ?? item.product_name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </Field>
+                            {usesServingAllocations ? (
+                                <div className="space-y-5 md:col-span-2">
+                                    {displayedPackages.map(({ key, name, quantity, unitPrice, menuDetail, draft }, index) => (
+                                        <fieldset key={key} className="grid gap-4 border-t pt-3 md:grid-cols-2">
+                                            <legend className="pr-2 text-sm font-semibold">Paket {index + 1}</legend>
+                                            <Field className="md:col-span-2">
+                                                <FieldLabel>Nama Paket</FieldLabel>
+                                                <Input value={name} readOnly />
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>Jumlah Pax</FieldLabel>
+                                                <Input value={formatRupiah(quantity, false)} readOnly />
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>Harga</FieldLabel>
+                                                <Input value={formatRupiah(unitPrice)} readOnly />
+                                            </Field>
+                                            <Field className="md:col-span-2">
+                                                <FieldLabel htmlFor={`ir-package-${index + 1}-menu`}>Detail Menu</FieldLabel>
+                                                <Textarea
+                                                    id={`ir-package-${index + 1}-menu`}
+                                                    value={menuDetail}
+                                                    readOnly
+                                                    placeholder="-"
+                                                    rows={2}
+                                                />
+                                            </Field>
+                                            {draft && (
+                                                <IrServingLocationsFields
+                                                    idPrefix={`ir-package-${index + 1}`}
+                                                    allocations={draft.locations}
+                                                    totalQuantity={quantity ?? ""}
+                                                    locations={lokasiPenyajianOptions}
+                                                    loading={loadingLokasiPenyajian}
+                                                    servingTypes={foodServingTypes}
+                                                    loadingServingTypes={loadingFoodServingTypes}
+                                                    onChange={(allocations) => {
+                                                        if (draft.selected) {
+                                                            updateField("serving_locations", allocations);
+                                                        } else {
+                                                            setOtherServingLocations((current) => ({ ...current, [draft.orderIndex]: allocations }));
+                                                        }
+                                                    }}
+                                                />
+                                            )}
+                                        </fieldset>
+                                    ))}
+                                </div>
+                            ) : hasFoodPackages ? (
+                                <div className="space-y-5 md:col-span-2">
+                                    {foodItems.map((item, index) => {
+                                        const request = getPackageRequest(item);
+                                        return (
+                                            <fieldset key={item.id} className="border-t pt-3">
+                                                <legend className="pr-2 text-sm font-semibold">Paket {index + 1}</legend>
+                                                <div className="grid gap-4 sm:grid-cols-2">
+                                                    <div className="grid gap-3">
+                                                        <Field>
+                                                            <FieldLabel>Paket</FieldLabel>
+                                                            <Input value={item.product_name} readOnly />
+                                                        </Field>
+                                                        <Field>
+                                                            <FieldLabel>Jumlah Pax</FieldLabel>
+                                                            <Input value={formatRupiah(item.quantity, false)} readOnly />
+                                                        </Field>
+                                                        <Field>
+                                                            <FieldLabel>Harga</FieldLabel>
+                                                            <Input value={formatRupiah(item.unit_price)} readOnly />
+                                                        </Field>
+                                                    </div>
+                                                    <div className="grid gap-3">
+                                                        <Field>
+                                                            <FieldLabel>Penyajian</FieldLabel>
+                                                            <Select
+                                                                value={request.servingType}
+                                                                onValueChange={(value) => updatePackageRequest(request, { servingType: value ?? "" })}
+                                                            >
+                                                                <SelectTrigger><SelectValue placeholder="Pilih penyajian" /></SelectTrigger>
+                                                                <SelectContent>
+                                                                    {penyajianOptions.map((option) => (
+                                                                        <SelectItem key={option} value={option}>{option}</SelectItem>
+                                                                    ))}
+                                                                </SelectContent>
+                                                            </Select>
+                                                        </Field>
+                                                        <Field>
+                                                            <FieldLabel htmlFor={`serving-time-${item.id}`}>Jam Penyajian</FieldLabel>
+                                                            <Input
+                                                                id={`serving-time-${item.id}`}
+                                                                type="time"
+                                                                value={request.time}
+                                                                onChange={(event) => updatePackageRequest(request, { time: event.target.value })}
+                                                            />
+                                                        </Field>
+                                                        <Field>
+                                                            <FieldLabel>Tempat Penyajian</FieldLabel>
+                                                            <Select
+                                                                value={request.locationId === null ? "none" : String(request.locationId)}
+                                                                onValueChange={(value) => {
+                                                                    const location = lokasiPenyajianOptions.find((option) => String(option.id) === value);
+                                                                    updatePackageRequest(request, {
+                                                                        locationId: location?.id ?? null,
+                                                                        locationName: location?.name ?? "",
+                                                                    });
+                                                                }}
+                                                            >
+                                                                <SelectTrigger>
+                                                                    <SelectValue>{request.locationName || (loadingLokasiPenyajian ? "Memuat lokasi..." : "Pilih tempat penyajian")}</SelectValue>
+                                                                </SelectTrigger>
+                                                                <SelectContent>
+                                                                    <SelectItem value="none">Tanpa lokasi</SelectItem>
+                                                                    {lokasiPenyajianOptions.map((location) => (
+                                                                        <SelectItem key={location.id} value={String(location.id)}>{location.name}</SelectItem>
+                                                                    ))}
+                                                                </SelectContent>
+                                                            </Select>
+                                                        </Field>
+                                                    </div>
+                                                    <Field className="sm:col-span-2">
+                                                        <FieldLabel htmlFor={`package-request-${item.id}`}>Detail Menu</FieldLabel>
+                                                        <Textarea
+                                                            id={`package-request-${item.id}`}
+                                                            value={request.description}
+                                                            onChange={(event) => updatePackageRequest(request, { description: event.target.value })}
+                                                            rows={2}
+                                                        />
+                                                    </Field>
+                                                </div>
+                                            </fieldset>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <Field>
+                                    <FieldLabel>Paket</FieldLabel>
+                                    <Select
+                                        value={foodInvoiceItem ? String(foodInvoiceItem.id) : ""}
+                                        onValueChange={(value) => setSelectedInvoiceItemId(value ?? "")}
+                                    >
+                                        <SelectTrigger className="w-full">
+                                            <SelectValue placeholder="Pilih paket dari invoice" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {foodInvoiceItems.map((item) => (
+                                                <SelectItem
+                                                    key={item.id}
+                                                    value={String(item.id)}
+                                                >
+                                                    {item.product_name ?? item.product_description}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </Field>
+                            )}
 
-                            <Field>
-                                <FieldLabel>Penyajian</FieldLabel>
-                                <Select
-                                    value={formData.serving_type ?? ""}
-                                    onValueChange={(value) =>
-                                        updateField("serving_type", value || null)
-                                    }
-                                >
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Pilih penyajian" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {penyajianOptions.map((item) => (
-                                            <SelectItem key={item} value={item}>
-                                                {item}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </Field>
+                            {!usesServingAllocations && !hasFoodPackages && (
+                                <Field>
+                                    <FieldLabel>Penyajian</FieldLabel>
+                                    <Select
+                                        value={formData.serving_type ?? ""}
+                                        onValueChange={(value) =>
+                                            updateField("serving_type", value || null)
+                                        }
+                                    >
+                                        <SelectTrigger className="w-full">
+                                            <SelectValue placeholder="Pilih penyajian" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {penyajianOptions.map((item) => (
+                                                <SelectItem key={item} value={item}>
+                                                    {item}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </Field>
+                            )}
 
-                            <Field>
-                                <FieldLabel>Jumlah Pax</FieldLabel>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    value={formData.quantity ?? ""}
-                                    readOnly
-                                    placeholder="Auto fill"
-                                    className="bg-slate-100"
-                                />
-                            </Field>
+                            {!usesServingAllocations && !hasFoodPackages && (
+                                <Field>
+                                    <FieldLabel>Jumlah Pax</FieldLabel>
+                                    <Input
+                                        type="number"
+                                        min="0"
+                                        value={foodInvoiceItem?.quantity ?? formData.quantity ?? ""}
+                                        readOnly
+                                        placeholder="Auto fill"
+                                        className="bg-slate-100"
+                                    />
+                                </Field>
+                            )}
 
-                            <Field>
-                                <FieldLabel>Jam Penyajian</FieldLabel>
-                                <Input
-                                    type="time"
-                                    value={formData.serving_time ?? ""}
-                                    onChange={(event) =>
-                                        updateField("serving_time", event.target.value || null)
-                                    }
-                                />
-                            </Field>
+                            {!usesServingAllocations && !hasFoodPackages && (
+                                <Field>
+                                    <FieldLabel>Jam Penyajian</FieldLabel>
+                                    <Input
+                                        type="time"
+                                        value={formData.serving_time ?? ""}
+                                        onChange={(event) =>
+                                            updateField("serving_time", event.target.value || null)
+                                        }
+                                    />
+                                </Field>
+                            )}
 
-                            <Field>
-                                <FieldLabel>Harga</FieldLabel>
-                                <Input
-                                    value={formatRupiah(Number(formData.unit_price) || 0)}
-                                    readOnly
-                                    placeholder="Auto fill"
-                                    className="bg-slate-100"
-                                />
-                            </Field>
+                            {!usesServingAllocations && !hasFoodPackages && (
+                                <Field>
+                                    <FieldLabel>Harga</FieldLabel>
+                                    <Input
+                                        value={formatRupiah(foodInvoiceItem?.unit_price ?? formData.unit_price)}
+                                        readOnly
+                                        placeholder="Auto fill"
+                                        className="bg-slate-100"
+                                    />
+                                </Field>
+                            )}
 
-                            <Field>
-                                <FieldLabel>Tempat Penyajian</FieldLabel>
-                                <Select
-                                    value={formData.location_id}
-                                    onValueChange={(locationId) => {
-                                        const location = lokasiPenyajianOptions.find((item) => item.id === locationId);
-                                        setFormData((current) => ({
-                                            ...current,
-                                            location_id: location?.id ?? null,
-                                            serving_location: location?.name ?? null,
-                                        }));
-                                    }}
-                                >
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue
-                                            placeholder={
-                                                loadingLokasiPenyajian
-                                                    ? "Memuat lokasi..."
-                                                    : "Pilih tempat penyajian"
-                                            }
-                                        >
-                                            {selectedLocation?.name || formData.serving_location || undefined}
-                                        </SelectValue>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {lokasiPenyajianOptions.map((item) => (
-                                            <SelectItem key={item.id} value={item.id}>
-                                                {item.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </Field>
+                            {!usesServingAllocations && !hasFoodPackages && servingLocationField}
 
-                            <Field className="md:col-span-2">
-                                <FieldLabel>Detail Menu</FieldLabel>
-                                <Textarea
-                                    value={formData.product_description ?? ""}
-                                    readOnly
-                                    placeholder="Auto fill"
-                                    className="bg-slate-100"
-                                />
-                            </Field>
+                            {!usesServingAllocations && !hasFoodPackages && (
+                                <Field className="md:col-span-2">
+                                    <FieldLabel>Detail Menu</FieldLabel>
+                                    <Textarea
+                                        value={foodInvoiceItem?.product_description ?? formData.product_description ?? ""}
+                                        readOnly
+                                        placeholder="Auto fill"
+                                        className="bg-slate-100"
+                                    />
+                                </Field>
+                            )}
 
-                            <div className="border-t pt-4 md:col-span-2">
-                                <h3 className="font-semibold text-slate-700 dark:text-slate-200">
-                                    Retail & Merchandise
-                                </h3>
-                            </div>
-
-                            <Field>
-                                <FieldLabel>Nama Barang</FieldLabel>
-                                <Input
-                                    value={formData.product_description ?? ""}
-                                    readOnly
-                                    placeholder="Auto fill"
-                                    className="bg-slate-100"
-                                />
-                            </Field>
-
-                            <Field>
-                                <FieldLabel>Jumlah</FieldLabel>
-                                <Input
-                                    value={formData.quantity ?? ""}
-                                    readOnly
-                                    placeholder="Auto fill"
-                                    className="bg-slate-100"
-                                />
-                            </Field>
-
-                            <Field>
-                                <FieldLabel>Harga</FieldLabel>
-                                <Input
-                                    value={formatRupiah(Number(formData.unit_price) || 0)}
-                                    readOnly
-                                    placeholder="Auto fill"
-                                    className="bg-slate-100"
-                                />
-                            </Field>
+                            {!!irItems?.merchandise.length && (
+                                <div className="space-y-4 border-t pt-4 md:col-span-2">
+                                    <h3 className="font-semibold text-slate-700 dark:text-slate-200">Retail &amp; Merchandise</h3>
+                                    {irItems.merchandise.map((item, index) => (
+                                        <fieldset key={item.id} className="grid gap-3 border-t pt-3 sm:grid-cols-2">
+                                            <legend className="pr-2 text-sm font-medium">Barang {index + 1}</legend>
+                                            <Field className="sm:col-span-2">
+                                                <FieldLabel>Nama Barang</FieldLabel>
+                                                <Input value={item.product_name} readOnly />
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>Jumlah</FieldLabel>
+                                                <Input value={formatRupiah(item.quantity, false)} readOnly />
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>Harga</FieldLabel>
+                                                <Input value={formatRupiah(item.unit_price)} readOnly />
+                                            </Field>
+                                            {item.product_description && (
+                                                <Field className="sm:col-span-2">
+                                                    <FieldLabel>Detail Barang</FieldLabel>
+                                                    <Textarea value={item.product_description} rows={2} readOnly />
+                                                </Field>
+                                            )}
+                                        </fieldset>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -1068,6 +1459,21 @@ const CreateEventOrderModal = ({
                                             }
                                         />
                                     </Field>
+
+                                    <Field className="md:col-span-2">
+                                        <FieldLabel htmlFor="event-order-refund-description">
+                                            Deskripsi Refund
+                                        </FieldLabel>
+                                        <Textarea
+                                            id="event-order-refund-description"
+                                            value={formData.refund_description ?? ""}
+                                            onChange={(event) =>
+                                                updateField("refund_description", event.target.value)
+                                            }
+                                            placeholder="Masukkan deskripsi refund"
+                                            rows={3}
+                                        />
+                                    </Field>
                                 </>
                             )}
                         </div>
@@ -1076,8 +1482,9 @@ const CreateEventOrderModal = ({
                     {/* INFORMASI UMUM */}
                     {formData.department_id && (
                         <Field className="md:col-span-2">
-                            <FieldLabel>Desc Request</FieldLabel>
+                            <FieldLabel htmlFor="event-order-request-description">Desc Request</FieldLabel>
                             <Textarea
+                                id="event-order-request-description"
                                 value={formData.description ?? ""}
                                 onChange={(event) =>
                                     updateField("description", event.target.value || null)

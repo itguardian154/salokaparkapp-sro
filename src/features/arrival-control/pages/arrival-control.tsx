@@ -1,101 +1,60 @@
-import FilterBar from "@/components/Filter/filter-bar";
 import TablePagination from "@/components/data-table/table-pagination";
 import { useMemo, useState } from "react";
+import ArrivalFilters from "../components/arrival-filters";
 import ArrivalGroupCard from "../components/arrival-group-card";
 import ArrivalSummary from "../components/arrival-summary";
-import { dummyArrivals } from "../data/dummy-arrivals";
-import type { ArrivalStatus, CateringStatus } from "../types/arrival-control";
+import useArrivalControl from "../hooks/use-arrival-control";
+import useArrivalConfirmation from "../hooks/use-arrival-confirmation";
+import useFoodServingConfirmation from "../hooks/use-food-serving-confirmation";
+import { toArrivalGroup } from "../utils/arrival-group";
 
 export default function ArrivalCotrolPage() {
-  const [groups, setGroups] = useState(dummyArrivals);
+  const { data, loading, error, refetch } = useArrivalControl();
+  const { confirmArrival, pendingIds: pendingArrivals } = useArrivalConfirmation(refetch);
+  const { confirmServing, pendingIds: pendingServings } = useFoodServingConfirmation(refetch);
+  const groups = useMemo(() => data?.details.map(toArrivalGroup) ?? [], [data]);
   const [search, setSearch] = useState("");
   const [itemPerPage, setItemPerPage] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setCurrentPage(1);
+  };
 
   const filteredGroups = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     if (!query) return groups;
     return groups.filter((group) =>
-      [group.schoolName, group.city, group.salesName].some((value) =>
-        value.toLocaleLowerCase().includes(query),
-      ),
+      [
+        group.customerName,
+        group.city,
+        group.contactPerson,
+        group.salesOrderNumber,
+      ].some((value) => value?.toLocaleLowerCase().includes(query)),
     );
   }, [groups, search]);
 
   const lastPage = Math.max(1, Math.ceil(filteredGroups.length / itemPerPage));
+  const page = Math.min(currentPage, lastPage);
   const pageGroups = filteredGroups.slice(
-    (currentPage - 1) * itemPerPage,
-    currentPage * itemPerPage,
+    (page - 1) * itemPerPage,
+    page * itemPerPage,
   );
-  const arrivedCount = groups.filter(
-    (group) => group.arrivalStatus !== "belum_datang",
-  ).length;
-  const notArrivedCount = groups.filter(
-    (group) => group.arrivalStatus === "belum_datang",
-  ).length;
-
-  const updateArrivalStatus = (id: number, status: ArrivalStatus) => {
-    setGroups((current) =>
-      current.map((group) =>
-        group.id === id ? { ...group, arrivalStatus: status } : group,
-      ),
-    );
-  };
-
-  const updateCateringStatus = (id: number, status: CateringStatus) => {
-    setGroups((current) =>
-      current.map((group) =>
-        group.id === id
-          ? {
-              ...group,
-              cateringStatus: status,
-              arrivalStatus:
-                status === "selesai" && group.arrivalStatus === "masuk_in_park"
-                  ? "sudah_makan"
-                  : group.arrivalStatus,
-            }
-          : group,
-      ),
-    );
-  };
-
-  const addTicketEntry = (id: number) => {
-    setGroups((current) =>
-      current.map((group) =>
-        group.id === id
-          ? {
-              ...group,
-              enteredTickets: Math.min(
-                group.totalTickets,
-                group.enteredTickets + 10,
-              ),
-            }
-          : group,
-      ),
-    );
-  };
 
   return (
-    <section className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto pb-2">
+    <section className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto pb-2 pr-2 scrollbar-thin scrollbar-thumb-slate-300/60 scrollbar-track-transparent hover:scrollbar-thumb-slate-400 dark:scrollbar-thumb-slate-700">
       <ArrivalSummary
-        total={groups.length}
-        arrived={arrivedCount}
-        notArrived={notArrivedCount}
+        total={data?.summary.sales_orders_count ?? 0}
+        arrived={data?.summary.ticket_summary?.not_printed ?? 0}
+        notArrived={data?.summary.ticket_summary?.not_printed ?? 0}
       />
 
-      <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
+      <div className="hidden lg:block rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
         <TablePagination
           rightSlot={
             <div className="hidden w-full md:block">
-              <FilterBar
-                search={search}
-                onSearchChange={(value) => {
-                  setSearch(value);
-                  setCurrentPage(1);
-                }}
-                placeholder="Cari rombongan..."
-                debounceDelay={250}
-              />
+              <ArrivalFilters search={search} onSearchChange={handleSearchChange} />
             </div>
           }
           itemPerPage={itemPerPage}
@@ -103,41 +62,47 @@ export default function ArrivalCotrolPage() {
             setItemPerPage(value);
             setCurrentPage(1);
           }}
-          currentPage={currentPage}
+          currentPage={page}
           lastPage={lastPage}
           fromPage={
-            filteredGroups.length ? (currentPage - 1) * itemPerPage + 1 : 0
+            filteredGroups.length ? (page - 1) * itemPerPage + 1 : 0
           }
-          toPage={Math.min(currentPage * itemPerPage, filteredGroups.length)}
+          toPage={Math.min(page * itemPerPage, filteredGroups.length)}
           totalData={filteredGroups.length}
-          onPrev={() => setCurrentPage((page) => Math.max(1, page - 1))}
-          onNext={() => setCurrentPage((page) => Math.min(lastPage, page + 1))}
+          onPrev={() => setCurrentPage(Math.max(1, page - 1))}
+          onNext={() => setCurrentPage(Math.min(lastPage, page + 1))}
         />
       </div>
 
-      <div className="hidden lg:block flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="w-full sm:max-w-md md:hidden">
-          <FilterBar
-            search={search}
-            onSearchChange={(value) => {
-              setSearch(value);
-              setCurrentPage(1);
-            }}
-            placeholder="Cari rombongan..."
-            debounceDelay={250}
-          />
+          <ArrivalFilters search={search} onSearchChange={handleSearchChange} />
         </div>
       </div>
 
       <div className="space-y-4">
-        {pageGroups.length ? (
-          pageGroups.map((group) => (
+        {loading && !data ? (
+          <p role="status" className="py-12 text-center text-sm text-slate-500">
+            Memuat data Arrival Control...
+          </p>
+        ) : error ? (
+          <div className="space-y-2 py-12 text-center text-sm text-slate-500">
+            <p role="alert">{error}</p>
+            <button type="button" onClick={refetch} className="font-semibold underline">
+              Coba lagi
+            </button>
+          </div>
+        ) : pageGroups.length ? (
+          pageGroups.map((group, index) => (
             <ArrivalGroupCard
               key={group.id}
               group={group}
-              onArrivalStatusChange={updateArrivalStatus}
-              onCateringStatusChange={updateCateringStatus}
-              onTicketEntry={addTicketEntry}
+              rowNumber={index + 1}
+              confirmingArrival={pendingArrivals.has(group.id)}
+              confirmingServing={pendingServings.has(group.id)}
+              refreshing={loading}
+              onConfirmArrival={confirmArrival}
+              onConfirmServing={confirmServing}
             />
           ))
         ) : (

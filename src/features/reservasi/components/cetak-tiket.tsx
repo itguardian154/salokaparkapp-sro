@@ -3,7 +3,6 @@ import axios from "axios";
 import {
     Loader2,
     Printer,
-    Ticket,
 } from "lucide-react";
 
 import AppModal from "@/components/base-modal";
@@ -90,6 +89,7 @@ const CetakTiketModal = ({
 }: CetakTiketModalProps) => {
     const {
         ambilKandidatCetak,
+        tandaiSudahDicetak,
     } = useTiket(salesOrderId);
 
     const {
@@ -272,13 +272,26 @@ const CetakTiketModal = ({
         }
 
         toast.add({ title: "Tiket dikirim ke printer.", type: "success" });
-        if (!onSuccess) {
-            setPrintPhase("done");
-            return;
-        }
         setPrintPhase("syncing");
+
+        let statusConfirmed = false;
         try {
-            await onSuccess();
+            const result = await tandaiSudahDicetak(payload.map(({ id }) => id));
+            statusConfirmed = Number(result?.sales_order_id) === salesOrderId;
+        } catch {
+            // Request dapat gagal setelah backend memperbarui status tiket.
+        }
+
+        if (!statusConfirmed) {
+            toast.add({
+                title: "Status cetak batch belum terkonfirmasi",
+                description: "Periksa hasil cetak dan status tiket sebelum mencetak lagi.",
+                type: "error",
+            });
+        }
+
+        try {
+            await onSuccess?.();
         } catch {
             setPrintPhase("sync_failed");
             toast.add({
@@ -286,6 +299,11 @@ const CetakTiketModal = ({
                 description: "Periksa hasil cetak dan muat ulang data reservasi sebelum mengirim tiket kembali.",
                 type: "error",
             });
+            return;
+        }
+
+        if (!statusConfirmed || !onSuccess) {
+            setPrintPhase(statusConfirmed ? "done" : "sync_failed");
             return;
         }
 
@@ -313,7 +331,7 @@ const CetakTiketModal = ({
             onClose={handleClose}
             title="Cetak Tiket"
             icon={<Printer size={18} />}
-            className="max-w-2xl"
+            className="max-w-lg"
             footer={
                 <div className="flex w-full justify-end gap-2">
                     <Button
@@ -354,29 +372,6 @@ const CetakTiketModal = ({
             }
         >
             <div className="space-y-5">
-                {/* Ringkasan tiket */}
-                <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-lg border bg-slate-50 p-4 dark:bg-slate-900">
-                        <p className="text-xs font-medium text-muted-foreground">
-                            Total Tiket Dibuat
-                        </p>
-
-                        <p className="mt-1 text-2xl font-bold">
-                            {ticket_created_count}
-                        </p>
-                    </div>
-
-                    <div className="rounded-lg border bg-slate-50 p-4 dark:bg-slate-900">
-                        <p className="text-xs font-medium text-muted-foreground">
-                            Belum Dicetak
-                        </p>
-
-                        <p className="mt-1 text-2xl font-bold">
-                            {remainingQuantity}
-                        </p>
-                    </div>
-                </div>
-
                 {remainingQuantity > 0 && (
                     <div className="space-y-2">
                         <Label htmlFor="ticket-print-quantity">Jumlah tiket yang akan dicetak</Label>
@@ -401,72 +396,17 @@ const CetakTiketModal = ({
                     </div>
                 )}
 
-                {/* Loading */}
                 {isLoading ? (
-                    <div className="flex min-h-36 flex-col items-center justify-center gap-3">
-                        <Loader2 className="h-7 w-7 animate-spin text-primary" />
-
-                        <p className="text-sm text-muted-foreground">
-                            Mengambil daftar tiket...
-                        </p>
-                    </div>
-                ) : candidatesReady && printerPayload.length > 0 ? (
-                    /* Daftar tiket */
-                    <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                            <p className="text-sm font-semibold">
-                                Daftar Tiket
-                            </p>
-
-                            <span className="text-xs text-muted-foreground">
-                                {printPhase === "idle"
-                                    ? `${printerPayload.length} tiket kandidat cetak`
-                                    : `${printerPayload.length} tiket dalam batch`}
-                            </span>
-                        </div>
-
-                        <div className="max-h-72 space-y-2 overflow-y-auto rounded-lg border p-3">
-                            {tickets.map((ticket) => (
-                                <div
-                                    key={ticket.id}
-                                    className="flex items-center gap-3 rounded-md border p-3"
-                                >
-                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                                        <Ticket className="h-5 w-5 text-primary" />
-                                    </div>
-
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-semibold">
-                                            {ticket.product_name}
-                                        </p>
-
-                                        <p className="truncate text-xs text-muted-foreground">
-                                            {ticket.barcode}
-                                        </p>
-                                    </div>
-
-
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                ) : (isValidQuantity || remainingQuantity === 0) && (
-                    /* Kondisi tiket kosong */
-                    <div className="rounded-lg border border-dashed p-8 text-center">
-                        <Ticket className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
-
-                        <p className="text-sm font-medium">
-                            {remainingQuantity > 0
-                                ? "Kandidat tiket belum tersedia."
-                                : "Tidak ada tiket yang perlu dicetak."}
-                        </p>
-
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            {remainingQuantity > 0
-                                ? "Periksa data atau buka kembali modal untuk mengambil kandidat."
-                                : "Semua tiket sudah dicetak atau belum tersedia."}
-                        </p>
-                    </div>
+                    <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Loader2 className="size-4 animate-spin text-primary" />
+                        Menyiapkan tiket untuk dicetak...
+                    </p>
+                ) : (!candidatesReady || printerPayload.length === 0) && (isValidQuantity || remainingQuantity === 0) && (
+                    <p className="text-sm text-muted-foreground">
+                        {remainingQuantity > 0
+                            ? "Tiket untuk dicetak belum tersedia. Buka kembali modal untuk mencoba lagi."
+                            : "Tidak ada tiket yang perlu dicetak."}
+                    </p>
                 )}
 
                 <p className="text-xs leading-relaxed text-muted-foreground">

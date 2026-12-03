@@ -13,6 +13,27 @@ export const isEventOrderRefundEnabled = (
     value: EventOrderRefund["is_refund"],
 ): boolean => value === true || value === 1 || value === "1";
 
+const refundDescriptionLabel = "Deskripsi Refund:";
+
+export function readEventOrderDescriptions(description: string | null, refundDescription?: string | null) {
+    const text = description ?? "";
+    const marker = /(?:^|\r?\n\r?\n)Deskripsi Refund:\r?\n/.exec(text);
+    if (!marker) return { description, refundDescription };
+
+    return {
+        description: text.slice(0, marker.index).trimEnd() || null,
+        refundDescription: refundDescription ?? (text.slice(marker.index + marker[0].length).trim() || null),
+    };
+}
+
+export function formatEventOrderDescription(description: string | null, refundDescription?: string | null) {
+    const saved = readEventOrderDescriptions(description, refundDescription);
+    const refundNote = saved.refundDescription?.trim();
+    if (!refundNote) return saved.description;
+
+    return [saved.description?.trimEnd(), `${refundDescriptionLabel}\n${refundNote}`].filter(Boolean).join("\n\n");
+}
+
 export const hasValue = (value: unknown): boolean => {
     if (value === null || value === undefined) return false;
     if (typeof value === "string") return value.trim() !== "";
