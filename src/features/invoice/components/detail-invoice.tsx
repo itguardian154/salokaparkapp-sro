@@ -50,7 +50,7 @@ import type { City, Province } from "@/features/wilayah/types/wilayah";
 import { useKaryawan } from "@/features/karyawan/hooks/use-karyawan";
 import type { Karyawan } from "@/features/karyawan/types/karyawan";
 import { HandCoins, Plus, Signature, Users, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FaSave } from "react-icons/fa";
 import { FaDownload, FaFileInvoice } from "react-icons/fa6";
 import { MdWorkHistory } from "react-icons/md";
@@ -74,6 +74,8 @@ import { formatTanggal } from "@/lib/utils";
 import { invoiceFormSchema } from "../schemas/invoice-form-schema";
 import { isEligibleInvoiceSales } from "../utils/invoice-sales";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
+import ActivitySheet from "@/components/activity/activity-sheet";
+import type { ActivityItemData } from "@/components/activity/activity-item";
 
 type InvoiceFormPageProps = { mode: "create" | "detail" };
 
@@ -231,7 +233,33 @@ const createInvoiceDraftSnapshot = (
 export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
   const navigate = useNavigate();
   const { id } = useParams();
+  const {
+    invoice: invoiceData,
+    loading: invoiceLoading,
+    refetch: refetchInvoiceDetail,
+    // error: invoiceError,
+  } = useInvoiceDetail(mode === "detail" ? id : undefined);
   const canViewInvoiceActivity = hasPermission("invoice.activity");
+  const [openActivity, setOpenActivity] = useState(false);
+
+  // State data log aktivitas
+    const activityLogs = useMemo<ActivityItemData[]>(
+      () =>
+        (invoiceData?.activities ?? []).map((activity) => ({
+          id: activity.id,
+          primaryText: activity.user?.name ?? "System",
+          secondaryText: activity.description,
+          occurredAt: activity.created_at,
+          occurredAtLabel: activity.created_at_human,
+          changes: activity.changes ?? {},
+          action: activity.event,
+          detailText:
+            activity.event?.toLowerCase() === "created"
+              ? "Data invoice berhasil ditambahkan."
+              : undefined,
+        })),
+      [invoiceData?.activities],
+    );
 
   // State formulir dan status popover/modal
   const [openCreateDetailInvoice, setOpenCreateDetailInvoice] = useState(false);
@@ -597,12 +625,6 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     useState(0);
   const [invoiceFormBaselineVersion, setInvoiceFormBaselineVersion] =
     useState(0);
-  const {
-    invoice: invoiceData,
-    loading: invoiceLoading,
-    refetch: refetchInvoiceDetail,
-    // error: invoiceError,
-  } = useInvoiceDetail(mode === "detail" ? id : undefined);
   const {
     canApprove,
     checkingPermission: checkingApprovalPermission,
@@ -1401,16 +1423,20 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
         if (updatedInvoice.attachments) {
           setSavedAttachmentsOverride(updatedInvoice.attachments);
         }
+        setPaymentAmountsOverride({
+          totalAmount: updatedInvoice.total_amount,
+          paidAmount:
+            updatedInvoice.paid_amount ??
+            paymentAmountsOverride?.paidAmount ??
+            invoiceData?.paid_amount ??
+            0,
+          remainingAmount:
+            updatedInvoice.remaining_amount ??
+            paymentAmountsOverride?.remainingAmount ??
+            invoiceData?.remaining_amount ??
+            0,
+        });
         if (hasPendingPayment) {
-          setPaymentAmountsOverride({
-            totalAmount: updatedInvoice.total_amount,
-            paidAmount:
-              updatedInvoice.paid_amount ?? invoiceData?.paid_amount ?? 0,
-            remainingAmount:
-              updatedInvoice.remaining_amount ??
-              invoiceData?.remaining_amount ??
-              0,
-          });
           const fallbackPayments = (
             paymentRowsOverride ??
             mapInvoicePaymentRows(
@@ -1640,11 +1666,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
   const hasUnsavedInvoiceChanges =
     isInvoiceSnapshotReady &&
     currentInvoiceFormSnapshot !== invoiceFormBaseline.current;
-  // const savedPaymentRecords =
-  //   savedPaymentsOverride ?? invoiceData?.payments ?? [];
-  // const hasUploadedPaymentProof = savedPaymentRecords.some((payment) =>
-  //   Boolean(payment.proof_of_payment?.trim()),
-  // );
+
   const approvalActionDisabled =
     invoiceLoading ||
     checkingApprovalPermission ||
@@ -1669,7 +1691,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
   if (mode === "create" || hasUnsavedInvoiceChanges) {
     actions.push({
       id: "save",
-      label: saving ? "Menyimpan..." : "Save",
+      label: saving ? "Menyimpan..." : "Simpan",
       icon: <FaSave size={15} />,
       variant: "primer",
       mobileColor: "bg-primer-60",
@@ -1759,7 +1781,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
           action={
             canViewInvoiceActivity ? (
               <Button
-                //onClick={() => setOpenActivity(true)}
+                onClick={() => setOpenActivity(true)}
                 variant="amberBorder"
                 size="lg"
                 className="bg-white/90 shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:shadow-md"
@@ -2420,7 +2442,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                     )}
                   </div>
 
-                  <div className="grid min-w-0 grid-cols-1 items-start gap-1 md:grid-cols-110px_minmax(0,1fr) md:items-center md:gap-3">
+                 <div className="grid min-w-0 grid-cols-1 items-start gap-1 md:grid-cols-[110px_minmax(0,1fr)] md:items-center md:gap-3">
                     <FieldLabel>
                       Nomor{" "}
                       {!isNonFormalEducation && (
@@ -2971,6 +2993,12 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
           </>
         )}
       </DetailPageLayout>
+
+        <ActivitySheet
+              open={openActivity}
+              onOpenChange={setOpenActivity}
+              data={activityLogs}
+            />
     </>
   );
 }

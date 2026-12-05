@@ -13,7 +13,7 @@ export function validateInvoiceConfigurationValues(
   const billingInformation =
     values[INVOICE_CONFIGURATION_KEYS.billingInformation];
 
-  if (!billingInformation?.trim()) {
+  if (billingInformation !== undefined && !billingInformation.trim()) {
     errors[INVOICE_CONFIGURATION_KEYS.billingInformation] =
       "Informasi Pembayaran Tagihan wajib diisi.";
   }
@@ -22,16 +22,13 @@ export function validateInvoiceConfigurationValues(
   const paymentTerms =
     values[INVOICE_CONFIGURATION_KEYS.paymentTerms];
 
-  if (!paymentTerms?.trim()) {
+  if (paymentTerms !== undefined && !paymentTerms.trim()) {
     errors[INVOICE_CONFIGURATION_KEYS.paymentTerms] =
       "Informasi Ketentuan Pembayaran wajib diisi.";
   }
 
-  // 3. Informasi Bukti Transfer Dikirimkan ke
-  const paymentProofRecipient =
-    values[INVOICE_CONFIGURATION_KEYS.paymentProofRecipient];
-
-  if (!paymentProofRecipient?.trim()) {
+  const recipient = values[INVOICE_CONFIGURATION_KEYS.paymentProofRecipient];
+  if (recipient !== undefined && !recipient.trim()) {
     errors[INVOICE_CONFIGURATION_KEYS.paymentProofRecipient] =
       "Informasi Bukti Transfer Dikirimkan ke wajib diisi.";
   }

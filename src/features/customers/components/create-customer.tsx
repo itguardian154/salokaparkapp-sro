@@ -171,9 +171,10 @@ const SegmentFields = (props: SegmentFieldsProps) => {
     (item) => item.is_active,
   );
 
-  const filteredSegments = activeSegments.filter((item) =>
-    item.name.toLowerCase().includes(searchSegment.toLowerCase().trim()),
-  );
+  const filteredSegments = activeSegments.filter((item) => {
+    const name = item.name.trim().toLowerCase();
+    return name !== "travel" && name.includes(searchSegment.trim().toLowerCase());
+  });
 
   const filteredSegmentDetails = activeSegmentDetails.filter((item) =>
     (item.name ?? "")

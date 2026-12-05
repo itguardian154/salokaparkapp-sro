@@ -13,6 +13,7 @@ import type {
   InvoiceConfigurationKey,
   InvoiceConfigurationValues,
 } from "../types/configuration";
+import { INVOICE_CONFIGURATION_KEYS } from "../types/configuration";
 
 type ConfigurationErrorResponse = {
   message?: string;
@@ -69,7 +70,9 @@ export default function useInvoiceConfigurations(
       const configurations = await getInvoiceConfigurations();
 
       const loadedValues = Object.fromEntries(
-        keys.map((key) => [key, configurations[key] ?? ""]),
+        keys
+          .filter((key) => key !== INVOICE_CONFIGURATION_KEYS.paymentProofRecipient || key in configurations)
+          .map((key) => [key, configurations[key] ?? ""]),
       );
 
       setValues(loadedValues);
@@ -114,7 +117,7 @@ export default function useInvoiceConfigurations(
 
     try {
       await saveInvoiceConfigurations(
-        keys.map((key) => ({
+        keys.filter((key) => key in values).map((key) => ({
           key,
           value: values[key] ?? "",
         })),

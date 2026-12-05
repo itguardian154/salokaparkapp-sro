@@ -1,8 +1,8 @@
 import { FaTicket } from "react-icons/fa6";
-import BonusCard from "../components/pembayaran";
+import PaymentTermsCard from "../components/pembayaran";
 import TagihanCard from "../components/tagihan";
 
-export default function KonfigurasiTiketPage() {
+export default function KonfigurasiInvoicePage() {
   return (
     <div className="-mx-4 -mt-4 flex min-h-full flex-1 flex-col bg-slate-50/70 dark:bg-slate-950">
       <header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-900 md:px-6">
@@ -23,7 +23,7 @@ export default function KonfigurasiTiketPage() {
 
       <main className="min-h-0 w-full flex-1 space-y-4 overflow-y-auto p-3 md:space-y-5 md:p-4">
         <TagihanCard />
-        <BonusCard />
+        <PaymentTermsCard />
       </main>
     </div>
   );

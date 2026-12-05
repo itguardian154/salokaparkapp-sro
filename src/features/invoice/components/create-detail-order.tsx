@@ -21,8 +21,8 @@ type CreateDetailInvoiceProps = {
 
 type SelectedProduct = Pick<
   ProdukRecord,
-  "id" | "name" | "description" | "is_ticket" | "price"
->;
+  "id" | "name" | "description"
+> & { isTicket: boolean };
 
 export default function CreateDetailInvoice({
   open,
@@ -67,8 +67,7 @@ export default function CreateDetailInvoice({
             id: initialValue.productId,
             name: initialValue.product,
             description: initialValue.description,
-            is_ticket: initialValue.isTicket,
-            price: String(initialValue.unitPrice),
+            isTicket: initialValue.isTicket,
           }
         : null,
     );
@@ -107,16 +106,16 @@ export default function CreateDetailInvoice({
     }
 
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (!selectedProduk || Object.keys(nextErrors).length > 0) return;
 
     onSave({
-      productId: selectedProduk!.id,
-      product: selectedProduk!.name,
-      description: selectedProduk!.description ?? "",
+      productId: selectedProduk.id,
+      product: selectedProduk.name,
+      description: selectedProduk.description ?? "",
       quantity: quantityAmount,
       compliment: Number(complimentary),
       unitPrice: unitPriceAmount,
-      isTicket: selectedProduk!.is_ticket,
+      isTicket: selectedProduk.isTicket,
       subtotal,
     });
 
@@ -159,7 +158,12 @@ export default function CreateDetailInvoice({
               getKey={(produk) => String(produk.id)}
               renderItem={(produk) => produk.name}
               onSelect={(produk) => {
-                setSelectedProduk(produk);
+                setSelectedProduk({
+                  id: produk.id,
+                  name: produk.name,
+                  description: produk.description,
+                  isTicket: produk.category?.is_ticket ?? produk.is_ticket ?? false,
+                });
                 setUnitPrice(String(Number(produk.price)));
                 setOpenProduk(false);
                 setSearchProduk("");
@@ -248,8 +252,8 @@ export default function CreateDetailInvoice({
                 setUnitPrice(event.target.value.replace(/\D/g, ""))
               }
               placeholder="Otomatis dari produk"
-              readOnly={selectedProduk?.is_ticket === true}
-              disabled={!selectedProduk || selectedProduk?.is_ticket === true}
+              readOnly={selectedProduk?.isTicket}
+              disabled={!selectedProduk || selectedProduk.isTicket}
             />
           </Field>
 

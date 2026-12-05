@@ -33,7 +33,7 @@ export type ProdukRecord = {
   id: number;
   name: string;
   product_category_id?: number | null;
-  category?: { id: number; name: string } | null;
+  category?: { id: number; name: string; is_ticket?: boolean } | null;
   reference?: string | null;
   reference_file?: ProdukReferenceFile | string | null;
   department_owner?: ProdukDepartmentOwner[] | null;
@@ -47,7 +47,7 @@ export type ProdukRecord = {
   bonus_get_qty?: number;
   has_bonus?: boolean;
   price: string;
-  is_ticket: boolean;
+  is_ticket?: boolean;
   status: ProdukStatus;
   status_label: string;
   is_active: boolean;

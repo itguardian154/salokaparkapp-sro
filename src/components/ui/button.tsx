@@ -33,6 +33,7 @@ const buttonVariants = cva(
         blue: "bg-blue-600 text-white hover:bg-blue-700 rounded-full shadow-lg shadow-blue-500/20 flex items-center gap-2 transition-all active:scale-95",
         litleSekunder: "bg-sekunder-20 text-sekunder-60 rounded-lg dark:bg-sekunder-60 dark:text-sekunder-20 hover:bg-sekunder-40 hover:text-white dark:hover:bg-sekunder-20 dark:hover:text-sekunder-60",
         litleBlue: "bg-sky-100 text-sky-800 text-sm font-medium rounded-lg dark:bg-sky-900 dark:text-sky-300 hover:bg-sky-600 hover:text-white dark:hover:bg-sky-700 dark:hover:text-white",
+        litleRed: "bg-red-100 text-red-700 text-sm font-medium rounded-lg dark:bg-red-900 dark:text-red-300 hover:bg-red-600 hover:text-white dark:hover:bg-red-700 dark:hover:text-white",
 
         success:
           "bg-emerald-600 text-white hover:bg-emerald-700 rounded-full shadow-lg shadow-emerald-500/20 flex items-center gap-2 transition-all active:scale-95",

@@ -26,9 +26,10 @@ import DetailInvoice from "./features/invoice/components/detail-invoice";
 import CreateReservasi from "./features/reservasi/components/create-reservasi";
 import DetailReservasi from "@/features/reservasi/components/detail-reservasi";
 import MasterSegmentPage from "./features/master/master-segment/pages/master-segment";
-import MasterLokasiPenyajianPage from "./features/master/lokasi-penyajian/pages/lokasi-penyajian"
+import MasterLokasiPenyajianPage from "./features/master/lokasi-penyajian/pages/lokasi-penyajian";
 import ReservasiPage from "./features/reservasi/pages/reservasi";
 import ArrivalCotrolPage from "./features/arrival-control/pages/arrival-control";
+import ReportPage from "./features/reports/pages/reports";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -38,29 +39,23 @@ createRoot(document.getElementById("root")!).render(
           <AuthBootstrap>
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
-
               <Route element={<Layout />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
 
                 {/* Master */}
                 <Route path="/master/produk" element={<MasterProdukPage />} />
-
                 <Route path="/master/agen" element={<MasterAgentPage />} />
-
                 <Route
                   path="/master/kategori-produk"
                   element={<MasterKategoriProdukPage />}
                 />
-                <Route
-                  path="/master/segmen"
-                  element={<MasterSegmentPage />}
-                />
+                <Route path="/master/segmen" element={<MasterSegmentPage />} />
                 <Route
                   path="/master/lokasi-penyajian"
                   element={<MasterLokasiPenyajianPage />}
                 />
-                {/* customer */}
 
+                {/* customer */}
                 <Route path="/customers" element={<CustomerPage />} />
 
                 {/* Konfigurasi */}
@@ -68,12 +63,10 @@ createRoot(document.getElementById("root")!).render(
                   path="/konfigurasi-invoice"
                   element={<KonfigurasiInvoicePage />}
                 />
-
                 <Route
                   path="/konfigurasi-hari-libur"
                   element={<HolidayPage />}
                 />
-
                 <Route
                   path="/konfigurasi-metode-pembayaran"
                   element={<PaymentMetodePage />}
@@ -81,13 +74,18 @@ createRoot(document.getElementById("root")!).render(
 
                 {/* Invoice */}
                 <Route path="/invoice" element={<InvoicePage />} />
-                <Route path="/invoice/create" element={<DetailInvoice mode="create" />} />
-                <Route path="/invoice/detail/:id" element={<DetailInvoice mode="detail" />} />
-                {/* Role Akses */}
                 <Route
-                  path="/role-akses"
-                  element={<RoleAksesPage />}
+                  path="/invoice/create"
+                  element={<DetailInvoice mode="create" />}
                 />
+                <Route
+                  path="/invoice/detail/:id"
+                  element={<DetailInvoice mode="detail" />}
+                />
+
+                {/* Role Akses */}
+                <Route path="/role-akses" element={<RoleAksesPage />} />
+
                 {/* Reservasi */}
                 <Route path="/reservation" element={<ReservasiPage />} />
                 <Route
@@ -99,9 +97,17 @@ createRoot(document.getElementById("root")!).render(
                   element={<DetailReservasi />}
                 />
 
-                 {/* Arrival Control */}
-                <Route path="/arrival-control" element={<ArrivalCotrolPage />} />
+                {/* Arrival Control */}
+                <Route
+                  path="/arrival-control"
+                  element={<ArrivalCotrolPage />}
+                />
 
+                <Route 
+                  path="/reports" 
+                  element={<ReportPage />}
+                />
+      
               </Route>
             </Routes>
           </AuthBootstrap>
