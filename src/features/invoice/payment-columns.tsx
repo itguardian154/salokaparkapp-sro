@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import API_URLS from "@/config/env";
 import { formatRupiah, formatTanggal } from "@/lib/utils";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ExternalLink, Image, Pencil, Trash2 } from "lucide-react";
+import { ExternalLink, Image, Trash2 } from "lucide-react";
 import type { dataTableFeatures } from "@/components/data-table/table-features";
 import type { InvoicePaymentRow } from "./types/invoice";
 import {
@@ -12,6 +12,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { FaUserEdit } from "react-icons/fa";
 
 const paymentMethodLabel = (method: string) => {
   const labels: Record<string, string> = {
@@ -118,7 +119,7 @@ export const getInvoicePaymentColumns = (actions?: {
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex justify-center items-center gap-1">
                   {attachments.map((attachment, index) => (
                     <Button
                       key={`${attachment.url}-${index}`}
@@ -171,24 +172,24 @@ export const getInvoicePaymentColumns = (actions?: {
       row.original.editable === false ? (
         "-"
       ) : (
-        <div className="flex justify-end gap-1">
+        <div className="flex justify-center items-center gap-1">
           <Button
             type="button"
-            variant="ghost"
-            size="icon-sm"
+            variant="litleSekunder"
+            size="icon"
             aria-label="Ubah pembayaran"
             disabled={actions?.disabled}
             onClick={() =>
               actions?.onEdit?.(row.original)
             }
           >
-            <Pencil className="h-4 w-4" />
+            <FaUserEdit className="h-4 w-4" />
           </Button>
 
           <Button
             type="button"
-            variant="ghost"
-            size="icon-sm"
+            variant="litleRed"
+            size="icon"
             aria-label="Hapus pembayaran"
             disabled={actions?.disabled}
             onClick={() =>

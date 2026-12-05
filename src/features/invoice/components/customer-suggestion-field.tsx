@@ -51,7 +51,11 @@ export default function CustomerSuggestionField({
     is_active: true,
     enabled: searchEnabled,
   });
-  const activeCustomers = dataCustomer.filter((customer) => customer.is_active);
+  const activeCustomers = dataCustomer.filter(
+    (customer) =>
+      customer.is_active &&
+      customer.segment?.name.trim().toLowerCase() !== "travel",
+  );
   const searchQuery =
     searchExistingMode || existingOnly || inputDisabled
       ? existingSearch.trim()

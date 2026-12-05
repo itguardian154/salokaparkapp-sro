@@ -1,6 +1,6 @@
 export const INVOICE_CONFIGURATION_KEYS = {
   billingInformation: "Bank Account",
-  paymentTerms: "Payment Terms",
+  paymentTerms: "invoice footer",
   paymentProofRecipient: "Payment Proof Recipient",
 } as const;
 

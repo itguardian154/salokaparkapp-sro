@@ -10,8 +10,8 @@ async function requestLogin(): Promise<void> {
     const response = await axios.post<LoginResponse>(
       `${API_URLS.sro}auth/login`,
       {
-        employee_id: "1327",
-        password: "13271327",
+        employee_id: "1708",
+        password: "17081708",
       },
     );
     const result = response.data;
