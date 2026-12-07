@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 
 export function getMasterAgentColumns(
   onDetail: (record: Agent) => void,
-  onEdit: (record: Agent) => void,
+  onEdit?: (record: Agent) => void,
 ): ColumnDef<typeof dataTableFeatures, Agent, unknown>[] {
   return [
     {
@@ -66,7 +66,7 @@ export function getMasterAgentColumns(
         <div className="flex items-center justify-center">
           <DropdownActions
             onDetail={() => onDetail(row.original)}
-            onEdit={() => onEdit(row.original)}
+            onEdit={onEdit ? () => onEdit(row.original) : undefined}
           />
         </div>
       ),

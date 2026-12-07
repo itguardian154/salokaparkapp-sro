@@ -6,11 +6,11 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Upload } from "lucide-react";
 import type { TicketAdjustmentRow } from "./types";
 
-export function getTicketAdjustmentColumns(
-  onUploadProof: (row: TicketAdjustmentRow) => void,
-): ColumnDef<typeof dataTableFeatures, TicketAdjustmentRow, unknown>[] {
-  return [
-     {
+export function getTicketAdjustmentColumns<TRow extends TicketAdjustmentRow = TicketAdjustmentRow>(
+  onUploadProof?: (row: TRow) => void,
+): ColumnDef<typeof dataTableFeatures, TRow, unknown>[] {
+  const columns: ColumnDef<typeof dataTableFeatures, TRow, unknown>[] = [
+    {
       id: "number",
       header: () => <div className="text-center">#</div>,
       cell: ({ row }) => <div className="lg:text-center">{row.index + 1}</div>,
@@ -37,11 +37,6 @@ export function getTicketAdjustmentColumns(
       cell: ({ row }) => formatTanggal(row.original.arrivalDate),
     },
     {
-      accessorKey: "type",
-      header: "Type",
-      cell: ({ row }) => row.original.type || "-",
-    },
-    {
       accessorKey: "amount",
       header: "Nominal",
       cell: ({ row }) => formatRupiah(row.original.amount),
@@ -55,21 +50,27 @@ export function getTicketAdjustmentColumns(
         </Badge>
       ),
     },
-    {
+  ];
+
+  if (onUploadProof) {
+    columns.push({
       id: "action",
       header: "Action",
       cell: ({ row }) => (
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
+          className="h-8 gap-1.5 rounded-full bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25"
           onClick={() => onUploadProof(row.original)}
           aria-label={`Upload bukti bayar ${row.original.referenceNumber}`}
         >
           <Upload aria-hidden="true" />
-          <span className="hidden md:inline">Upload Bukti Bayar</span>
+          Upload
         </Button>
       ),
-    },
-  ];
+    });
+  }
+
+  return columns;
 }

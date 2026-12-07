@@ -30,7 +30,9 @@ import MasterLokasiPenyajianPage from "./features/master/lokasi-penyajian/pages/
 import ReservasiPage from "./features/reservasi/pages/reservasi";
 import ArrivalCotrolPage from "./features/arrival-control/pages/arrival-control";
 import RefundPage from "./features/ticket-adjustment/refund/pages/refund";
+import ReschedulePage from "./features/ticket-adjustment/reschedule/pages/reschedule";
 import ReportPage from "./features/reports/pages/reports";
+import DepositPage from "./features/ticket-adjustment/deposit/pages/deposit";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -105,6 +107,8 @@ createRoot(document.getElementById("root")!).render(
                 />
 
                 <Route path="/ticket-adjustment/refund" element={<RefundPage />} />
+                <Route path="/ticket-adjustment/reschedule" element={<ReschedulePage />} />
+                <Route path="/ticket-adjustment/deposit" element={<DepositPage />} />
 
                 <Route 
                   path="/reports" 

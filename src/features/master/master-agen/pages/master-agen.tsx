@@ -36,8 +36,11 @@ import type {
   AgentDetail,
   CreateMasterAgentPayload,
 } from "../types/master-agen";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 export default function MasterAgentPage() {
+  const canCreateAgent = hasPermission("partner.create");
+  const canEditAgent = hasPermission("partner.update");
   // Filter asosiasi
   const [associationFilter, setAssociationFilter] = useState<string | null>(
     null,
@@ -171,6 +174,8 @@ export default function MasterAgentPage() {
 
   // Ambil data terbaru untuk modal edit
   const handleOpenEditAgent = useCallback(async (agent: Agent) => {
+    if (!canEditAgent) return;
+
     setSelectedEditAgent(null);
     setIsEditMasterOpen(true);
     setLoadingEdit(true);
@@ -194,12 +199,16 @@ export default function MasterAgentPage() {
     } finally {
       setLoadingEdit(false);
     }
-  }, []);
+  }, [canEditAgent]);
 
   // Kolom tabel
   const columns = useMemo(
-    () => getMasterAgentColumns(handleOpenDetail, handleOpenEditAgent),
-    [handleOpenDetail, handleOpenEditAgent],
+    () =>
+      getMasterAgentColumns(
+        handleOpenDetail,
+        canEditAgent ? handleOpenEditAgent : undefined,
+      ),
+    [canEditAgent, handleOpenDetail, handleOpenEditAgent],
   );
 
   // Submit agen baru
@@ -242,6 +251,10 @@ export default function MasterAgentPage() {
     typeof EditMasterAgen
   >["onSubmit"] = async (id, payload) => {
     try {
+      if (!canEditAgent) {
+        throw new Error("Anda tidak memiliki izin untuk mengedit agen.");
+      }
+
       setUpdating(true);
 
       await updateMasterAgent(id, payload);
@@ -449,10 +462,12 @@ export default function MasterAgentPage() {
 
               {/* ACTION */}
               <div className="hidden gap-2 xl:flex">
-                <Button variant="primer" onClick={handleOpenCreateAgent}>
-                  <FaPlus className="text-[16px]" />
-                  Tambah
-                </Button>
+                {canCreateAgent && (
+                  <Button variant="primer" onClick={handleOpenCreateAgent}>
+                    <FaPlus className="text-[16px]" />
+                    Tambah
+                  </Button>
+                )}
               </div>
             </div>
           </div>
@@ -511,10 +526,12 @@ export default function MasterAgentPage() {
       />
 
       {/* FLOATING BUTTON TAMBAH AGEN - MOBILE */}
-      <MobileFloatingActionButton
-        ariaLabel="Tambah Agen"
-        onClick={handleOpenCreateAgent}
-      />
+      {canCreateAgent && (
+        <MobileFloatingActionButton
+          ariaLabel="Tambah Agen"
+          onClick={handleOpenCreateAgent}
+        />
+      )}
 
       {/* DETAIL AGEN */}
       <DetailMasterAgent
@@ -530,7 +547,7 @@ export default function MasterAgentPage() {
 
       {/* EDIT AGEN */}
       <EditMasterAgen
-        open={isEditMasterOpen}
+        open={canEditAgent && isEditMasterOpen}
         onClose={handleCloseEditAgent}
         agent={selectedEditAgent}
         submitting={updating || loadingEdit}

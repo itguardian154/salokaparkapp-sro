@@ -648,7 +648,7 @@ export default function CreateReservasi() {
           <DetailSection
             icon={FaFileInvoice}
             title="Detail Pesanan"
-            variant="blue"
+            variant="orange"
           >
             <div className="p-5">
               <DetailOrderTable
@@ -663,7 +663,7 @@ export default function CreateReservasi() {
           <DetailSection
             icon={HandCoins}
             title="Informasi Pembayaran"
-            variant="blue"
+            variant="green"
           >
             <div className="p-5">
               <PaymentInformation
