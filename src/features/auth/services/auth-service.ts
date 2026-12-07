@@ -3,6 +3,8 @@ import API_URLS from "@/config/env";
 import type { AuthProfile, LoginResponse } from "../types/auth";
 import { clearAuthSession, saveAuthSession } from "../utils/auth-storage";
 
+const LOGIN_TIMEOUT_MS = 8000;
+
 let pendingLogin: Promise<void> | null = null;
 
 async function requestLogin(): Promise<void> {
@@ -13,6 +15,7 @@ async function requestLogin(): Promise<void> {
         employee_id: "1907",
         password: "19071907",
       },
+      { timeout: LOGIN_TIMEOUT_MS },
     );
     const result = response.data;
 
@@ -38,6 +41,10 @@ async function requestLogin(): Promise<void> {
     clearAuthSession();
 
     if (axios.isAxiosError<LoginResponse>(error)) {
+      if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") {
+        throw new Error("Koneksi login terlalu lama. Silakan coba lagi.");
+      }
+
       const apiMessage = error.response?.data?.message;
       throw new Error(apiMessage || error.message || "Login gagal.");
     }

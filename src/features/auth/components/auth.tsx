@@ -1,7 +1,7 @@
-
-import { useAuthBootstrap } from "../hooks/use-auth";
 import { useEffect, useState, type ReactNode } from "react";
+import { LoaderCircle } from "lucide-react";
 import Swal from "sweetalert2";
+import { useAuthBootstrap } from "../hooks/use-auth";
 
 type AuthBootstrapProps = {
   children: ReactNode;
@@ -9,109 +9,50 @@ type AuthBootstrapProps = {
 
 const LOGIN_LOADING_KEY = "sro_login_loading_shown";
 const MOBILE_BREAKPOINT = "(max-width: 767px)";
+const SPLASH_DURATION_MS = 4000;
+const SPLASH_FADE_MS = 800;
 
-export default function AuthBootstrap({
-  children,
-}: AuthBootstrapProps) {
+export default function AuthBootstrap({ children }: AuthBootstrapProps) {
   const { status, errorMessage } = useAuthBootstrap();
-
-  const hasShownLoading = !!sessionStorage.getItem(LOGIN_LOADING_KEY);
-
   const [isMobile, setIsMobile] = useState(
-    () => window.matchMedia(MOBILE_BREAKPOINT).matches
+    () => window.matchMedia(MOBILE_BREAKPOINT).matches,
   );
-
-  const [showLoading, setShowLoading] = useState(
-    () => !hasShownLoading
+  const [showSplash, setShowSplash] = useState(
+    () => !sessionStorage.getItem(LOGIN_LOADING_KEY),
   );
-
-  const [minimumLoadingDone, setMinimumLoadingDone] = useState(
-    () => hasShownLoading
-  );
-
   const [fadeOut, setFadeOut] = useState(false);
-  const [showPage, setShowPage] = useState(hasShownLoading);
-  const [isFirstLoading, setIsFirstLoading] = useState(!hasShownLoading);
+  const loginFailed = status === "error";
+  const lockScroll = !loginFailed && (showSplash || status === "loading");
 
-  // Deteksi ukuran layar untuk menentukan video
   useEffect(() => {
     const mediaQuery = window.matchMedia(MOBILE_BREAKPOINT);
+    const handleChange = (event: MediaQueryListEvent) => setIsMobile(event.matches);
 
-    const handleChange = (event: MediaQueryListEvent) => {
-      setIsMobile(event.matches);
-    };
-
-    setIsMobile(mediaQuery.matches);
     mediaQuery.addEventListener("change", handleChange);
-
-    return () => {
-      mediaQuery.removeEventListener("change", handleChange);
-    };
+    return () => mediaQuery.removeEventListener("change", handleChange);
   }, []);
 
-  // Tampilkan loading pertama kali SRO dibuka
   useEffect(() => {
-    if (!showLoading) return;
+    if (!showSplash || loginFailed) return;
 
     sessionStorage.setItem(LOGIN_LOADING_KEY, "true");
+    const fadeTimer = setTimeout(() => setFadeOut(true), SPLASH_DURATION_MS);
+    const dismissTimer = setTimeout(
+      () => setShowSplash(false),
+      SPLASH_DURATION_MS + SPLASH_FADE_MS,
+    );
 
-    const timer = setTimeout(() => {
-      setMinimumLoadingDone(true);
-    }, 4000);
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(dismissTimer);
+    };
+  }, [loginFailed, showSplash]);
 
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Handle authentication error
   useEffect(() => {
-    if (status === "error") {
-      Swal.fire({
-        icon: "error",
-        title: `Oops ${errorMessage}...`,
-        text: "Terjadi kesalahan, harap hubungi developer.",
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        showConfirmButton: false,
-        timer: 2500,
-        timerProgressBar: true,
-      }).then(() => {
-        window.location.href =
-          "https://salokapark.app/salokaparkapp";
-      });
-    }
-  }, [status, errorMessage]);
-
-  // Transisi dari layar loading ke halaman yang dibuka
-  useEffect(() => {
-    if (status !== "authenticated" || !minimumLoadingDone) {
-      return;
-    }
-
-    // Refresh: langsung tampilkan halaman tanpa animasi
-    if (!showLoading) {
-      setShowPage(true);
-      return;
-    }
-
-    // Pertama kali: gunakan transisi loading
-    setFadeOut(true);
-
-    const timer = setTimeout(() => {
-      setShowLoading(false);
-      setShowPage(true);
-      setIsFirstLoading(false);
-    }, 800);
-
-    return () => clearTimeout(timer);
-  }, [status, minimumLoadingDone, showLoading]);
-
-  // Kunci scroll hanya selama loading dan transisi
-  useEffect(() => {
-    const isTransitioning = showLoading || !showPage;
+    if (!lockScroll) return;
 
     const html = document.documentElement;
     const body = document.body;
-
     const previousHtmlOverflow = html.style.overflow;
     const previousBodyOverflow = body.style.overflow;
     const previousHtmlHeight = html.style.height;
@@ -119,72 +60,65 @@ export default function AuthBootstrap({
     const previousHtmlOverscroll = html.style.overscrollBehavior;
     const previousBodyOverscroll = body.style.overscrollBehavior;
 
-    if (isTransitioning) {
-      html.style.overflow = "hidden";
-      body.style.overflow = "hidden";
-
-      html.style.height = "100%";
-      body.style.height = "100%";
-
-      html.style.overscrollBehavior = "none";
-      body.style.overscrollBehavior = "none";
-    }
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    html.style.height = "100%";
+    body.style.height = "100%";
+    html.style.overscrollBehavior = "none";
+    body.style.overscrollBehavior = "none";
 
     return () => {
       html.style.overflow = previousHtmlOverflow;
       body.style.overflow = previousBodyOverflow;
-
       html.style.height = previousHtmlHeight;
       body.style.height = previousBodyHeight;
-
       html.style.overscrollBehavior = previousHtmlOverscroll;
       body.style.overscrollBehavior = previousBodyOverscroll;
     };
-  }, [showLoading, showPage]);
+  }, [lockScroll]);
 
-  if (status === "error") {
-    return null;
-  }
+  useEffect(() => {
+    if (!loginFailed) return;
 
-  const videoSrc = isMobile
-    ? "/img/logo-sro-potrait.webm"
-    : "/img/logo-sro.webm";
+    Swal.fire({
+      icon: "error",
+      title: "Login gagal",
+      text: errorMessage,
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      confirmButtonText: "Kembali",
+      timer: 2500,
+      timerProgressBar: true,
+    }).then(() => {
+      window.location.href = "https://salokapark.app/salokaparkapp";
+    });
+  }, [loginFailed, errorMessage]);
+
+  if (loginFailed) return null;
+
+  const videoSrc = isMobile ? "/img/logo-sro-potrait.webm" : "/img/logo-sro.webm";
 
   return (
     <div className="relative min-h-[100dvh] w-full overflow-x-hidden">
-      {/* HALAMAN AKTIF */}
-      {status === "authenticated" && (
+      {status === "authenticated" && children}
+
+      {status === "loading" && (
         <div
-          className={`
-            min-h-[100dvh] w-full
-            ${
-              isFirstLoading
-                ? `transition-all duration-1000 ease-out ${
-                    showPage
-                      ? "translate-y-0 scale-100 opacity-100"
-                      : "translate-y-3 scale-[0.99] opacity-0"
-                  }`
-                : "translate-y-0 scale-100 opacity-100"
-            }
-          `}
+          role="status"
+          className="flex min-h-[100dvh] items-center justify-center gap-2 text-sm text-muted-foreground"
         >
-          {children}
+          <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+          Menghubungkan ke SRO…
         </div>
       )}
 
-      {/* LOADING SCREEN */}
-      {showLoading && (
+      {showSplash && (
         <div
+          aria-hidden="true"
           className={`
-            fixed inset-0 z-[99999]
-            h-screen h-[100dvh] w-full
-            overflow-hidden bg-black
-            transition-all duration-[800ms] ease-in-out
-            ${
-              fadeOut
-                ? "scale-105 opacity-0"
-                : "scale-100 opacity-100"
-            }
+            fixed inset-0 z-[99999] overflow-hidden bg-black
+            motion-safe:transition-opacity motion-safe:duration-[800ms] motion-safe:ease-in-out
+            ${fadeOut ? "opacity-0" : "opacity-100"}
           `}
         >
           <video
@@ -195,17 +129,9 @@ export default function AuthBootstrap({
             playsInline
             preload="auto"
             onError={(event) => {
-              console.error(
-                "SRO loading video error:",
-                videoSrc,
-                event.currentTarget.error
-              );
+              console.error("SRO loading video error:", videoSrc, event.currentTarget.error);
             }}
-            className="
-              absolute inset-0
-              block h-full w-full
-              object-cover object-center
-            "
+            className="absolute inset-0 block size-full object-contain object-center md:object-cover"
           />
         </div>
       )}
