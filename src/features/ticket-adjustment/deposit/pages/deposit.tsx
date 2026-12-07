@@ -8,7 +8,7 @@ import FilterDate from "@/components/Filter/filter-date";
 import FilterSearchable from "@/components/Filter/filter-searchable";
 import FilterSelect from "@/components/Filter/filter-select";
 import { useTable, type ColumnVisibilityState } from "@tanstack/react-table";
-import { CalendarClock, Wallet } from "lucide-react";
+import {  Wallet } from "lucide-react";
 import { useState } from "react";
 import { getTicketAdjustmentColumns } from "../../columns";
 import { useDeposits } from "../hooks/use-deposit";
