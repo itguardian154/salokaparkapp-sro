@@ -18,6 +18,15 @@ const DataTable = <TData extends RowData>({
 }: DataTableProps<TData>) => {
   const rows = table.getRowModel().rows;
   const columnCount = table.getVisibleLeafColumns().length;
+  const headerGroups = header ? [] : table.getHeaderGroups();
+  const hasGroupedHeaders = headerGroups.length > 1;
+  const spannedHeaderIds = new Set(
+    headerGroups.flatMap(({ headers }) =>
+      headers.flatMap((item) =>
+        item.isPlaceholder ? item.subHeaders.map((child) => child.id) : [],
+      ),
+    ),
+  );
 
   return (
     <div className="min-h-0 min-w-0 flex-1 overflow-auto scrollbar-thin scrollbar-thumb-slate-300/60 scrollbar-track-transparent hover:scrollbar-thumb-slate-400 dark:scrollbar-thumb-slate-700">
@@ -29,24 +38,36 @@ const DataTable = <TData extends RowData>({
             header
           ) : (
             <thead className="sticky top-0 z-10 bg-gray-100 dark:bg-gray-700">
-              {table.getHeaderGroups().map((headerGroup) => (
+              {headerGroups.map((headerGroup) => (
                 <tr key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <th
-                      key={header.id}
-                      colSpan={header.colSpan}
-                      className="
-                      p-3 text-xs font-semibold text-center
-                      border-x border-gray-200 dark:border-gray-600
-                      first:border-l-0 last:border-r-0
-                      whitespace-pre-line leading-tight
-                    "
-                    >
-                      {header.isPlaceholder ? null : (
-                        <table.FlexRender header={header} />
-                      )}
-                    </th>
-                  ))}
+                  {headerGroup.headers.map((item) => {
+                    if (spannedHeaderIds.has(item.id)) return null;
+
+                    // TanStack pads shorter header branches with placeholders.
+                    let contentHeader = item;
+                    let rowSpan = 1;
+                    while (contentHeader.isPlaceholder && contentHeader.subHeaders.length === 1) {
+                      contentHeader = contentHeader.subHeaders[0];
+                      rowSpan += 1;
+                    }
+
+                    return (
+                      <th
+                        key={item.id}
+                        colSpan={item.colSpan}
+                        rowSpan={rowSpan}
+                        scope={contentHeader.subHeaders.length ? "colgroup" : "col"}
+                        className={`
+                          p-3 text-center align-middle text-xs font-semibold
+                          border-x border-gray-200 dark:border-gray-600
+                          whitespace-pre-line leading-tight
+                          ${hasGroupedHeaders ? "border-b" : "first:border-l-0 last:border-r-0"}
+                        `}
+                      >
+                        <table.FlexRender header={contentHeader} />
+                      </th>
+                    );
+                  })}
                 </tr>
               ))}
             </thead>
