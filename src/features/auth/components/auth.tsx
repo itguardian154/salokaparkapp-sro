@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { LoaderCircle } from "lucide-react";
 import Swal from "sweetalert2";
 import { useAuthBootstrap } from "../hooks/use-auth";
 
@@ -101,16 +100,6 @@ export default function AuthBootstrap({ children }: AuthBootstrapProps) {
   return (
     <div className="relative min-h-[100dvh] w-full overflow-x-hidden">
       {status === "authenticated" && children}
-
-      {status === "loading" && (
-        <div
-          role="status"
-          className="flex min-h-[100dvh] items-center justify-center gap-2 text-sm text-muted-foreground"
-        >
-          <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
-          Menghubungkan ke SRO…
-        </div>
-      )}
 
       {showSplash && (
         <div

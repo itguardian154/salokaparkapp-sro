@@ -181,6 +181,7 @@ const DetailReservasi = () => {
         useState(false);
 
     const [ticketTabVisited, setTicketTabVisited] = useState(false);
+    const [activeTab, setActiveTab] = useState<"reservasi" | "tiket">("reservasi");
     const [ticketListVersion, setTicketListVersion] = useState(0);
 
     const refreshTickets = useCallback(async (summary?: TicketStatusSummary) => {
@@ -503,8 +504,10 @@ const DetailReservasi = () => {
     return (
         <>
             <Tabs.Root
-                defaultValue="reservasi"
+                value={activeTab}
                 onValueChange={(value) => {
+                    if (value !== "reservasi" && value !== "tiket") return;
+                    setActiveTab(value);
                     if (value === "tiket") setTicketTabVisited(true);
                 }}
             >
@@ -516,7 +519,8 @@ const DetailReservasi = () => {
                         "Informasi detail reservasi"
                     }
                     onClose={() => navigate("/reservation")}
-                    footer={<DetailActionFooter actions={actions} />}
+                    footer={<DetailActionFooter actions={actions} floatingOnShortScreen={activeTab === "tiket"} />}
+                    scrollContent={activeTab !== "tiket"}
                     headerNavigation={
                         <Tabs.List aria-label="Detail Reservasi" className="flex justify-start gap-2">
                             <Tabs.Tab value="reservasi" className={detailTabClassName}>
@@ -885,7 +889,7 @@ const DetailReservasi = () => {
                         </DetailSection>
                     </Tabs.Panel>
 
-                    <Tabs.Panel value="tiket" keepMounted>
+                    <Tabs.Panel value="tiket" keepMounted className="h-full min-h-0">
                         {ticketTabVisited && (
                             <DaftarTiket
                                 key={`${detail.id}-${ticketListVersion}`}
@@ -914,13 +918,15 @@ const DetailReservasi = () => {
                                             <Button
                                                 type="button"
                                                 size="lg"
-                                                className="gap-2"
+                                                className="gap-2 max-sm:size-10 max-sm:px-0"
+                                                aria-label="Cetak Tiket"
+                                                title="Cetak Tiket"
                                                 disabled={disabled}
                                                 variant={"blue"}
                                                 onClick={handlePrintTicket}
                                             >
-                                                <Printer size={16} />
-                                                Cetak Tiket
+                                                <Printer size={16} aria-hidden="true" />
+                                                <span className="hidden sm:inline">Cetak Tiket</span>
                                             </Button>
                                         )}
                                     </>

@@ -15,6 +15,7 @@ export interface Ticket {
   barcode: string;
   date: string | null;
   date_plan: string | null;
+  is_reschedule?: boolean;
   status: string;
   is_printed: boolean;
   printed_at: string | null;
@@ -24,6 +25,12 @@ export interface Ticket {
 
 export interface TicketQuantityPayload {
   quantity: number;
+}
+
+export interface RescheduleTicketsPayload {
+  date_plan: string;
+  mode: "selected";
+  ticket_ids: number[];
 }
 
 interface TicketPagination {
@@ -121,6 +128,47 @@ export const getSalesOrderTickets = async (
   };
 };
 
+export const isPrintedAndUnused = (ticket: Ticket) =>
+  ticket.is_printed === true && ticket.date_used == null;
+
+export const getUnusedSalesOrderTickets = async (
+  salesOrderId: number,
+  salesOrderNumber: string,
+  ticketCreatedCount: number,
+  signal: AbortSignal,
+): Promise<Ticket[]> => {
+  if (!salesOrderNumber.trim()) throw new Error("Nomor Sales Order tidak ditemukan.");
+
+  const firstPage = await getSalesOrderTickets(salesOrderNumber, 1, signal);
+  const pageSize = firstPage.perPage ?? firstPage.tickets.length;
+  const total = firstPage.total ?? ticketCreatedCount;
+  const lastPage = firstPage.lastPage ?? (pageSize > 0 ? Math.ceil(total / pageSize) : 1);
+  const candidates = new Map<number, Ticket>();
+
+  const collectCandidates = (tickets: Ticket[]) => {
+    for (const ticket of tickets) {
+      if (Number(ticket.sales_order_id) === salesOrderId && ticket.date_used == null) {
+        candidates.set(ticket.id, ticket);
+      }
+    }
+  };
+
+  collectCandidates(firstPage.tickets);
+  const pagesPerBatch = 4;
+  for (let page = 2; page <= lastPage; page += pagesPerBatch) {
+    const count = Math.min(pagesPerBatch, lastPage - page + 1);
+    const results = await Promise.allSettled(Array.from({ length: count }, (_, offset) =>
+      getSalesOrderTickets(salesOrderNumber, page + offset, signal),
+    ));
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
+      collectCandidates(result.value.tickets);
+    }
+  }
+
+  return [...candidates.values()];
+};
+
 // ==============================
 // CREATE TICKETS
 // ==============================
@@ -186,4 +234,19 @@ export const resetPrintedStatus = async (
   );
 
   return response.data;
+};
+
+export const rescheduleTickets = async (
+  salesOrderId: number,
+  payload: RescheduleTicketsPayload,
+): Promise<void> => {
+  const { data } = await axios.put<{ message?: string; success?: boolean }>(
+    `${API_URLS.sro}sales-orders/${salesOrderId}/tickets/reschedule`,
+    payload,
+    { headers: getAuthHeaders() },
+  );
+
+  if (data?.success === false) {
+    throw new Error(data.message ?? "Perubahan jadwal tiket gagal disimpan.");
+  }
 };

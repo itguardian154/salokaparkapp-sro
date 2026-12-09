@@ -16,6 +16,7 @@ export type DetailAction = {
 
 type DetailActionFooterProps = {
   actions?: DetailAction[];
+  floatingOnShortScreen?: boolean;
 };
 
 type MobileActionProps = {
@@ -86,6 +87,7 @@ const MobileAction = ({
 
 export default function DetailActionFooter({
   actions = [],
+  floatingOnShortScreen = false,
 }: DetailActionFooterProps) {
   const [open, setOpen] = useState(false);
 
@@ -107,7 +109,7 @@ export default function DetailActionFooter({
   return (
     <>
       {/* DESKTOP */}
-      <div className="hidden md:block">
+      <div className={`hidden md:block ${floatingOnShortScreen ? "md:[@media(max-height:30rem)]:hidden" : ""}`}>
         <div
           className="
             sticky
@@ -159,7 +161,7 @@ export default function DetailActionFooter({
       </div>
 
       {/* MOBILE */}
-      <div className="md:hidden">
+      <div className={floatingOnShortScreen ? "md:hidden md:[@media(max-height:30rem)]:block" : "md:hidden"}>
         <div className="pointer-events-none absolute inset-0 z-[9999]">
           {/* FAN MENU */}
           <div

@@ -10,6 +10,8 @@ import type {
     PrinterResponse,
 } from "../service/printer-service";
 
+export class PrinterConnectionError extends Error {}
+
 export const usePrinter = () => {
     const [printing, setPrinting] = useState(false);
 
@@ -33,8 +35,8 @@ export const usePrinter = () => {
                 }
 
                 if (!error.response) {
-                    throw new Error(
-                        "Tidak dapat terhubung ke aplikasi printer. Pastikan aplikasi printer sudah berjalan dan endpoint localhost:9696 aktif.",
+                    throw new PrinterConnectionError(
+                        "Pastikan aplikasi printer sudah berjalan dan dapat dijangkau.",
                     );
                 }
 
