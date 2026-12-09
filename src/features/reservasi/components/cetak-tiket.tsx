@@ -12,7 +12,8 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
 
 import { useTiket } from "../hooks/use-tiket";
-import { usePrinter } from "../hooks/use-printer";
+import { PrinterConnectionError, usePrinter } from "../hooks/use-printer";
+import { checkPrinterConnection } from "../service/printer-service";
 
 import type { Ticket as TicketData } from "../service/tiket-service";
 import type { PrinterTicketPayload } from "../service/printer-service";
@@ -31,6 +32,7 @@ interface CetakTiketModalProps {
 
 type PrintPhase =
     | "idle"
+    | "checking"
     | "sending"
     | "syncing"
     | "sync_failed"
@@ -198,7 +200,9 @@ const CetakTiketModal = ({
             );
 
             const ticketDate = formatTicketDate(
-                ticket.date ?? ticket.date_plan,
+                ticket.is_reschedule
+                    ? ticket.date_plan ?? ticket.date
+                    : ticket.date ?? ticket.date_plan,
             );
 
             return {
@@ -216,7 +220,10 @@ const CetakTiketModal = ({
 
     const isLoading = loadingCandidates;
     const isBusy =
-        printing || printPhase === "sending" || printPhase === "syncing";
+        printing ||
+        printPhase === "checking" ||
+        printPhase === "sending" ||
+        printPhase === "syncing";
 
     const hasValidCandidates =
         printerPayload.length > 0 &&
@@ -245,8 +252,6 @@ const CetakTiketModal = ({
         candidatesReady &&
         hasValidCandidates;
 
-    // Satu kali percobaan pengiriman untuk instance modal ini.
-    // Kegagalan request printer bisa terjadi setelah job diterima.
     const handlePrint = async () => {
         if (printLockRef.current || !canPrint) return;
 
@@ -254,17 +259,38 @@ const CetakTiketModal = ({
         const payload = [...printerPayload];
 
         printLockRef.current = true;
-        setPrintPhase("sending");
+        setPrintPhase("checking");
 
+        try {
+            await checkPrinterConnection();
+        } catch {
+            printLockRef.current = false;
+            setPrintPhase("idle");
+            toast.add({
+                title: "Gagal terhubung ke aplikasi printer",
+                description: "Pastikan aplikasi printer sudah berjalan dan dapat dijangkau, lalu coba lagi.",
+                type: "warning",
+            });
+            return;
+        }
+
+        setPrintPhase("sending");
         try {
             await cetakTiket(payload);
         } catch (err) {
-            setPrintPhase("unknown");
+            const connectionFailed = err instanceof PrinterConnectionError;
+            if (connectionFailed) {
+                printLockRef.current = false;
+            }
+            setPrintPhase(connectionFailed ? "idle" : "unknown");
+
             const message =
                 err instanceof Error ? err.message : "Request printer gagal.";
 
             toast.add({
-                title: "Hasil pengiriman tiket belum dapat dipastikan",
+                title: connectionFailed
+                    ? "Gagal terhubung ke aplikasi printer"
+                    : "Hasil pengiriman tiket belum dapat dipastikan",
                 description: `${message} Periksa antrian printer dan hasil cetak sebelum mencoba kembali.`,
                 type: "warning",
             });
@@ -355,7 +381,9 @@ const CetakTiketModal = ({
                                 <Loader2 className="h-4 w-4 animate-spin" />
                                 {printPhase === "syncing"
                                     ? "Memperbarui Status..."
-                                    : "Mengirim Tiket..."}
+                                    : printPhase === "checking"
+                                        ? "Memeriksa Printer..."
+                                        : "Mengirim Tiket..."}
                             </>
                         ) : (
                             <>

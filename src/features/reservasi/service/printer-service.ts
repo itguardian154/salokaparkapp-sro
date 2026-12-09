@@ -18,6 +18,19 @@ export interface PrinterResponse {
 
 const PRINTER_API_URL = "http://192.168.0.140:9696/api/print";
 
+export const checkPrinterConnection = async (): Promise<void> => {
+    const response = await fetch(PRINTER_API_URL, {
+        method: "HEAD",
+        cache: "no-store",
+        signal: AbortSignal.timeout(3000),
+    });
+
+    // A POST-only route can return 404 or 405 for HEAD while the app is reachable.
+    if (!response.ok && response.status !== 404 && response.status !== 405) {
+        throw new Error("Aplikasi printer belum siap.");
+    }
+};
+
 export const printTickets = async (
     tickets: PrinterTicketPayload[],
 ): Promise<PrinterResponse> => {
