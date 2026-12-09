@@ -34,6 +34,7 @@ export type InvoiceFormData = {
   customerProvinceName: string;
   customerCityName: string;
   bookingType: string;
+  notes: string;
 };
 
 export const createInitialInvoiceFormData = (): InvoiceFormData => ({
@@ -69,6 +70,7 @@ export const createInitialInvoiceFormData = (): InvoiceFormData => ({
   customerProvinceName: "",
   customerCityName: "",
   bookingType: "",
+  notes: "",
 });
 
 export const toDate = (value: string | null | undefined) => {

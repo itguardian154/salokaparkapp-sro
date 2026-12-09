@@ -33,6 +33,7 @@ import RefundPage from "./features/ticket-adjustment/refund/pages/refund";
 import ReschedulePage from "./features/ticket-adjustment/reschedule/pages/reschedule";
 import ReportPage from "./features/reports/pages/reports";
 import DepositPage from "./features/ticket-adjustment/deposit/pages/deposit";
+import MasterAkunBankPage from "./features/master/master-bank/pages/akun-bank";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -56,6 +57,11 @@ createRoot(document.getElementById("root")!).render(
                 <Route
                   path="/master/lokasi-penyajian"
                   element={<MasterLokasiPenyajianPage />}
+                />
+
+                 <Route
+                  path="/master/akun-bank"
+                  element={<MasterAkunBankPage />}
                 />
 
                 {/* customer */}

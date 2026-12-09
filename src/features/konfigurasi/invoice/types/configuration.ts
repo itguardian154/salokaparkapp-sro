@@ -8,6 +8,7 @@ export type InvoiceConfigurationKey =
   (typeof INVOICE_CONFIGURATION_KEYS)[keyof typeof INVOICE_CONFIGURATION_KEYS];
 
 export type InvoiceConfiguration = {
+  id: number | string;
   key: string;
   value: string;
   is_active: boolean;

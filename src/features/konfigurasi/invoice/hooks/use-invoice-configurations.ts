@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/components/ui/toast";
 
 import {
-  getInvoiceConfigurations,
-  saveInvoiceConfigurations,
+  getInvoiceConfiguration,
+  saveInvoiceConfiguration,
 } from "../service/configuration-service";
 
 import { validateInvoiceConfigurationValues } from "../schemas/configuration-schema";
@@ -13,7 +13,6 @@ import type {
   InvoiceConfigurationKey,
   InvoiceConfigurationValues,
 } from "../types/configuration";
-import { INVOICE_CONFIGURATION_KEYS } from "../types/configuration";
 
 type ConfigurationErrorResponse = {
   message?: string;
@@ -51,10 +50,11 @@ function getConfigurationErrorMessage(error: unknown): string {
 }
 
 export default function useInvoiceConfigurations(
-  keys: InvoiceConfigurationKey[],
+  key: InvoiceConfigurationKey,
 ) {
   const [values, setValues] = useState<InvoiceConfigurationValues>({});
   const [savedValues, setSavedValues] = useState<InvoiceConfigurationValues>({});
+  const [hasConfiguration, setHasConfiguration] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -67,16 +67,12 @@ export default function useInvoiceConfigurations(
     setError("");
 
     try {
-      const configurations = await getInvoiceConfigurations();
-
-      const loadedValues = Object.fromEntries(
-        keys
-          .filter((key) => key !== INVOICE_CONFIGURATION_KEYS.paymentProofRecipient || key in configurations)
-          .map((key) => [key, configurations[key] ?? ""]),
-      );
+      const configuration = await getInvoiceConfiguration(key);
+      const loadedValues = { [key]: configuration?.value ?? "" };
 
       setValues(loadedValues);
       setSavedValues(loadedValues);
+      setHasConfiguration(configuration !== undefined);
     } catch (requestError: unknown) {
       setError(
         requestError instanceof Error
@@ -86,7 +82,7 @@ export default function useInvoiceConfigurations(
     } finally {
       setLoading(false);
     }
-  }, [keys]);
+  }, [key]);
 
   useEffect(() => {
     void load();
@@ -116,12 +112,7 @@ export default function useInvoiceConfigurations(
     setFieldErrors({});
 
     try {
-      await saveInvoiceConfigurations(
-        keys.filter((key) => key in values).map((key) => ({
-          key,
-          value: values[key] ?? "",
-        })),
-      );
+      await saveInvoiceConfiguration({ key, value: values[key] ?? "" });
 
       addConfigurationToast({
         title: "Konfigurasi tagihan berhasil disimpan",
@@ -131,6 +122,7 @@ export default function useInvoiceConfigurations(
       });
 
       setSavedValues(values);
+      setHasConfiguration(true);
       return true;
     } catch (requestError: unknown) {
       const message = getConfigurationErrorMessage(requestError);
@@ -149,6 +141,7 @@ export default function useInvoiceConfigurations(
   };
 
   return {
+    hasConfiguration,
     values,
     update,
     load,

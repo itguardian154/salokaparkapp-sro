@@ -1,6 +1,7 @@
 import { FaTicket } from "react-icons/fa6";
+import InvoiceConfigurationCard from "../components/invoice-configuration-card";
 import PaymentTermsCard from "../components/pembayaran";
-import TagihanCard from "../components/tagihan";
+import { INVOICE_CONFIGURATION_KEYS } from "../types/configuration";
 
 export default function KonfigurasiInvoicePage() {
   return (
@@ -22,7 +23,14 @@ export default function KonfigurasiInvoicePage() {
       </header>
 
       <main className="min-h-0 w-full flex-1 space-y-4 overflow-y-auto p-3 md:space-y-5 md:p-4">
-        <TagihanCard />
+      
+          {/* <TagihanCard /> */}
+          <InvoiceConfigurationCard
+            configurationKey={INVOICE_CONFIGURATION_KEYS.paymentProofRecipient}
+            title="Informasi Bukti Transfer Dikirimkan ke"
+            label="Nomor WhatsApp tujuan pengiriman bukti transfer."
+            variant="blue"
+          />
         <PaymentTermsCard />
       </main>
     </div>

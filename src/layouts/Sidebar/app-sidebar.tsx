@@ -66,7 +66,11 @@ export const navMainItems: {
       {
         title: "Lokasi Penyajian",
         url: "/master/lokasi-penyajian",
-      }
+      },
+      {
+        title: "Akun Bank",
+        url: "/master/akun-bank",
+      },
     ],
   },
 

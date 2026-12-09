@@ -2,6 +2,7 @@ import axios from "axios";
 import API_URLS from "@/config/env";
 import type {
   InvoiceConfiguration,
+  InvoiceConfigurationKey,
   InvoiceConfigurationPayload,
 } from "../types/configuration";
 
@@ -22,9 +23,7 @@ function getHeaders() {
   };
 }
 
-export async function getInvoiceConfigurations(): Promise<
-  Record<string, string>
-> {
+async function listInvoiceConfigurations(): Promise<InvoiceConfiguration[]> {
   const response = await axios.get<ConfigurationResponse>(
     `${API_URLS.sro}configurations`,
     {
@@ -33,37 +32,40 @@ export async function getInvoiceConfigurations(): Promise<
   );
 
   const data = response.data.data;
-  const configurations = Array.isArray(data) ? data : data?.data ?? [];
+  return Array.isArray(data) ? data : data?.data ?? [];
+}
 
+export async function getInvoiceConfigurations(): Promise<Record<string, string>> {
+  const configurations = await listInvoiceConfigurations();
   return Object.fromEntries(
-    configurations
-      .filter((configuration) => configuration.is_active)
-      .map(({ key, value }) => [key, value])
+    configurations.filter((item) => item.is_active).map(({ key, value }) => [key, value]),
   );
 }
 
-export async function saveInvoiceConfigurations(
-  configurations: InvoiceConfigurationPayload[]
-): Promise<void> {
-  for (const { key, value } of configurations) {
-    try {
-      await axios.post(
-        `${API_URLS.sro}configurations`,
-        {
-          key,
-          value,
-          is_active: true,
-        },
-        {
-          headers: getHeaders(),
-        }
-      );
-    } catch (error: unknown) {
-      if (error && typeof error === "object") {
-        Object.assign(error, { configurationKey: key });
-      }
+export async function getInvoiceConfiguration(
+  key: InvoiceConfigurationKey,
+): Promise<InvoiceConfiguration | undefined> {
+  const configurations = await listInvoiceConfigurations();
+  return configurations.find((item) => item.key === key && item.is_active)
+    ?? configurations.find((item) => item.key === key);
+}
 
-      throw error;
-    }
+export async function saveInvoiceConfiguration(
+  { key, value }: InvoiceConfigurationPayload,
+): Promise<void> {
+  const existing = await getInvoiceConfiguration(key);
+  const url = `${API_URLS.sro}configurations`;
+  const options = { headers: getHeaders() };
+  const payload = { key, value, is_active: existing?.is_active ?? true };
+
+  if (!existing) {
+    await axios.post(url, payload, options);
+    return;
   }
+
+  if (existing.id == null || existing.id === "") {
+    throw new Error("ID konfigurasi tidak tersedia.");
+  }
+
+  await axios.put(`${url}/${encodeURIComponent(existing.id)}`, payload, options);
 }

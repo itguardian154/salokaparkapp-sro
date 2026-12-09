@@ -76,6 +76,7 @@ import { isEligibleInvoiceSales } from "../utils/invoice-sales";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
 import ActivitySheet from "@/components/activity/activity-sheet";
 import type { ActivityItemData } from "@/components/activity/activity-item";
+import { Textarea } from "@/components/ui/textarea";
 
 type InvoiceFormPageProps = { mode: "create" | "detail" };
 
@@ -243,23 +244,23 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
   const [openActivity, setOpenActivity] = useState(false);
 
   // State data log aktivitas
-    const activityLogs = useMemo<ActivityItemData[]>(
-      () =>
-        (invoiceData?.activities ?? []).map((activity) => ({
-          id: activity.id,
-          primaryText: activity.user?.name ?? "System",
-          secondaryText: activity.description,
-          occurredAt: activity.created_at,
-          occurredAtLabel: activity.created_at_human,
-          changes: activity.changes ?? {},
-          action: activity.event,
-          detailText:
-            activity.event?.toLowerCase() === "created"
-              ? "Data invoice berhasil ditambahkan."
-              : undefined,
-        })),
-      [invoiceData?.activities],
-    );
+  const activityLogs = useMemo<ActivityItemData[]>(
+    () =>
+      (invoiceData?.activities ?? []).map((activity) => ({
+        id: activity.id,
+        primaryText: activity.user?.name ?? "System",
+        secondaryText: activity.description,
+        occurredAt: activity.created_at,
+        occurredAtLabel: activity.created_at_human,
+        changes: activity.changes ?? {},
+        action: activity.event,
+        detailText:
+          activity.event?.toLowerCase() === "created"
+            ? "Data invoice berhasil ditambahkan."
+            : undefined,
+      })),
+    [invoiceData?.activities],
+  );
 
   // State formulir dan status popover/modal
   const [openCreateDetailInvoice, setOpenCreateDetailInvoice] = useState(false);
@@ -921,6 +922,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
         : null,
       travelAgent: invoiceData.partner_name ?? "",
       arrivalDate: toDate(invoiceData.arrival_date),
+      notes: invoiceData.notes ?? "",
       orderItems: (invoiceData.items ?? []).map((item) => ({
         id: item.id,
         productId: item.product_id ?? 0,
@@ -1386,7 +1388,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     payload.append("segment_option_id", segmentOptionId);
     payload.append("invoice_date", invoiceDate);
     payload.append("arrival_date", arrivalDate);
-    payload.append("notes", invoiceData?.notes ?? "");
+    payload.append("notes", formData.notes);
     payload.append("supporting_document", "");
     suratKeteranganFiles.forEach((file) => {
       payload.append("attachments[]", file);
@@ -2442,7 +2444,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                     )}
                   </div>
 
-                 <div className="grid min-w-0 grid-cols-1 items-start gap-1 md:grid-cols-[110px_minmax(0,1fr)] md:items-center md:gap-3">
+                  <div className="grid min-w-0 grid-cols-1 items-start gap-1 md:grid-cols-[110px_minmax(0,1fr)] md:items-center md:gap-3">
                     <FieldLabel>
                       Nomor{" "}
                       {!isNonFormalEducation && (
@@ -2674,21 +2676,6 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                       }}
                     />
                     {renderValidationError("customerGroupName")}
-                    {/* {isTravelSegment ? (
-                      <p className="mt-1 text-xs text-slate-500">
-                        Cari dan pilih customer dari data existing.
-                      </p>
-                    ) : isEducationSegment &&
-                      !isEducationNameReady &&
-                      !formData.customerId ? (
-                      <p className="mt-1 text-xs text-slate-500 ">
-                        Pilih jenis, jenjang, status, dan nomor untuk mengaktifkan input nama group.
-                      </p>
-                    ) : isEducationSegment && !formData.customerId ? (
-                      <p className="mt-1 text-xs text-slate-500">
-                        Tambahkan kata di belakang nama group bila diperlukan.
-                      </p>
-                    ) : null} */}
                   </Field>
                   <Field orientation="horizontal">
                     <FieldLabel>
@@ -2852,6 +2839,21 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                 </div>
               </div>
             </div>
+
+            <Field className="md:col-span-2">
+              <FieldLabel>Catatan</FieldLabel>
+              <Textarea
+                className="min-h-20"
+                value={formData.notes}
+                placeholder="Masukkan catatan invoice"
+                onChange={(event) =>
+                  setFormData((current) => ({
+                    ...current,
+                    notes: event.target.value,
+                  }))
+                }
+              />
+            </Field>
           </div>
         </DetailSection>
 
@@ -2994,11 +2996,11 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
         )}
       </DetailPageLayout>
 
-        <ActivitySheet
-              open={openActivity}
-              onOpenChange={setOpenActivity}
-              data={activityLogs}
-            />
+      <ActivitySheet
+        open={openActivity}
+        onOpenChange={setOpenActivity}
+        data={activityLogs}
+      />
     </>
   );
 }
