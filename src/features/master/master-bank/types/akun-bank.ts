@@ -1,8 +1,12 @@
 export type AkunBankRecord = {
   id: number;
-  name: string;
+  account_name: string;
   account_number: string;
+  bank_name: string;
+  branch_name: string;
   is_active: boolean;
+  created_at: string;
+  updated_at: string;
 };
 
 export type AkunBankActivity = {
@@ -85,9 +89,11 @@ export type AkunBankQueryParams = {
 };
 
 export type CreateAkunBankPayload = {
-  name: string;
+  account_name: string;
   account_number: string;
+  bank_name: string;
+  branch_name: string;
   is_active: boolean;
 };
 
-export type UpdateAkunBankPayload = CreateAkunBankPayload;
+export type UpdateAkunBankPayload = FormData;

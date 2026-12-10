@@ -25,12 +25,20 @@ export function getMasterAkunBankColumns(
       enableHiding: false,
     },
     {
-      accessorKey: "name",
-      header: "Nama Bank",
+      accessorKey: "account_name",
+      header: "Nama Pemilik Rekening",
     },
-    {
+     {
       accessorKey: "account_number",
       header: "Nomor Rekening",
+    },
+    {
+      accessorKey: "bank_name",
+      header: "Nama Bank",
+    },
+   {
+      accessorKey: "branch_name",
+      header: "Cabang",
     },
     {
       accessorKey: "is_active",

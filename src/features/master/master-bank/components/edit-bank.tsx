@@ -1,89 +1,118 @@
-import AppModal from "@/components/base-modal";
+﻿import AppModal from "@/components/base-modal";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { FaSave } from "react-icons/fa";
-import { FaPlus } from "react-icons/fa6";
-import { useState } from "react";
-
+import { useId, useState, type FormEvent } from "react";
+import { FaSave, FaUserEdit } from "react-icons/fa";
+import { createAkunBankFormSchema } from "../schemas/akun-bank";
+import type { AkunBankRecord, UpdateAkunBankPayload } from "../types/akun-bank";
 
 type EditMasterProps = {
-  open: boolean;
+  akun: AkunBankRecord;
+  submitting: boolean;
+  submitError: string | null;
   onClose: () => void;
+  onSubmit: (payload: UpdateAkunBankPayload) => Promise<void>;
 };
 
+const fields = [
+  { name: "account_name", label: "Nama Pemilik Rekening" },
+  { name: "account_number", label: "Nomor Rekening" },
+  { name: "bank_name", label: "Nama Bank" },
+  { name: "branch_name", label: "Nama Cabang" },
+] as const;
 
 const EditMasterAkunBank = ({
-  open,
+  akun,
+  submitting,
+  submitError,
   onClose,
+  onSubmit,
 }: EditMasterProps) => {
-  const [formData, setFormData] = useState({
-    name: "",
-    account_number: "",
-    is_active: true,
-  });
+  const formId = useId();
+  const [validationError, setValidationError] = useState<string | null>(null);
 
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
 
-  const clearForm = () => {
-    setFormData({
-      name: "",
-      account_number: "",
-      is_active: true,
+    const formData = new FormData(event.currentTarget);
+    const validation = createAkunBankFormSchema.safeParse({
+      ...Object.fromEntries(formData),
+      is_active: formData.get("is_active") === "1",
     });
-  };
 
-  const handleClose = () => {
-    clearForm();
-    onClose();
-  };
+    if (!validation.success) {
+      setValidationError(validation.error.issues[0]?.message ?? "Data akun bank tidak valid.");
+      return;
+    }
 
+    setValidationError(null);
+    for (const { name } of fields) {
+      formData.set(name, validation.data[name]);
+    }
+
+    try {
+      await onSubmit(formData);
+    } catch {
+      // Pesan dari hook ditampilkan di modal.
+    }
+  };
 
   return (
     <AppModal
-      open={open}
-      onClose={handleClose}
+      open
+      onClose={() => {
+        if (!submitting) onClose();
+      }}
       title="Edit Master Bank"
-      icon={<FaPlus />}
+      icon={<FaUserEdit />}
       className="max-w-lg max-h-[70vh]"
       footer={
         <div className="flex justify-end gap-3">
-          {" "}
-          <Button variant="destructive" onClick={handleClose}>
-            Batal{" "}
+          <Button variant="destructive" onClick={onClose} disabled={submitting}>
+            Batal
           </Button>
-          <Button variant="primer" onClick={() => {}}>
+          <Button type="submit" form={formId} variant="primer" disabled={submitting}>
             <FaSave size={14} />
-            {"Simpan"}
+            {submitting ? "Menyimpan..." : "Simpan"}
           </Button>
         </div>
       }
     >
       <AppModal.Section title="Master Bank" showHeader={false}>
-           <div className="space-y-4">
-        <Field>
-          <FieldLabel>Nama Bank <span className="text-xs text-red-500">*</span></FieldLabel>
-
-          <Input
-            placeholder="Masukkan nama bank"
-            value={formData.name}
-            onChange={(event) => {
-              const value = event.target.value;
-              setFormData((current) => ({ ...current, name: value }));
-            }}
-          />
-        </Field>
-        <Field>
-          <FieldLabel>Nomor Rekening <span className="text-xs text-red-500">*</span></FieldLabel>
-          <Input
-            placeholder="Masukkan nomor rekening"
-            value={formData.account_number}
-            onChange={(event) => {
-              const value = event.target.value;
-              setFormData((current) => ({ ...current, account_number: value }));
-            }}
-          />
-        </Field>
-        </div>
+        <form id={formId} onSubmit={handleSubmit}>
+          <fieldset disabled={submitting} className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            {fields.map(({ name, label }) => (
+              <Field key={name}>
+                <FieldLabel htmlFor={`${formId}-${name}`}>{label}</FieldLabel>
+                <Input
+                  id={`${formId}-${name}`}
+                  name={name}
+                  defaultValue={akun[name]}
+                  required
+                />
+              </Field>
+            ))}
+            <Field>
+              <FieldLabel htmlFor={`${formId}-status`}>Status</FieldLabel>
+              <select
+                id={`${formId}-status`}
+                name="is_active"
+                defaultValue={akun.is_active ? "1" : "0"}
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+              >
+                <option value="1">Aktif</option>
+                <option value="0">Nonaktif</option>
+              </select>
+            </Field>
+          </fieldset>
+          {(validationError || submitError) && (
+            <p role="alert" className="mt-3 text-sm text-red-600">
+              {validationError || submitError}
+            </p>
+          )}
+        </form>
       </AppModal.Section>
     </AppModal>
   );
