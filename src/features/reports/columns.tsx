@@ -63,29 +63,7 @@ export function getReportColumns(): ColumnDef<typeof dataTableFeatures, ReportsR
         </div>
       ),
     },
-    {
-      accessorKey: "travel_name",
-      header: "Travel",
-      cell: ({ row }) => {  
-          return (
-            <div className="whitespace-nowrap">
-              <span>{row.original.travel_name ?? "-"}</span>
-            </div>
-          );
-      }
-    },
-    {
-      accessorKey: "customer_name",
-      header: "Group",
-      cell: ({ row }) => {
-        return (
-          <div className="whitespace-nowrap">
-            <span>{row.original.customer_name ?? "-"}</span>
-          </div>
-        );
-      },
-    },
-    {
+     {
       accessorKey: "sales_name",
       header: "Sales",
       cell: ({ row }) => {
@@ -95,6 +73,87 @@ export function getReportColumns(): ColumnDef<typeof dataTableFeatures, ReportsR
           </div>
         );
       },
+    },
+   {
+  accessorKey: "segment_name",
+  header: "Segment",
+  cell: ({ row }) => {
+    return (
+      <div className="flex items-center gap-2 whitespace-nowrap">
+        <FaBox className="h-3 w-3 text-slate-400" />
+          {row.original.segment_name ?? "-"}
+      </div>
+    );
+  },
+},
+    {
+      id: "travel",
+      header: "Travel",
+       columns: [
+        {
+          accessorKey: "travel_name",
+          header: "Nama Travel ",
+          cell: ({ row }) => (
+            <div className="whitespace-nowrap">
+              {row.original.travel_name ?? "-"}
+            </div>
+          ),
+        },
+        {
+          accessorKey: "travel_location",
+          header: "Provinsi/Kota",
+          cell: ({ row }) =>  (
+            <div className="whitespace-nowrap">{row.original.travel_location ?? "-"}</div>
+          ),
+        },
+      ],
+    },
+    {
+      id: "customer",
+      header: "Group",
+      columns: [
+        {
+          accessorKey: "customer_name",
+          header: "Nama Group",
+          cell: ({ row }) => (
+            <div className="whitespace-nowrap">
+              {row.original.customer_name ?? "-"}
+            </div>
+          ),
+        },
+         {
+          accessorKey: "customer_segment",
+          header: "Segment",
+          cell: ({ row }) => (
+            <div className="whitespace-nowrap">
+              {row.original.customer_segment ?? "-"}
+            </div>
+          ),
+        },
+        {
+          accessorKey: "customer_location",
+          header: "Provinsi/Kota",
+          cell: ({ row }) =>  (
+            <div className="whitespace-nowrap">{row.original.customer_location ?? "-"}</div>
+          ),
+        },
+        {
+          accessorKey: "customer_pic",
+          header: "Nama PIC",
+          cell: ({ row }) => (
+            <div className="whitespace-nowrap">{row.original.customer_pic ?? "-"}</div>
+          ),
+        },
+        {
+          accessorKey: "customer_contact",
+          header: "Kontak Pelanggan",
+          cell: ({ row }) => (
+            <span className="whitespace-nowrap">
+              {row.original.customer_contact ?? "-"}
+            </span>
+          ),
+        },
+      ],
     },
     {
       accessorKey: "tanggal_kedatangan",

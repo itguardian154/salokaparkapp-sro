@@ -17,7 +17,7 @@ import { FaSave } from "react-icons/fa";
 import { FaPlus, FaUpload } from "react-icons/fa6";
 import type { InvoicePaymentForm } from "../types/invoice";
 import SearchablePopover from "@/components/searchable-popover";
-import { getInvoiceConfigurations } from "@/features/konfigurasi/invoice/service/configuration-service";
+import useMasterAkunBank from "@/features/master/master-bank/hooks/use-akun-bank";
 import PaymentInformation from "./payment-information";
 import { invoicePaymentFormSchema } from "../schemas/invoice-form-schema";
 
@@ -162,7 +162,6 @@ export default function CreatePaymentModal({
   paidAmount,
   remainingAmount,
 }: CreatePaymentModalProps) {
-  const [bankAccountOptions, setBankAccountOptions] = useState<string[]>([]);
   const [bankAccountPopoverOpen, setBankAccountPopoverOpen] = useState(false);
 
   const [value, setValue] = useState<InvoicePaymentForm>(
@@ -170,6 +169,21 @@ export default function CreatePaymentModal({
   );
 
   const [uploadType, setUploadType] = useState<UploadType>("bukti_bayar");
+
+  const { dataMasterAkunBank, loadingData, error, searchData, setSearchData } =
+    useMasterAkunBank({
+      enabled:
+        open && uploadType === "bukti_bayar" && value.paymentMethod === "transfer",
+      allPages: true,
+    });
+  const bankAccountOptions = Array.from(
+    new Set(
+      dataMasterAkunBank.map(
+        ({ bank_name, account_number, account_name }) =>
+          `${bank_name} - ${account_number} - ${account_name}`,
+      ),
+    ),
+  );
 
   const [suratKeteranganFiles, setSuratKeteranganFiles] = useState<File[]>([]);
 
@@ -189,27 +203,6 @@ export default function CreatePaymentModal({
       });
     }
   }, [hasPendingPayment, initialUploadType, initialValue, open]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    let cancelled = false;
-
-    void getInvoiceConfigurations()
-      .then((configurations) => {
-        if (!cancelled) {
-          const bankAccount = configurations["Bank Account"]?.trim();
-          setBankAccountOptions(bankAccount ? [bankAccount] : []);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setBankAccountOptions([]);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
 
   const paymentMethodLabels: Record<string, string> = {
     cash: "Tunai",
@@ -521,16 +514,23 @@ export default function CreatePaymentModal({
                       <SearchablePopover<string>
                         open={bankAccountPopoverOpen}
                         onOpenChange={setBankAccountPopoverOpen}
-                        items={bankAccountOptions}
+                        search={searchData}
+                        onSearchChange={setSearchData}
+                        items={loadingData || error ? [] : bankAccountOptions}
+                        emptyText={
+                          loadingData
+                            ? "Memuat rekening..."
+                            : error
+                              ? "Gagal memuat rekening."
+                              : "Rekening tidak ditemukan."
+                        }
                         placeholder="Pilih rekening tujuan"
                         selectedLabel={
                           value.toBank.replace(/\s*\n\s*/g, " - ") || null
                         }
                         selectedKey={value.toBank}
                         getKey={(bankAccount) => bankAccount}
-                        renderItem={(bankAccount) =>
-                          bankAccount.replace(/\s*\n\s*/g, " - ")
-                        }
+                        renderItem={(bankAccount) => bankAccount}
                         onSelect={(bankAccount) => {
                           updateValue({ toBank: bankAccount });
                           setBankAccountPopoverOpen(false);
