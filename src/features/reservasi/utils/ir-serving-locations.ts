@@ -1,9 +1,43 @@
+import { formatDateTime } from "@/lib/utils";
 import type {
     EventOrderServingAllocation,
     GenerateReservasiEventOrder,
 } from "../types/reservasi";
 
 export const IR_DEPARTMENT_ID = "DP005";
+
+export function formatIrServingTime(value: string | null | undefined): string {
+    const time = value?.trim();
+    if (!time) return "";
+    if (/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time)) return time.slice(0, 5);
+
+    const formatted = formatDateTime(time, "HH:mm");
+    return formatted === "-" ? "" : formatted;
+}
+
+export function formatIrQuantity(value: number | string | null | undefined, useGrouping = true): string {
+    if (value == null || value === "") return "-";
+
+    const quantity = Number(value);
+    return Number.isFinite(quantity)
+        ? quantity.toLocaleString("id-ID", { maximumFractionDigits: 0, useGrouping })
+        : "-";
+}
+
+type IrPackageProduct = {
+    product_id?: number | null;
+    product_description?: string | null;
+    unit_price: number | string | null;
+};
+
+export function findIrPackageItem<T extends IrPackageProduct>(order: IrPackageProduct, items: readonly T[]) {
+    if (order.product_id == null) return undefined;
+
+    const products = items.filter((item) => String(item.product_id) === String(order.product_id));
+    const samePrice = products.filter((item) => Number(item.unit_price) === Number(order.unit_price));
+    return samePrice.find((item) => item.product_description?.trim() === order.product_description?.trim()) ??
+        samePrice[0] ?? products[0];
+}
 
 export function createServingAllocation(quantity: number | string = ""): EventOrderServingAllocation {
     return {
@@ -67,6 +101,7 @@ export function mergeGeneratedIrOrders(orders: GenerateReservasiEventOrder[]) {
             order.product_description ?? order.description,
             order.description,
             Number(order.unit_price ?? 0),
+            formatIrServingTime(order.serving_time),
             order.status,
         ]);
         const savedIndex = indexByProduct.get(key);

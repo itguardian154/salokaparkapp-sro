@@ -1,6 +1,8 @@
 import { formatRupiah } from "@/lib/utils";
 import type { IrOrderItem } from "../hooks/use-ir-order-items";
 import type { IrPackageServing } from "../utils/ir-package-requests";
+import { formatIrQuantity } from "../utils/ir-serving-locations";
+import { EventOrderDescription } from "./event-order-description";
 
 export type IrCardLocation = {
     name: string;
@@ -34,19 +36,15 @@ export default function IrOrderItemCards({ items, kind }: IrOrderItemCardsProps)
                     servingType: serving?.servingType,
                 }];
                 return (
-                    <article key={item.id} className="@container min-w-0 overflow-hidden rounded-lg border">
-                        <h5 className="border-b bg-muted/40 px-3 py-2 text-sm font-semibold">
-                            {isFood ? "Paket" : "Barang"} {index + 1}
+                    <article key={item.id} className="min-w-0 overflow-hidden rounded-lg border">
+                        <h5 className="border-b bg-muted/40 px-3 py-2 text-sm font-semibold wrap-anywhere">
+                            {isFood ? "Paket" : "Barang"} {index + 1} · {item.product_name}
                         </h5>
-                        <div className={isFood ? "grid @xs:grid-cols-2" : undefined}>
+                        <div>
                             <dl className="grid min-w-0 grid-cols-2 content-start gap-3 p-3 text-sm">
-                                <div className="col-span-2">
-                                    <dt className="text-xs text-muted-foreground">{isFood ? "Nama Paket" : "Nama Barang"}</dt>
-                                    <dd className="wrap-break-word font-semibold">{item.product_name}</dd>
-                                </div>
                                 <div>
                                     <dt className="text-xs text-muted-foreground">{isFood ? "Jumlah Pax" : "Jumlah"}</dt>
-                                    <dd>{formatRupiah(item.quantity, false)}</dd>
+                                    <dd>{formatIrQuantity(item.quantity)}</dd>
                                 </div>
                                 <div>
                                     <dt className="text-xs text-muted-foreground">Harga</dt>
@@ -55,32 +53,48 @@ export default function IrOrderItemCards({ items, kind }: IrOrderItemCardsProps)
                                 {description && description !== item.product_name && (
                                     <div className="col-span-2">
                                         <dt className="text-xs text-muted-foreground">{isFood ? "Detail Menu" : "Detail Barang"}</dt>
-                                        <dd className="whitespace-pre-wrap wrap-break-word">{description}</dd>
+                                        <dd><EventOrderDescription value={description} /></dd>
                                     </div>
                                 )}
                             </dl>
                             {isFood && (
-                                <dl className="min-w-0 space-y-3 border-t p-3 text-sm @xs:border-t-0 @xs:border-l">
-                                    <div>
-                                        <dt className="text-xs font-medium text-muted-foreground">Tempat Penyajian</dt>
-                                        <dd className="mt-1.5">
-                                            <ul className="space-y-2">
-                                                {servingLocations.map((location, locationIndex) => (
-                                                    <li key={locationIndex} className="space-y-0.5 rounded-md border bg-muted/30 px-2.5 py-2">
-                                                        <p className="wrap-break-word font-medium">{location.name || "-"}</p>
-                                                        {location.detail && <p className="whitespace-pre-wrap wrap-break-word text-xs text-muted-foreground">{location.detail}</p>}
-                                                        {location.servingType && <p className="wrap-break-word text-xs text-muted-foreground">{location.servingType}</p>}
-                                                        {servingLocations.length > 1 && <p className="text-xs text-muted-foreground">{formatRupiah(location.quantity, false)} pax</p>}
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </dd>
-                                    </div>
-                                    <div>
+                                <section className="min-w-0 space-y-3 border-t p-3 text-sm">
+                                    <h6 className="font-semibold">Lokasi Penyajian</h6>
+                                    <dl>
                                         <dt className="text-xs text-muted-foreground">Jam Penyajian</dt>
                                         <dd>{serving?.time || "-"}</dd>
-                                    </div>
-                                </dl>
+                                    </dl>
+                                    <ul className="space-y-2">
+                                        {servingLocations.map((location, locationIndex) => {
+                                            const quantity = servingLocations.length === 1
+                                                ? item.quantity ?? location.quantity
+                                                : location.quantity;
+
+                                            return (
+                                                <li key={locationIndex} className="rounded-md border bg-muted/30 p-2.5">
+                                                    <dl className="grid grid-cols-2 gap-2.5">
+                                                        <div className="col-span-2">
+                                                            <dt className="text-xs text-muted-foreground">Tempat Penyajian</dt>
+                                                            <dd className="wrap-break-word font-medium">{location.name || "-"}</dd>
+                                                        </div>
+                                                        <div>
+                                                            <dt className="text-xs text-muted-foreground">Jenis Penyajian</dt>
+                                                            <dd className="wrap-break-word">{location.servingType || "-"}</dd>
+                                                        </div>
+                                                        <div>
+                                                            <dt className="text-xs text-muted-foreground">Jumlah Pax</dt>
+                                                            <dd>{formatIrQuantity(quantity)}</dd>
+                                                        </div>
+                                                        <div className="col-span-2">
+                                                            <dt className="text-xs text-muted-foreground">Detail Lokasi</dt>
+                                                            <dd className="whitespace-pre-wrap wrap-break-word">{location.detail || "-"}</dd>
+                                                        </div>
+                                                    </dl>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </section>
                             )}
                         </div>
                     </article>

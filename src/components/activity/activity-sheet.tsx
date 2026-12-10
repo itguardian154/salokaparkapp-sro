@@ -24,7 +24,8 @@ export default function ActivitySheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="z-100 w-full sm:max-w-md flex flex-col"
+        className="z-[110] w-full sm:max-w-md flex flex-col"
+        overlayClassName="z-[110]"
       >
         <SheetHeader className="shrink-0">
           <SheetTitle className="flex items-center gap-2">

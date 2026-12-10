@@ -4,12 +4,13 @@ import axios from "axios";
 import { CalendarClock, Loader2 } from "lucide-react";
 
 import AppModal from "@/components/base-modal";
+import DateRangePicker from "@/components/date-range-picker";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
-import { rescheduleTickets, type Ticket } from "../service/tiket-service";
-import RingkasanTiketTerpilih from "./ringkasan-tiket-terpilih";
+import RingkasanTiketTerpilih from "@/features/reservasi/components/ringkasan-tiket-terpilih";
+import { rescheduleTickets, type Ticket } from "@/features/reservasi/service/tiket-service";
+import { formatTanggal } from "@/lib/utils";
 
 interface RescheduleTiketModalProps {
     salesOrderId: number;
@@ -19,13 +20,13 @@ interface RescheduleTiketModalProps {
 }
 
 export default function RescheduleTiketModal({ salesOrderId, tickets, onClose, onSuccess }: RescheduleTiketModalProps) {
-    const [datePlan, setDatePlan] = useState("");
+    const [datePlan, setDatePlan] = useState<Date>();
     const [submitting, setSubmitting] = useState(false);
     const submitLock = useRef(false);
     const dateId = useId();
     const formId = useId();
 
-    const canSubmit = !submitting && datePlan !== "" && tickets.length > 0;
+    const canSubmit = !submitting && datePlan !== undefined && tickets.length > 0;
 
     const handleClose = () => {
         if (!submitLock.current) onClose();
@@ -39,7 +40,7 @@ export default function RescheduleTiketModal({ salesOrderId, tickets, onClose, o
         setSubmitting(true);
         try {
             await rescheduleTickets(salesOrderId, {
-                date_plan: datePlan,
+                date_plan: formatTanggal(datePlan, "YYYY-MM-DD"),
                 mode: "selected",
                 ticket_ids: tickets.map((ticket) => ticket.id),
             });
@@ -76,7 +77,7 @@ export default function RescheduleTiketModal({ salesOrderId, tickets, onClose, o
             className="max-w-lg"
             footer={
                 <div className="flex justify-end gap-2">
-                    <Button type="button" variant="outline" onClick={handleClose} disabled={submitting}>Kembali</Button>
+                    <Button type="button" variant="destructive" onClick={handleClose} disabled={submitting}>cancel</Button>
                     <Button type="submit" form={formId} variant="success" disabled={!canSubmit}>
                         {submitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
                         {submitting ? "Menyimpan..." : "Simpan Reschedule"}
@@ -89,13 +90,12 @@ export default function RescheduleTiketModal({ salesOrderId, tickets, onClose, o
 
                 <form id={formId} className="space-y-2" onSubmit={(event) => void handleReschedule(event)}>
                     <Label htmlFor={dateId}>Tanggal Jadwal Baru</Label>
-                    <Input
+                    <DateRangePicker
                         id={dateId}
-                        type="date"
+                        mode="single"
                         value={datePlan}
-                        onChange={(event) => setDatePlan(event.target.value)}
+                        onChange={setDatePlan}
                         disabled={submitting}
-                        required
                     />
                 </form>
             </div>

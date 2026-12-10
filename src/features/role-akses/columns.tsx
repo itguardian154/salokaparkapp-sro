@@ -11,12 +11,13 @@ export function getRoleAksesColumns(
   onDetail: (record: RoleAksesRecord) => void,
   onEdit: (record: RoleAksesRecord) => void,
   canEdit: boolean,
+  firstRowNumber = 1,
 ): ColumnDef<typeof dataTableFeatures, RoleAksesRecord, unknown>[] {
   return [
     {
       id: "number",
       header: () => <div className="text-center">#</div>,
-      cell: ({ row }) => <div className="text-center">{row.index + 1}</div>,
+      cell: ({ row }) => <div className="text-center">{firstRowNumber + row.index}</div>,
       enableHiding: false,
     },
     {

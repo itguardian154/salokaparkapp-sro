@@ -13,7 +13,7 @@ export type IrOrderItem = {
     unit_price: number | string;
 };
 
-export type IrOrderItems = { food: IrOrderItem[]; merchandise: IrOrderItem[] };
+export type IrOrderItems = { all: IrOrderItem[]; food: IrOrderItem[]; merchandise: IrOrderItem[] };
 
 export const useIrOrderItems = (items: IrOrderItem[] | undefined, enabled: boolean) => {
     const [categories, setCategories] = useState<KategoriProdukRecord[]>([]);
@@ -42,9 +42,9 @@ export const useIrOrderItems = (items: IrOrderItem[] | undefined, enabled: boole
     }, [enabled]);
 
     return useMemo(() => {
-        const groups: IrOrderItems = { food: [], merchandise: [] };
+        const groups: IrOrderItems = { all: items ?? [], food: [], merchandise: [] };
         const byId = new Map(categories.map((category) => [Number(category.id), category]));
-        for (const item of items ?? []) {
+        for (const item of groups.all) {
             const category = byId.get(Number(item.category_id));
             if (category?.is_food_beverage) groups.food.push(item);
             if (category?.is_retail_merchandise) groups.merchandise.push(item);

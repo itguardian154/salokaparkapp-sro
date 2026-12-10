@@ -7,7 +7,7 @@ import useInvoiceConfigurations from "../hooks/use-invoice-configurations";
 import { INVOICE_CONFIGURATION_KEYS, type InvoiceConfigurationKey } from "../types/configuration";
 import { FaSave, FaUserEdit } from "react-icons/fa";
 
-const InvoiceRichText = lazy(() => import("./invoice-rich-text"));
+const InvoiceRichText = lazy(() => import("@/components/rich-text-editor"));
 
 type InvoiceConfigurationCardProps = {
   configurationKey: InvoiceConfigurationKey;

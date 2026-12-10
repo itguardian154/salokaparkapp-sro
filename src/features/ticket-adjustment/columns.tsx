@@ -1,25 +1,43 @@
 import type { dataTableFeatures } from "@/components/data-table/table-features";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { formatRupiah, formatTanggal } from "@/lib/utils";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Upload } from "lucide-react";
+import { Link, type LinkProps } from "react-router-dom";
 import type { TicketAdjustmentRow } from "./types";
 
+type TicketAdjustmentColumnOptions<TRow extends TicketAdjustmentRow> = {
+  referenceHeader: string;
+  getReferenceLink?: (row: TRow) => Pick<LinkProps, "to" | "state">;
+  firstRowNumber?: number;
+  arrivalColumns?: ColumnDef<typeof dataTableFeatures, TRow, unknown>[];
+};
+
 export function getTicketAdjustmentColumns<TRow extends TicketAdjustmentRow = TicketAdjustmentRow>(
-  onUploadProof?: (row: TRow) => void,
+  { referenceHeader, getReferenceLink, firstRowNumber = 1, arrivalColumns }: TicketAdjustmentColumnOptions<TRow>,
 ): ColumnDef<typeof dataTableFeatures, TRow, unknown>[] {
-  const columns: ColumnDef<typeof dataTableFeatures, TRow, unknown>[] = [
+  return [
     {
       id: "number",
-      header: () => <div className="text-center">#</div>,
-      cell: ({ row }) => <div className="lg:text-center">{row.index + 1}</div>,
+      header: "#",
+      cell: ({ row }) => <div className="tabular-nums lg:text-center">{firstRowNumber + row.index}</div>,
       enableHiding: false,
     },
     {
       accessorKey: "referenceNumber",
-      header: "ID",
+      header: referenceHeader,
       enableHiding: false,
+      cell: ({ row }) => {
+        if (!getReferenceLink) return row.original.referenceNumber;
+
+        return (
+          <Link
+            {...getReferenceLink(row.original)}
+            className="font-mono font-semibold text-blue-600 hover:underline dark:text-blue-400"
+          >
+            {row.original.referenceNumber}
+          </Link>
+        );
+      },
     },
     {
       accessorKey: "salesPerson",
@@ -31,11 +49,11 @@ export function getTicketAdjustmentColumns<TRow extends TicketAdjustmentRow = Ti
       header: "Group",
       cell: ({ row }) => row.original.groupName || "-",
     },
-    {
+    ...(arrivalColumns ?? [{
       accessorKey: "arrivalDate",
       header: "Kedatangan",
       cell: ({ row }) => formatTanggal(row.original.arrivalDate),
-    },
+    }]),
     {
       accessorKey: "amount",
       header: "Nominal",
@@ -51,26 +69,4 @@ export function getTicketAdjustmentColumns<TRow extends TicketAdjustmentRow = Ti
       ),
     },
   ];
-
-  if (onUploadProof) {
-    columns.push({
-      id: "action",
-      header: "Action",
-      cell: ({ row }) => (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-1.5 rounded-full bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25"
-          onClick={() => onUploadProof(row.original)}
-          aria-label={`Upload bukti bayar ${row.original.referenceNumber}`}
-        >
-          <Upload aria-hidden="true" />
-          Upload
-        </Button>
-      ),
-    });
-  }
-
-  return columns;
 }

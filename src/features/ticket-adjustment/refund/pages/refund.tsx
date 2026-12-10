@@ -8,33 +8,21 @@ import FilterDate, { type FilterDateValue } from "@/components/Filter/filter-dat
 import FilterSearchable from "@/components/Filter/filter-searchable";
 import FilterSelect from "@/components/Filter/filter-select";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import useCustomer from "@/features/customers/hooks/use-customer";
 import { useKaryawan } from "@/features/karyawan/hooks/use-karyawan";
 import { formatTanggal } from "@/lib/utils";
 import { useTable, type ColumnVisibilityState } from "@tanstack/react-table";
-import { Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { RiRefund2Line } from "react-icons/ri";
 import { getTicketAdjustmentColumns } from "../../columns";
 import type { TicketAdjustmentRow } from "../../types";
 import { useRefunds } from "../hooks/use-refunds";
 
+const referenceHeader = "Nomor Refund";
+
 export default function RefundPage() {
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
-  const [selectedRefund, setSelectedRefund] =
-    useState<TicketAdjustmentRow | null>(null);
   const [openSalesFilter, setOpenSalesFilter] = useState(false);
   const [openGroupFilter, setOpenGroupFilter] = useState(false);
   const [arrivalDate, setArrivalDate] = useState<FilterDateValue>(null);
@@ -79,7 +67,7 @@ export default function RefundPage() {
     () =>
       (response?.data ?? []).map((refund) => ({
         id: refund.id,
-        referenceNumber: refund.refund_number,
+        referenceNumber: refund.refund_number || `#${refund.id}`,
         salesPerson:
           refund.sales_order?.sales_person_name ??
           refund.sales_order?.sales_person?.name ??
@@ -93,7 +81,16 @@ export default function RefundPage() {
     [response],
   );
 
-  const columns = useMemo(() => getTicketAdjustmentColumns(setSelectedRefund), []);
+  const columns = useMemo(
+    () => getTicketAdjustmentColumns({
+      referenceHeader,
+      getReferenceLink: (row) => ({
+        to: `detail/${row.id}`,
+        state: { refundNumber: row.referenceNumber },
+      }),
+    }),
+    [],
+  );
   const table = useTable({
     features: dataTableFeatures,
     data,
@@ -107,7 +104,6 @@ export default function RefundPage() {
   const meta = response?.meta;
 
   return (
-    <>
       <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
         <div className="flex shrink-0 flex-col gap-4 border-b border-slate-100 px-5 py-4 dark:border-slate-700 lg:flex-row lg:items-center lg:justify-between">
           <div>
@@ -249,7 +245,7 @@ export default function RefundPage() {
               <MobileDataCard
                 table={table}
                 titleKey="referenceNumber"
-                titleLabel="Refund"
+                titleLabel={referenceHeader}
                 emptyTitle="Belum ada data refund"
                 emptyDescription={search.trim() || hasFilters ? "Coba ubah pencarian atau filter." : ""}
               />
@@ -257,46 +253,5 @@ export default function RefundPage() {
           </>
         )}
       </section>
-
-      <Dialog
-        open={selectedRefund !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedRefund(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader className="flex-row items-center gap-3 pr-7">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-              <Upload className="size-5" aria-hidden="true" />
-            </span>
-            <div className="space-y-1">
-              <DialogTitle>Upload Bukti Bayar</DialogTitle>
-              <DialogDescription>Refund {selectedRefund?.referenceNumber}</DialogDescription>
-            </div>
-          </DialogHeader>
-          <Field>
-            <FieldLabel htmlFor="refund-proof">File bukti bayar</FieldLabel>
-            <Input
-              id="refund-proof"
-              type="file"
-              aria-describedby="refund-proof-status"
-              className="file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-emerald-50 file:px-3 file:py-1 file:font-medium file:text-emerald-800 dark:file:bg-emerald-500/15 dark:file:text-emerald-200"
-            />
-            <p id="refund-proof-status" className="text-sm text-muted-foreground">
-              Pengiriman bukti bayar belum tersedia.
-            </p>
-          </Field>
-          <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>
-              Tutup
-            </DialogClose>
-            <Button type="button" variant="success" disabled>
-              <Upload aria-hidden="true" />
-              Upload Bukti Bayar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }

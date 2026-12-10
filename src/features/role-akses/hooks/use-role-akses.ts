@@ -50,6 +50,7 @@ const useRoleAkses = () => {
         };
 
         const response = await getRoleAkses(params, controller.signal);
+        if (controller.signal.aborted) return;
         const { data, meta } = response;
 
         setDataRoleAkses(data);

@@ -69,6 +69,7 @@ export type RoleAksesActivity = {
 
 export type RoleAksesPermissionListResponse = {
   data: RoleAksesPermission[];
+  meta?: { last_page: number };
 };
 
 export type RoleAksesDetail = RoleAksesRecord & {

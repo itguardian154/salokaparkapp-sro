@@ -1,8 +1,9 @@
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { EditorContent, getSchema, useEditor, useEditorState } from "@tiptap/react";
 import { Color, FontSize, TextStyle } from "@tiptap/extension-text-style";
+import { DOMParser, DOMSerializer } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
-import { Bold, Italic, List, Redo2, Undo2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Bold, Italic, List, ListOrdered, Redo2, Underline, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 const extensions = [
@@ -18,6 +19,9 @@ const extensions = [
   Color,
   FontSize,
 ];
+
+const schema = getSchema(extensions);
+const contentClasses = "wrap-break-word text-sm leading-relaxed [&_ol]:list-decimal [&_ol]:ps-5 [&_ul]:list-disc [&_ul]:ps-5 [&_p+p]:mt-2";
 
 function prepareContent(value: string) {
   const template = document.createElement("template");
@@ -35,21 +39,25 @@ function prepareContent(value: string) {
   return template.innerHTML;
 }
 
-type InvoiceRichTextProps = {
+type RichTextEditorProps = {
   value: string;
-  editable: boolean;
-  disabled: boolean;
+  editable?: boolean;
+  disabled?: boolean;
   label: string;
+  placeholder?: string;
+  extendedFormatting?: boolean;
   onChange: (value: string) => void;
 };
 
-export default function InvoiceRichText({
+export default function RichTextEditor({
   value,
-  editable,
-  disabled,
+  editable = true,
+  disabled = false,
   label,
+  placeholder,
+  extendedFormatting = false,
   onChange,
-}: InvoiceRichTextProps) {
+}: RichTextEditorProps) {
   const [content] = useState(() => prepareContent(value));
   const editor = useEditor({
     extensions,
@@ -59,8 +67,9 @@ export default function InvoiceRichText({
       attributes: {
         "aria-label": label,
         "aria-multiline": "true",
+        ...(placeholder && { "aria-placeholder": placeholder }),
         role: "textbox",
-        class: "min-h-24 break-words px-4 py-3 text-sm leading-relaxed outline-none [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_p+p]:mt-2",
+        class: `${contentClasses} min-h-24 px-4 py-3 outline-none`,
       },
     },
     onUpdate: ({ editor }) =>
@@ -71,12 +80,20 @@ export default function InvoiceRichText({
     editor?.setEditable(editable && !disabled, false);
   }, [editor, editable, disabled]);
 
+  useEffect(() => {
+    if (!editor || value === editor.getHTML() || (!value && editor.isEmpty)) return;
+    editor.commands.setContent(prepareContent(value), { emitUpdate: false });
+  }, [editor, value]);
+
   const formatting = useEditorState({
     editor,
     selector: ({ editor }) => ({
       bold: editor?.isActive("bold"),
       italic: editor?.isActive("italic"),
-      list: editor?.isActive("bulletList"),
+      underline: editor?.isActive("underline"),
+      bulletList: editor?.isActive("bulletList"),
+      orderedList: editor?.isActive("orderedList"),
+      empty: editor?.isEmpty,
       undo: editor?.can().undo(),
       redo: editor?.can().redo(),
     }),
@@ -87,7 +104,9 @@ export default function InvoiceRichText({
   const tools = [
     { label: "Tebal", Icon: Bold, pressed: formatting?.bold, run: () => editor.chain().focus().toggleBold().run() },
     { label: "Miring", Icon: Italic, pressed: formatting?.italic, run: () => editor.chain().focus().toggleItalic().run() },
-    { label: "Daftar", Icon: List, pressed: formatting?.list, run: () => editor.chain().focus().toggleBulletList().run() },
+    { label: "Garis Bawah", Icon: Underline, pressed: formatting?.underline, run: () => editor.chain().focus().toggleUnderline().run(), extended: true },
+    { label: "Daftar Bullet", Icon: List, pressed: formatting?.bulletList, run: () => editor.chain().focus().toggleBulletList().run() },
+    { label: "Daftar Bernomor", Icon: ListOrdered, pressed: formatting?.orderedList, run: () => editor.chain().focus().toggleOrderedList().run(), extended: true },
     { label: "Urungkan", Icon: Undo2, unavailable: !formatting?.undo, run: () => editor.chain().focus().undo().run() },
     { label: "Ulangi", Icon: Redo2, unavailable: !formatting?.redo, run: () => editor.chain().focus().redo().run() },
   ];
@@ -96,7 +115,7 @@ export default function InvoiceRichText({
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50/70 text-slate-800 focus-within:border-emerald-500/60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
       {editable && (
         <div role="group" aria-label="Format teks" className="flex flex-wrap gap-1 border-b border-slate-200 px-2 py-1.5 dark:border-slate-700">
-          {tools.map(({ label, Icon, pressed, unavailable, run }) => (
+          {tools.filter((tool) => extendedFormatting || !tool.extended).map(({ label, Icon, pressed, unavailable, run }) => (
             <Button
               key={label}
               type="button"
@@ -107,6 +126,7 @@ export default function InvoiceRichText({
               title={label}
               disabled={disabled || unavailable}
               className="size-8 rounded-md aria-pressed:bg-emerald-100 aria-pressed:text-emerald-800 dark:aria-pressed:bg-emerald-900 dark:aria-pressed:text-emerald-100"
+              onMouseDown={(event) => event.preventDefault()}
               onClick={run}
             >
               <Icon className="size-4" aria-hidden="true" />
@@ -115,10 +135,32 @@ export default function InvoiceRichText({
         </div>
       )}
       {editable || value ? (
-        <EditorContent editor={editor} />
+        <div className="relative">
+          {editable && placeholder && formatting?.empty && (
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-4 top-3 text-sm leading-relaxed text-muted-foreground">
+              {placeholder}
+            </span>
+          )}
+          <EditorContent editor={editor} />
+        </div>
       ) : (
         <p className="px-4 py-3 text-sm text-slate-500">Belum ada isi.</p>
       )}
     </div>
   );
+}
+
+export function RichTextPreview({ value }: { value: string }) {
+  const html = useMemo(() => {
+    const template = document.createElement("template");
+    template.innerHTML = value;
+
+    // The editor schema drops unsupported elements and attributes from saved HTML.
+    const content = DOMParser.fromSchema(schema).parse(template.content);
+    const output = document.createElement("div");
+    output.append(DOMSerializer.fromSchema(schema).serializeFragment(content.content));
+    return output.innerHTML;
+  }, [value]);
+
+  return <div className={contentClasses} dangerouslySetInnerHTML={{ __html: html }} />;
 }

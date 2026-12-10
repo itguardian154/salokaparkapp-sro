@@ -10,16 +10,19 @@ import {
 } from "@/components/ui/select";
 import { Plus, Trash2 } from "lucide-react";
 import type { EventOrderLocation, EventOrderServingAllocation, FoodServingType } from "../types/reservasi";
-import { createServingAllocation } from "../utils/ir-serving-locations";
+import { createServingAllocation, formatIrQuantity } from "../utils/ir-serving-locations";
 
 type IrServingLocationsFieldsProps = {
     idPrefix?: string;
     allocations: EventOrderServingAllocation[];
     totalQuantity: number | string;
     locations: EventOrderLocation[];
-    loading: boolean;
+    locationPlaceholder: string;
+    locationDisabled: boolean;
     servingTypes: FoodServingType[];
     loadingServingTypes: boolean;
+    servingTime: string;
+    onServingTimeChange: (value: string) => void;
     onChange: (allocations: EventOrderServingAllocation[]) => void;
 };
 
@@ -28,9 +31,12 @@ export default function IrServingLocationsFields({
     allocations,
     totalQuantity,
     locations,
-    loading,
+    locationPlaceholder,
+    locationDisabled,
     servingTypes,
     loadingServingTypes,
+    servingTime,
+    onServingTimeChange,
     onChange,
 }: IrServingLocationsFieldsProps) {
     const split = allocations.length > 1;
@@ -47,7 +53,7 @@ export default function IrServingLocationsFields({
     }
 
     return (
-        <div className="space-y-3 md:col-span-2">
+        <div className="space-y-3 border-t border-border pt-4 md:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold">Lokasi Penyajian</h4>
                 <Button
@@ -60,17 +66,27 @@ export default function IrServingLocationsFields({
                     Tambah Lokasi
                 </Button>
             </div>
+            <Field className="sm:max-w-xs">
+                <FieldLabel htmlFor={`${idPrefix}-time`}>Jam Penyajian</FieldLabel>
+                <Input
+                    id={`${idPrefix}-time`}
+                    type="time"
+                    value={servingTime}
+                    onChange={(event) => onServingTimeChange(event.currentTarget.value)}
+                />
+            </Field>
             {allocations.map((allocation, index) => {
                 const selectedId = allocation.location_id;
                 const savedLocation = allocation.location?.name;
                 const knownLocation = locations.find((location) => location.id === selectedId);
+                const quantity = !split && totalQuantity !== "" ? totalQuantity : allocation.quantity;
                 const servingTypeId = allocation.serving_type_id;
                 const knownServingType = servingTypes.find((item) => item.id === servingTypeId);
                 const servingTypeLabel = knownServingType?.name || allocation.serving_type?.name ||
                     (servingTypeId == null ? null : `Jenis #${servingTypeId}`);
 
                 return (
-                    <fieldset key={index} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
+                    <fieldset key={index} className="grid min-w-0 gap-3 rounded-lg border p-3 sm:grid-cols-2">
                         <legend className="sr-only">Lokasi penyajian {index + 1}</legend>
                         <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
                             <span className="text-sm font-semibold">Lokasi {index + 1}</span>
@@ -86,10 +102,11 @@ export default function IrServingLocationsFields({
                                 Hapus Lokasi
                             </Button>
                         </div>
-                        <Field>
+                        <Field className="min-w-0">
                             <FieldLabel htmlFor={`${idPrefix}-location-${index}`}>Tempat Penyajian</FieldLabel>
                             <Select
                                 value={selectedId == null ? null : String(selectedId)}
+                                disabled={locationDisabled}
                                 required
                                 onValueChange={(value) => {
                                     const location = locations.find((entry) => String(entry.id) === value);
@@ -98,18 +115,23 @@ export default function IrServingLocationsFields({
                                 }}
                             >
                                 <SelectTrigger id={`${idPrefix}-location-${index}`}>
-                                    <SelectValue>
-                                        {knownLocation?.name || savedLocation || (selectedId == null
-                                            ? (loading ? "Memuat lokasi..." : "Pilih tempat penyajian")
-                                            : `Lokasi #${selectedId}`)}
+                                    <SelectValue className="min-w-0">
+                                        <span className="truncate">
+                                            {knownLocation?.name || savedLocation ||
+                                                (selectedId == null ? locationPlaceholder : `Lokasi #${selectedId}`)}
+                                        </span>
                                     </SelectValue>
                                 </SelectTrigger>
-                                <SelectContent>
+                                <SelectContent align="start" alignItemWithTrigger={false}>
                                     {selectedId != null && !knownLocation && (
-                                        <SelectItem value={String(selectedId)}>{savedLocation || `Lokasi #${selectedId}`}</SelectItem>
+                                        <SelectItem value={String(selectedId)}>
+                                            <span className="whitespace-normal wrap-anywhere">{savedLocation || `Lokasi #${selectedId}`}</span>
+                                        </SelectItem>
                                     )}
                                     {locations.map((location) => (
-                                        <SelectItem key={location.id} value={String(location.id)}>{location.name}</SelectItem>
+                                        <SelectItem key={location.id} value={String(location.id)}>
+                                            <span className="whitespace-normal wrap-anywhere">{location.name}</span>
+                                        </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
@@ -122,20 +144,22 @@ export default function IrServingLocationsFields({
                                 onChange={(event) => updateAllocation(index, { location_detail: event.target.value })}
                             />
                         </Field>
-                        {split && (
-                            <Field>
-                                <FieldLabel htmlFor={`${idPrefix}-quantity-${index}`}>Jumlah Pax di Lokasi</FieldLabel>
-                                <Input
-                                    id={`${idPrefix}-quantity-${index}`}
-                                    type="number"
-                                    min="0"
-                                    max={totalQuantity}
-                                    step="any"
-                                    value={allocation.quantity}
-                                    onChange={(event) => updateAllocation(index, { quantity: event.target.value })}
-                                />
-                            </Field>
-                        )}
+                        <Field>
+                            <FieldLabel htmlFor={`${idPrefix}-quantity-${index}`}>Jumlah Pax di Lokasi</FieldLabel>
+                            <Input
+                                id={`${idPrefix}-quantity-${index}`}
+                                type="text"
+                                inputMode="numeric"
+                                value={quantity === "" ? "" : formatIrQuantity(quantity, false)}
+                                readOnly={!split}
+                                onChange={(event) => {
+                                    const value = event.currentTarget.value;
+                                    if (/^\d*$/.test(value) && Number.isSafeInteger(Number(value))) {
+                                        updateAllocation(index, { quantity: value });
+                                    }
+                                }}
+                            />
+                        </Field>
                         <Field>
                             <FieldLabel htmlFor={`${idPrefix}-serving-type-${index}`}>Jenis Penyajian</FieldLabel>
                             <Select
@@ -155,7 +179,7 @@ export default function IrServingLocationsFields({
                                         {servingTypeLabel || (loadingServingTypes ? "Memuat jenis penyajian..." : "Pilih jenis penyajian")}
                                     </SelectValue>
                                 </SelectTrigger>
-                                <SelectContent>
+                                <SelectContent align="start" alignItemWithTrigger={false}>
                                     {servingTypeId != null && !knownServingType && (
                                         <SelectItem value={String(servingTypeId)}>{servingTypeLabel}</SelectItem>
                                     )}

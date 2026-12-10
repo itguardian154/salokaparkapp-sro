@@ -352,16 +352,16 @@ export type RefundSalesOrder = {
 
 export type RefundRecord = {
   id: number;
-  refund_number: string;
+  refund_number: string | null;
 
   sales_order_id: number;
   event_order_id: number | null;
 
-  account_name: string;
-  account_number: string;
+  account_name: string | null;
+  account_number: string | null;
   account_phone: string | null;
 
-  bank_name: string;
+  bank_name: string | null;
   bank_branch: string | null;
 
   refund_amount: number;
@@ -384,7 +384,8 @@ export type RefundRecord = {
 // REFUND DETAIL
 // ======================================================
 
-export type RefundDetail = RefundRecord & {
+export type RefundDetail = Omit<RefundRecord, "refund_number"> & {
+  refund_number?: RefundRecord["refund_number"];
   activities?: RefundActivity[];
   approvals?: RefundApprovalRecord[];
 };
@@ -392,6 +393,10 @@ export type RefundDetail = RefundRecord & {
 export type RefundDetailResponse = {
   data: RefundDetail;
 };
+
+export type UpdateRefundPayload = Pick<RefundRecord,
+  "refund_amount" | "bank_name" | "bank_branch" | "account_number" | "account_name" | "account_phone"
+>;
 
 // ======================================================
 // PAGINATION

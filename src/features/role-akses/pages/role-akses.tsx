@@ -120,19 +120,21 @@ export default function RoleAksesPage() {
   }, []);
 
   // Kolom tabel
+  const firstRowNumber = fromPage ?? 1;
   const columns = useMemo(
-    () => getRoleAksesColumns(handleDetail, handleOpenEdit, true),
-    [handleDetail, handleOpenEdit],
+    () => getRoleAksesColumns(handleDetail, handleOpenEdit, true, firstRowNumber),
+    [handleDetail, handleOpenEdit, firstRowNumber],
   );
 
   const table = useTable({
     features: dataTableFeatures,
     data: roles,
     columns,
+    manualPagination: true,
     state: {
       columnVisibility,
       pagination: {
-        pageIndex: 0,
+        pageIndex: currentPage - 1,
         pageSize: itemPerPage,
       },
     },
@@ -224,7 +226,7 @@ export default function RoleAksesPage() {
   }, [setSearchData]);
 
   return (
-    <section className="min-w-0 space-y-5">
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col">
       {createOpen ? (
         <CreateRoleAkses
           open={createOpen}
@@ -250,9 +252,9 @@ export default function RoleAksesPage() {
           onClose={handleCloseDetail}
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
           {/* HEADER */}
-          <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-4 dark:border-slate-700 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex shrink-0 flex-col gap-4 border-b border-slate-100 px-5 py-4 dark:border-slate-700 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <div className="flex items-center gap-2">
                 <FaUserLock
@@ -293,7 +295,7 @@ export default function RoleAksesPage() {
           </div>
 
           {/* PAGINATION */}
-          <div className="border-b bg-slate-50/50 px-4 py-2 dark:border-slate-700 dark:bg-slate-900/30 sm:px-6">
+          <div className="shrink-0 border-b bg-slate-50/50 px-4 py-2 dark:border-slate-700 dark:bg-slate-900/30 sm:px-6">
             <TablePagination
               leftSlot={<ColumnVisibility table={table} />}
               itemPerPage={itemPerPage}
@@ -323,7 +325,7 @@ export default function RoleAksesPage() {
           ) : (
             <>
               {/* DESKTOP TABLE */}
-              <div className="hidden md:block">
+              <div className="hidden min-h-0 min-w-0 flex-1 flex-col md:flex">
                 <DataTable
                   table={table}
                   cellClassName="px-3 py-2"
@@ -331,7 +333,7 @@ export default function RoleAksesPage() {
               </div>
 
               {/* MOBILE CARD */}
-              <div className="p-3 md:hidden">
+              <div className="min-h-0 flex-1 overflow-y-auto p-3 md:hidden">
                 <MobileDataCard
                   table={table}
                   titleKey="name"

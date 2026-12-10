@@ -37,3 +37,19 @@ export const formatRupiah = (
   const formatted = number.toLocaleString("id-ID");
   return withPrefix ? `Rp ${formatted}` : formatted;
 };
+
+export function formatRupiahInput(value: string): string {
+  if (!value) return "";
+
+  const decimal = /^(\d+)\.(\d*)$/.exec(value);
+  return decimal ? `${formatRupiah(decimal[1])},${decimal[2]}` : formatRupiah(value);
+}
+
+export function parseRupiahInput(value: string): string | null {
+  const normalized = value.replace(/^Rp\s*/i, "").replace(/[.\s]/g, "").replace(",", ".");
+  if (normalized === "") return "";
+
+  const amount = normalized.startsWith(".") ? `0${normalized}` : normalized;
+  const [whole] = amount.split(".");
+  return /^\d+(?:\.\d*)?$/.test(amount) && Number.isSafeInteger(Number(whole)) ? amount : null;
+}

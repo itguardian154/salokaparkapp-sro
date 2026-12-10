@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import axios from "axios";
-import { CalendarClock, CirclePlus, Loader2, Printer, RotateCcw, ScanBarcode, Ticket, Timer } from "lucide-react";
+import { CalendarClock, CirclePlus, Loader2, Printer, RotateCcw, ScanBarcode, Ticket, Timer, Wallet } from "lucide-react";
 
 import type { FormEvent, ReactNode } from "react";
 import TablePagination from "@/components/data-table/table-pagination";
@@ -10,18 +10,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
+import DepositTiketModal from "@/features/ticket-adjustment/deposit/components/deposit-tiket";
+import { MAX_DEPOSIT_BARCODES } from "@/features/ticket-adjustment/deposit/types/deposit";
+import RescheduleTiketModal from "@/features/ticket-adjustment/reschedule/components/reschedule-tiket";
 import { useTiket } from "../hooks/use-tiket";
 import { getUnusedSalesOrderTickets, isPrintedAndUnused } from "../service/tiket-service";
 import type { Ticket as TicketData, TicketStatusSummary } from "../service/tiket-service";
 import { formatDate } from "../utils/reservasi";
 import ReprintTiketModal from "./reprint-tiket";
-import RescheduleTiketModal from "./reschedule-tiket";
 
 type TicketId = TicketData["id"];
 const reprintPageSize = 25;
 
 interface TicketSelection {
-    action: "reprint" | "reschedule";
+    action: "reprint" | "reschedule" | "deposit";
     tickets: Map<TicketId, TicketData>;
 }
 
@@ -85,7 +87,13 @@ const DaftarTiket = ({
     const busy = submitting || refreshing;
     const reprinting = selection?.action === "reprint";
     const rescheduling = selection?.action === "reschedule";
-    const actionLabel = reprinting ? "Cetak Ulang" : "Reschedule";
+    const depositing = selection?.action === "deposit";
+    const canScanTickets = rescheduling || depositing;
+    const actionLabel = reprinting ? "Cetak Ulang" : depositing ? "Deposit" : "Reschedule";
+    const confirmationTickets = useMemo(
+        () => selection && confirmationOpen ? [...selection.tickets.values()] : [],
+        [selection, confirmationOpen],
+    );
 
     useEffect(() => {
         if (ticketCreatedCount === 0) return;
@@ -153,14 +161,17 @@ const DaftarTiket = ({
         lastPage: Math.max(1, Math.ceil(reprintTotal / reprintPageSize)),
     } : pagination;
 
-    const isSelectable = (ticket: TicketData) => reprinting ? isPrintedAndUnused(ticket) : ticket.date_used == null;
+    const isSelectable = (ticket: TicketData) => reprinting
+        ? isPrintedAndUnused(ticket)
+        : ticket.date_used == null && (!depositing || Boolean(ticket.barcode?.trim()));
     const selectableTickets = selection ? visibleTickets.filter(isSelectable) : [];
     const selectionCount = selection?.tickets.size ?? 0;
+    const exceedsDepositLimit = depositing && selectionCount > MAX_DEPOSIT_BARCODES;
     const TicketRow = selection ? "label" : "div";
 
     const listLoading = reprinting ? reprintList === null : loading;
     const candidatesReady = reprinting ? reprintPage !== null : loadedOrderId === salesOrderId && !loading;
-    const canContinue = selectionCount > 0 && !busy && !scanning && result === null;
+    const canContinue = selectionCount > 0 && !exceedsDepositLimit && !busy && !scanning && result === null;
     const allSelected = selectableTickets.length > 0 && selectableTickets.every((ticket) => selection?.tickets.has(ticket.id));
     const selectionDisabled = !candidatesReady || busy || result !== null;
 
@@ -225,7 +236,7 @@ const DaftarTiket = ({
         event.preventDefault();
         const input = scannerRef.current;
         const code = input?.value.trim();
-        if (!input || !code || !rescheduling || confirmationOpen || selectionRequest.current) return;
+        if (!input || !code || !canScanTickets || confirmationOpen || selectionRequest.current) return;
 
         const controller = new AbortController();
         selectionRequest.current = controller;
@@ -242,14 +253,19 @@ const DaftarTiket = ({
             scanCandidates.current = candidates;
             const matches = candidates.filter((ticket) => ticket.barcode?.trim() === code && isSelectable(ticket));
             input.value = "";
-            if (matches.length > 0) updateSelection(matches, true);
-            setScanMessage(matches.length > 0
-                ? `${matches.length} tiket dicentang.`
-                : "Barcode tidak cocok dengan tiket yang tersedia.",
-            );
+            if (matches.length === 0) {
+                toast.add({ title: "Barcode tidak cocok dengan tiket yang tersedia.", type: "error" });
+                return;
+            }
+            updateSelection(matches, true);
+            setScanMessage(`${matches.length} tiket dicentang.`);
         } catch (error) {
             if (!controller.signal.aborted) {
-                setScanMessage(getErrorMessage(error, "Gagal mencari kode tiket. Coba lagi."));
+                toast.add({
+                    title: "Gagal mencari kode tiket",
+                    description: getErrorMessage(error, "Coba lagi."),
+                    type: "error",
+                });
             }
         } finally {
             if (selectionRequest.current === controller) {
@@ -273,7 +289,7 @@ const DaftarTiket = ({
         }
     };
 
-    const handleRescheduleSuccess = async () => {
+    const handleTicketAdjustmentSuccess = async () => {
         const refreshed = await reloadReservation();
         clearSelection();
         if (refreshed) return;
@@ -402,8 +418,6 @@ const DaftarTiket = ({
             )}
         </div>
     );
-    const confirmationTickets = selection && confirmationOpen ? [...selection.tickets.values()] : [];
-
     return (
         <DetailSection
             icon={Ticket}
@@ -426,7 +440,7 @@ const DaftarTiket = ({
                     <Button
                         type="button"
                         size="lg"
-                        variant={reprinting ? "amberBorder" : "purple"}
+                        variant={reprinting ? "amberBorder" : depositing ? "slate" : "purple"}
                         onClick={() => setConfirmationOpen(true)}
                         disabled={!canContinue}
                     >
@@ -450,6 +464,19 @@ const DaftarTiket = ({
                     >
                         <CalendarClock size={16} aria-hidden="true" />
                         <span className="hidden sm:inline">Reschedule</span>
+                    </Button>
+                    <Button
+                        type="button"
+                        size="lg"
+                        variant="slate"
+                        aria-label="Deposit"
+                        title="Deposit"
+                        className="max-sm:size-10 max-sm:px-0"
+                        disabled={busy || result !== null}
+                        onClick={() => setSelection({ action: "deposit", tickets: new Map() })}
+                    >
+                        <Wallet size={16} aria-hidden="true" />
+                        <span className="hidden sm:inline">Deposit</span>
                     </Button>
                     {result !== null ? (
                         <Button type="button" size="lg" onClick={() => void refreshData()} disabled={busy} className="gap-2">
@@ -498,7 +525,7 @@ const DaftarTiket = ({
                 </dl>
 
                 <div className="contents sm:[@media(max-height:30rem)]:grid sm:[@media(max-height:30rem)]:shrink-0 sm:[@media(max-height:30rem)]:auto-cols-fr sm:[@media(max-height:30rem)]:grid-flow-col sm:[@media(max-height:30rem)]:items-start sm:[@media(max-height:30rem)]:gap-2">
-                    {rescheduling && (
+                    {canScanTickets && (
                         <form className="min-w-0 shrink-0 space-y-1.5 rounded-lg border p-2 sm:p-3 sm:[@media(max-height:30rem)]:p-1" onSubmit={(event) => void handleScan(event)}>
                             <Label htmlFor={scannerId} className="sr-only sm:not-sr-only sm:[@media(max-height:30rem)]:sr-only">Scan Barcode Tiket</Label>
                             <div className="flex gap-2">
@@ -563,6 +590,11 @@ const DaftarTiket = ({
                             <span className="text-xs text-muted-foreground tabular-nums">
                                 {selectionCount.toLocaleString("id-ID")} tiket dipilih
                             </span>
+                            {exceedsDepositLimit && (
+                                <p role="alert" className="w-full text-xs text-destructive">
+                                    Maksimal {MAX_DEPOSIT_BARCODES} tiket per pengajuan deposit.
+                                </p>
+                            )}
                         </div>
                     )}
                     <div
@@ -616,25 +648,13 @@ const DaftarTiket = ({
                             <p className="p-4 text-center text-sm text-muted-foreground">
                                 {reprinting ? "Tidak ada tiket tercetak yang bisa dicetak ulang." : "Tidak ada tiket di halaman ini."}
                             </p>
-                        ) : (
-                            <div className="space-y-3 p-4 text-center text-sm text-muted-foreground">
-                                <p>Daftar tiket gagal dimuat.</p>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => {
-                                        if (reprinting) {
-                                            void loadReprintTickets();
-                                            return;
-                                        }
-                                        setLoading(true);
-                                        setLoadAttempt((attempt) => attempt + 1);
-                                    }}
-                                >
+                        ) : reprinting ? (
+                            <div className="p-4 text-center">
+                                <Button type="button" variant="outline" onClick={() => void loadReprintTickets()}>
                                     Coba Lagi
                                 </Button>
                             </div>
-                        )}
+                        ) : null}
                     </div>
                 </div>
             </div>
@@ -644,7 +664,15 @@ const DaftarTiket = ({
                     salesOrderId={salesOrderId}
                     tickets={confirmationTickets}
                     onClose={closeConfirmation}
-                    onSuccess={handleRescheduleSuccess}
+                    onSuccess={handleTicketAdjustmentSuccess}
+                />
+            )}
+            {confirmationOpen && depositing && (
+                <DepositTiketModal
+                    salesOrderId={salesOrderId}
+                    tickets={confirmationTickets}
+                    onClose={closeConfirmation}
+                    onSuccess={handleTicketAdjustmentSuccess}
                 />
             )}
             {confirmationOpen && reprinting && (

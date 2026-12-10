@@ -14,8 +14,22 @@ const usePermission = () => {
     setErrorPermission(null);
 
     try {
-      const response = await getPermission(signal);
-      setDataPermission(response.data);
+      const firstPage = await getPermission(1, signal);
+      if (signal?.aborted) return;
+
+      const permissions = new Map(firstPage.data.map((permission) => [permission.id, permission]));
+      const lastPage = firstPage.meta?.last_page ?? 1;
+
+      for (let page = 2; page <= lastPage; page += 1) {
+        const response = await getPermission(page, signal);
+        if (signal?.aborted) return;
+
+        for (const permission of response.data) {
+          permissions.set(permission.id, permission);
+        }
+      }
+
+      setDataPermission([...permissions.values()]);
     } catch (error) {
       if (signal?.aborted) return;
 

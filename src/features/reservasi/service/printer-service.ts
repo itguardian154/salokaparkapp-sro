@@ -16,7 +16,7 @@ export interface PrinterResponse {
     message?: string;
 }
 
-const PRINTER_API_URL = "http://192.168.0.140:9696/api/print";
+const PRINTER_API_URL = "http://localhost:9696/api/print";
 
 export const checkPrinterConnection = async (): Promise<void> => {
     const response = await fetch(PRINTER_API_URL, {

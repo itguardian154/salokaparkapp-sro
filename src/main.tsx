@@ -30,9 +30,12 @@ import MasterLokasiPenyajianPage from "./features/master/lokasi-penyajian/pages/
 import ReservasiPage from "./features/reservasi/pages/reservasi";
 import ArrivalCotrolPage from "./features/arrival-control/pages/arrival-control";
 import RefundPage from "./features/ticket-adjustment/refund/pages/refund";
+import RefundDetailPage from "./features/ticket-adjustment/refund/components/detail-refund";
 import ReschedulePage from "./features/ticket-adjustment/reschedule/pages/reschedule";
+import RescheduleDetailPage from "./features/ticket-adjustment/reschedule/pages/detail-reschedule";
 import ReportPage from "./features/reports/pages/reports";
 import DepositPage from "./features/ticket-adjustment/deposit/pages/deposit";
+import DepositDetailPage from "./features/ticket-adjustment/deposit/pages/detail-deposit";
 import MasterAkunBankPage from "./features/master/master-bank/pages/akun-bank";
 
 createRoot(document.getElementById("root")!).render(
@@ -113,8 +116,11 @@ createRoot(document.getElementById("root")!).render(
                 />
 
                 <Route path="/ticket-adjustment/refund" element={<RefundPage />} />
+                <Route path="/ticket-adjustment/refund/detail/:id" element={<RefundDetailPage />} />
                 <Route path="/ticket-adjustment/reschedule" element={<ReschedulePage />} />
+                <Route path="/ticket-adjustment/reschedule/detail/:id" element={<RescheduleDetailPage />} />
                 <Route path="/ticket-adjustment/deposit" element={<DepositPage />} />
+                <Route path="/ticket-adjustment/deposit/detail/:id" element={<DepositDetailPage />} />
 
                 <Route 
                   path="/reports" 

@@ -9,11 +9,11 @@ import API_URLS from "@/config/env";
 import {
     formatRupiah,
     formatTanggal,
-    formatDateTime,
 } from "@/lib/utils";
 import type { EventOrderLocation, EventOrderPackageRequest, EventOrderRefund, EventOrderServingAllocation } from "../types/reservasi";
 import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../utils/reservasi";
-import { IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
+import { EventOrderDescription } from "./event-order-description";
+import { findIrPackageItem, formatIrServingTime, IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
 
 type ShoppingVoucherView = {
     name: string;
@@ -76,22 +76,6 @@ const hasValue = (value: unknown) =>
     value !== undefined &&
     String(value).trim() !== "";
 
-const formatJam = (value: string | null | undefined): string => {
-    if (!value?.trim()) return "-";
-
-    const time = value.trim();
-
-    if (/^\d{2}:\d{2}(:\d{2})?$/.test(time)) {
-        if (!/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time)) {
-            return "-";
-        }
-
-        return formatDateTime(`2000-01-01T${time}`, "HH:mm");
-    }
-
-    return formatDateTime(time, "HH:mm");
-};
-
 const getIrPackageServing = (order: EventOrderDisplayData, items: IrOrderItems["food"]) => {
     const { requests, remainingDescription } = readIrPackageRequests(order.description, items);
     const primary = order.product_id == null && items.length === 1 ? items[0] : items.find((item) =>
@@ -111,7 +95,7 @@ const getIrPackageServing = (order: EventOrderDisplayData, items: IrOrderItems["
             locationDetail: order.location_detail,
             description: saved?.description || order.product_description || "",
         } : saved);
-        if (serving) servingByItem.set(item.id, { ...serving, time: formatJam(serving.time) });
+        if (serving) servingByItem.set(item.id, { ...serving, time: formatIrServingTime(serving.time) });
     }
 
     return { servingByItem, description: remainingDescription };
@@ -131,19 +115,19 @@ function buildIrPackageCards(orders: EventOrderDisplayData[], irItems?: IrOrderI
         if (requestDescription?.trim()) requestDescriptions.add(requestDescription);
         legacy?.servingByItem.forEach((serving, id) => legacyServing.set(id, serving));
 
-        const invoiceProduct = order.product_id == null ? undefined : foodItems.find((food) =>
-            food.product_id === order.product_id && Number(food.unit_price) === Number(order.unit_price),
-        ) ?? foodItems.find((food) => food.product_id === order.product_id);
+        const invoiceProduct = findIrPackageItem(order, foodItems);
         if (order.product_id != null && !invoiceProduct &&
-            merchandise.some((item) => item.product_id === order.product_id)) return;
+            merchandise.some((item) => String(item.product_id) === String(order.product_id))) return;
         const hasServingDetails = order.product_description || order.location_id || order.location?.name ||
             order.serving_location || order.serving_type || order.serving_time || order.location_detail;
         if (order.product_id == null && !allocations?.length && (foodItems.length || !hasServingDetails)) return;
 
         const serving = invoiceProduct ? legacy?.servingByItem.get(invoiceProduct.id) : undefined;
+        const servingTime = formatIrServingTime(order.serving_time) || formatIrServingTime(serving?.time);
         const menu = serving?.description || order.product_description || invoiceProduct?.product_description || null;
-        const name = invoiceProduct?.product_name || order.product_code ||
-            (order.product_id == null ? "-" : `Produk #${order.product_id}`);
+        const namedProduct = findIrPackageItem(order, irItems?.all ?? foodItems);
+        const name = namedProduct?.product_name?.trim() || order.product_description?.trim() ||
+            order.product_code?.trim() || "Nama paket belum tersedia";
         const locations = allocations?.length ? allocations.map((allocation) => ({
             name: allocation.location?.name || (allocation.location_id == null ? "" : `Lokasi #${allocation.location_id}`),
             detail: allocation.location_detail,
@@ -162,7 +146,7 @@ function buildIrPackageCards(orders: EventOrderDisplayData[], irItems?: IrOrderI
             Number(order.unit_price),
             order.product_description || invoiceProduct?.product_description,
             requestDescription,
-            order.serving_time,
+            servingTime,
         ]);
         const existing = cards.get(key);
         if (existing) {
@@ -181,14 +165,15 @@ function buildIrPackageCards(orders: EventOrderDisplayData[], irItems?: IrOrderI
             product_description: menu,
             quantity: order.quantity,
             unit_price: order.unit_price,
-            serving: { time: formatJam(order.serving_time || serving?.time) },
+            serving: { time: servingTime },
             locations,
         });
     });
 
     const packages = [...cards.values()];
     const remainingFoodItems = foodItems.filter((item) => item.product_id == null ||
-        !packages.some((card) => card.product_id === item.product_id && Number(card.unit_price) === Number(item.unit_price)),
+        !packages.some((card) => String(card.product_id) === String(item.product_id) &&
+            Number(card.unit_price) === Number(item.unit_price)),
     );
 
     return {
@@ -197,7 +182,7 @@ function buildIrPackageCards(orders: EventOrderDisplayData[], irItems?: IrOrderI
             id: `invoice-${item.id}`,
             serving: legacyServing.get(item.id),
         }))],
-        requestDescription: [...requestDescriptions].join("\n\n"),
+        requestDescriptions: [...requestDescriptions],
     };
 }
 
@@ -259,7 +244,9 @@ const EventOrderContent = ({
     const orders = useMemo(() => isIR && irOrders?.length ? irOrders : [item], [isIR, irOrders, item]);
     const irSummary = isIR ? buildIrPackageCards(orders, irItems) : undefined;
     const financeDescriptions = isFinance ? readEventOrderDescriptions(item.description, item.refund_description) : null;
-    const requestDescription = financeDescriptions ? financeDescriptions.description : irSummary?.requestDescription ?? item.description;
+    const requestDescriptions = irSummary?.requestDescriptions ?? [
+        financeDescriptions ? financeDescriptions.description : item.description,
+    ];
     const attachments = useMemo(() => orders.flatMap((order) => order.attachments ?? []), [orders]);
 
     // Attachment berbentuk URL string.
@@ -448,11 +435,7 @@ const EventOrderContent = ({
                                 <div className="col-span-full">
                                     <InfoItem
                                         label="Deskripsi Refund"
-                                        value={
-                                            <span className="whitespace-pre-wrap">
-                                                {financeDescriptions?.refundDescription?.trim() || "-"}
-                                            </span>
-                                        }
+                                        value={<EventOrderDescription value={financeDescriptions?.refundDescription} />}
                                     />
                                 </div>
                             </div>
@@ -460,29 +443,16 @@ const EventOrderContent = ({
                     </div>
                 )}
 
-                {/* DEPARTEMEN LAINNYA */}
-                {!isIR && !isFinance && (
+                {requestDescriptions.length > 0 && (
                     <div className="border-t border-slate-100 pt-4 dark:border-slate-700">
                         <InfoItem
                             label="Desc Request"
                             value={
-                                <p className="text-sm italic leading-relaxed text-slate-600 dark:text-slate-300">
-                                    "{item.description}"
-                                </p>
-                            }
-                        />
-                    </div>
-                )}
-
-                {/* DESKRIPSI TAMBAHAN */}
-                {(isFinance || (isIR && hasValue(requestDescription))) && (
-                    <div className="border-t border-slate-100 pt-4 dark:border-slate-700">
-                        <InfoItem
-                            label="Desc Request"
-                            value={
-                                <p className="whitespace-pre-wrap text-sm italic leading-relaxed text-slate-600 dark:text-slate-300">
-                                    {requestDescription}
-                                </p>
+                                <div className="space-y-3 text-slate-600 dark:text-slate-300">
+                                    {requestDescriptions.map((description, index) => (
+                                        <EventOrderDescription key={index} value={description} />
+                                    ))}
+                                </div>
                             }
                         />
                     </div>

@@ -138,6 +138,7 @@ export type GenerateReservasiEventOrder = EventOrderRefund & {
     unit_price?: string | number | null;
     total_price?: string | number | null;
     serving_locations?: EventOrderServingAllocation[];
+    serving_time?: string | null;
     location_id?: number | null;
     location_detail?: string | null;
     serving_type_id?: number | null;
@@ -315,8 +316,7 @@ export type EventOrderServingAllocation = {
 
 export type EventOrderServingUpdate = {
     orderIndex: number;
-    servingLocations: EventOrderServingAllocation[];
-};
+} & Partial<Pick<CreateReservasiEventOrder, "serving_locations" | "serving_time">>;
 
 export type ReservasiDetailEO = EventOrderRefund & {
     id: number;

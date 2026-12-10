@@ -45,6 +45,8 @@ const buttonVariants = cva(
           "bg-amber-500 text-white hover:bg-amber-600 rounded-full shadow-lg shadow-amber-500/20 flex items-center gap-2 transition-all active:scale-95",
         purple:
           "bg-purple-600 text-white hover:bg-purple-700 rounded-full shadow-lg shadow-purple-500/20 flex items-center gap-2 transition-all active:scale-95",
+        slate:
+          "bg-slate-700 text-white hover:bg-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 rounded-full shadow-lg shadow-slate-500/20 flex items-center gap-2 transition-all active:scale-95",
 
       },
       size: {

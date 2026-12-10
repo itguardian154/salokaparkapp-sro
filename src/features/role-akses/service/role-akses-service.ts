@@ -91,6 +91,7 @@ export const getRoleAksesDetail = async (
 };
 
 export const getPermission = async (
+  page: number,
   signal?: AbortSignal,
 ): Promise<RoleAksesPermissionListResponse> => {
   const token = localStorage.getItem("token");
@@ -102,6 +103,7 @@ export const getPermission = async (
   const response = await axios.get<RoleAksesPermissionListResponse>(
     `${API_URLS.sro}permissions`,
     {
+      params: { page },
       signal,
       headers: {
         Authorization: `Bearer ${token}`,

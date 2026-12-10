@@ -241,7 +241,7 @@ export default function useCreateReservasi() {
           location_id: null,
           location_detail: null,
           ticket_print_date: null,
-          serving_time: null,
+          serving_time: item.serving_time ?? null,
           serving_location: null,
           serving_type: null,
           start_at: null,
@@ -335,16 +335,16 @@ export default function useCreateReservasi() {
     if (editingEventOrderIndex === null) {
       setEventOrders((prev) => [...prev, updatedEventOrder]);
     } else {
-      const servingLocationsByIndex = new Map(servingUpdates.map((update) => [
-        update.orderIndex,
-        update.servingLocations,
+      const servingByIndex = new Map(servingUpdates.map(({ orderIndex, ...changes }) => [
+        orderIndex,
+        changes,
       ]));
       setEventOrders((prev) =>
         prev.map((item, index) => {
           if (index === editingEventOrderIndex) return updatedEventOrder;
 
-          const servingLocations = servingLocationsByIndex.get(index);
-          return servingLocations ? { ...item, serving_locations: servingLocations } : item;
+          const serving = servingByIndex.get(index);
+          return serving ? { ...item, ...serving } : item;
         }),
       );
     }
