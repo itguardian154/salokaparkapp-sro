@@ -100,7 +100,15 @@ const useRoleAkses = () => {
     }
   };
 
+  const refetch = () => {
+    setRefreshKey((key) => key + 1);
+  };
+
   const changeSearch = (value: string) => {
+    if (value === searchData && currentPage === 1) {
+      refetch();
+      return;
+    }
     setSearchData(value);
     setCurrentPage(1);
   };
@@ -113,10 +121,6 @@ const useRoleAkses = () => {
   const changeFilters: typeof setFilterData = (nextFilters) => {
     setFilterData(nextFilters);
     setCurrentPage(1);
-  };
-
-  const refetch = () => {
-    setRefreshKey((key) => key + 1);
   };
 
   return {

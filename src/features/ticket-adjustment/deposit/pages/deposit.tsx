@@ -70,6 +70,7 @@ export default function DepositPage() {
   const hasQuery = Boolean(search.trim() || hasFilters);
   const emptyTitle = hasQuery ? "Tidak ada deposit yang cocok" : "Belum ada deposit";
   const emptyDescription = hasQuery ? "Coba ubah pencarian atau filter." : "";
+  const showMobileCards = !loading && !error;
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
@@ -142,25 +143,25 @@ export default function DepositPage() {
         </div>
       )}
 
-      {error ? null : loading ? (
-        <p role="status" className="px-5 py-8 text-center text-sm text-slate-500">
-          Memuat daftar deposit...
-        </p>
-      ) : (
-        <>
-          <div className="hidden min-h-0 min-w-0 flex-1 flex-col md:flex">
-            <DataTable table={table} cellClassName="px-3 py-2" />
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-3 md:hidden">
-            <MobileDataCard
-              table={table}
-              titleKey="referenceNumber"
-              titleLabel={referenceHeader}
-              emptyTitle={emptyTitle}
-              emptyDescription={emptyDescription}
-            />
-          </div>
-        </>
+      <div className={`min-h-0 min-w-0 flex-1 flex-col ${showMobileCards ? "hidden md:flex" : "flex"}`}>
+        <DataTable
+          table={table}
+          loading={loading}
+          emptyState={error ? null : undefined}
+          cellClassName="px-3 py-2"
+          containerClassName="max-md:min-w-max"
+        />
+      </div>
+      {showMobileCards && (
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 md:hidden">
+          <MobileDataCard
+            table={table}
+            titleKey="referenceNumber"
+            titleLabel={referenceHeader}
+            emptyTitle={emptyTitle}
+            emptyDescription={emptyDescription}
+          />
+        </div>
       )}
     </section>
   );

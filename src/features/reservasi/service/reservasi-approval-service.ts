@@ -8,9 +8,21 @@ type ReservasiApprovalResponse = {
   success: boolean;
   can_approve?: boolean;
   can_accept_event_order?: boolean;
-  message?: string;
-  next_approvers?: string[];
+  message?: unknown;
+  next_approvers?: unknown;
 };
+
+function readApprovalText(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.includes("[object Object]")) return undefined;
+  return value.trim() || undefined;
+}
+
+function getApproverName(approver: unknown): string | undefined {
+  if (!approver || typeof approver !== "object") return readApprovalText(approver);
+
+  const { employee_name, name } = approver as { employee_name?: unknown; name?: unknown };
+  return readApprovalText(employee_name) ?? readApprovalText(name);
+}
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("token");
@@ -30,7 +42,7 @@ const postApproval = async (
   salesOrderId: number,
   document?: { model: "SalesOrder"; form: "SalesOrder" },
   signal?: AbortSignal,
-): Promise<ReservasiApprovalResponse> => {
+) => {
   const headers = getAuthHeaders();
   try {
     const { data } = await axios.post<ReservasiApprovalResponse>(
@@ -43,14 +55,17 @@ const postApproval = async (
       { headers, signal },
     );
 
-    if (!data.success) {
-      throw new Error(data.message ?? "Proses approval reservasi gagal.");
-    }
+    const message = readApprovalText(data.message);
+    if (!data.success) throw new Error(message ?? "Proses approval reservasi gagal.");
 
-    return data;
+    const nextApprovers = Array.isArray(data.next_approvers)
+      ? data.next_approvers.map(getApproverName).filter((name) => name !== undefined)
+      : [];
+    return { ...data, message, next_approvers: nextApprovers };
   } catch (error) {
-    if (axios.isAxiosError<ReservasiApprovalResponse>(error) && error.response?.data?.message) {
-      throw new Error(error.response.data.message);
+    if (axios.isAxiosError<ReservasiApprovalResponse>(error)) {
+      const message = readApprovalText(error.response?.data?.message);
+      if (message) throw new Error(message);
     }
     throw error;
   }

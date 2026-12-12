@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 
 import usePermission from "../hooks/use-permission";
 import type { CreateRoleAksesPayload } from "../types/role-akses";
+import { formatPermissionGroupName, groupRolePermissions } from "../utils/permission-groups";
 
 type CreateRoleAksesProps = {
   open: boolean;
@@ -19,13 +20,6 @@ type CreateRoleAksesProps = {
   submitting?: boolean;
   submitError?: string | null;
 };
-
-const formatGroupName = (value: string) =>
-  value
-    .split(/[-_.]/)
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
 
 const CreateRoleAkses = ({
   open,
@@ -50,27 +44,7 @@ const CreateRoleAkses = ({
     [dataPermission],
   );
 
-  // Mengelompokkan permission berdasarkan prefix nama.
-  // Contoh: customer.view -> Customer.
-  const groupedPermissions = useMemo(() => {
-    const groups: Record<string, typeof permissions> = {};
-
-    permissions.forEach((permission) => {
-      const groupKey = permission.name.includes(".")
-        ? permission.name.split(".")[0]
-        : "lainnya";
-
-      if (!groups[groupKey]) {
-        groups[groupKey] = [];
-      }
-
-      groups[groupKey].push(permission);
-    });
-
-    return Object.entries(groups).sort(([a], [b]) =>
-      a.localeCompare(b),
-    );
-  }, [permissions]);
+  const groupedPermissions = useMemo(() => groupRolePermissions(permissions), [permissions]);
 
   const allSelected =
     permissions.length > 0 &&
@@ -312,7 +286,7 @@ const CreateRoleAkses = ({
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-slate-50 px-4 py-3 dark:bg-slate-800">
                           <div>
                             <h4 className="font-semibold text-slate-800 dark:text-slate-100">
-                              {formatGroupName(groupKey)}
+                              {formatPermissionGroupName(groupKey)}
                             </h4>
 
                             <p className="mt-1 text-xs text-slate-500">

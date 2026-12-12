@@ -4,6 +4,7 @@ import axios from "axios";
 import AppModal from "@/components/base-modal";
 import SearchablePopover from "@/components/searchable-popover";
 import DateRangePicker from "@/components/date-range-picker";
+import TimePicker from "@/components/time-picker";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -983,19 +984,34 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                             {usesServingAllocations ? (
                                 <div className="space-y-5 md:col-span-2">
                                     {displayedPackages.map(({ key, name, quantity, unitPrice, menuDetail, draft }, index) => (
-                                        <fieldset key={key} className="grid min-w-0 gap-4 rounded-xl border border-border p-4 md:grid-cols-2">
+                                        <fieldset key={key} className="min-w-0 space-y-4 rounded-xl border border-border p-4">
                                             <legend className="max-w-full px-2 text-sm font-semibold wrap-anywhere">
                                                 Paket {index + 1} · {name}
                                             </legend>
+                                            <div className={`grid gap-4 ${draft ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+                                                <Field>
+                                                    <FieldLabel>Jumlah Pax</FieldLabel>
+                                                    <Input value={formatIrQuantity(quantity)} readOnly />
+                                                </Field>
+                                                <Field>
+                                                    <FieldLabel>Harga</FieldLabel>
+                                                    <Input value={formatRupiah(unitPrice)} readOnly />
+                                                </Field>
+                                                {draft && (
+                                                    <Field>
+                                                        <FieldLabel htmlFor={`ir-package-${index + 1}-time`}>Jam Penyajian</FieldLabel>
+                                                        <TimePicker
+                                                            id={`ir-package-${index + 1}-time`}
+                                                            value={formatIrServingTime(draft.order.serving_time)}
+                                                            onChange={(time) => updatePackageServing(draft, { serving_time: time || null })}
+                                                            placeholder="Pilih jam penyajian"
+                                                            disabled={submitting}
+                                                            clearable
+                                                        />
+                                                    </Field>
+                                                )}
+                                            </div>
                                             <Field>
-                                                <FieldLabel>Jumlah Pax</FieldLabel>
-                                                <Input value={formatIrQuantity(quantity)} readOnly />
-                                            </Field>
-                                            <Field>
-                                                <FieldLabel>Harga</FieldLabel>
-                                                <Input value={formatRupiah(unitPrice)} readOnly />
-                                            </Field>
-                                            <Field className="md:col-span-2">
                                                 <FieldLabel htmlFor={`ir-package-${index + 1}-menu`}>Detail Menu</FieldLabel>
                                                 <Textarea
                                                     id={`ir-package-${index + 1}-menu`}
@@ -1015,8 +1031,6 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                     locationDisabled={locationSelectionDisabled}
                                                     servingTypes={foodServingTypes}
                                                     loadingServingTypes={loadingFoodServingTypes}
-                                                    servingTime={formatIrServingTime(draft.order.serving_time)}
-                                                    onServingTimeChange={(time) => updatePackageServing(draft, { serving_time: time || null })}
                                                     onChange={(allocations) => updatePackageServing(draft, { serving_locations: allocations })}
                                                 />
                                             )}
@@ -1032,7 +1046,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                 <legend className="max-w-full px-2 text-sm font-semibold wrap-anywhere">
                                                     Paket {index + 1} · {item.product_name}
                                                 </legend>
-                                                <div className="grid gap-4 sm:grid-cols-2">
+                                                <div className="grid gap-4 sm:grid-cols-3">
                                                     <Field>
                                                         <FieldLabel>Jumlah Pax</FieldLabel>
                                                         <Input value={formatIrQuantity(item.quantity)} readOnly />
@@ -1041,7 +1055,18 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                         <FieldLabel>Harga</FieldLabel>
                                                         <Input value={formatRupiah(item.unit_price)} readOnly />
                                                     </Field>
-                                                    <Field className="sm:col-span-2">
+                                                    <Field>
+                                                        <FieldLabel htmlFor={`serving-time-${item.id}`}>Jam Penyajian</FieldLabel>
+                                                        <TimePicker
+                                                            id={`serving-time-${item.id}`}
+                                                            value={formatIrServingTime(request.time)}
+                                                            onChange={(time) => updatePackageRequest(request, { time })}
+                                                            placeholder="Pilih jam penyajian"
+                                                            disabled={submitting}
+                                                            clearable
+                                                        />
+                                                    </Field>
+                                                    <Field className="sm:col-span-3">
                                                         <EventOrderDescriptionEditor
                                                             label="Detail Menu"
                                                             value={request.description}
@@ -1069,16 +1094,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                                 </SelectContent>
                                                             </Select>
                                                         </Field>
-                                                        <Field>
-                                                            <FieldLabel htmlFor={`serving-time-${item.id}`}>Jam Penyajian</FieldLabel>
-                                                            <Input
-                                                                id={`serving-time-${item.id}`}
-                                                                type="time"
-                                                                value={formatIrServingTime(request.time)}
-                                                                onChange={(event) => updatePackageRequest(request, { time: event.target.value })}
-                                                            />
-                                                        </Field>
-                                                        <Field className="min-w-0 sm:col-span-2">
+                                                        <Field className="min-w-0">
                                                             <FieldLabel htmlFor={`package-location-${item.id}`}>Tempat Penyajian</FieldLabel>
                                                             <Select
                                                                 value={request.locationId === null ? "none" : String(request.locationId)}
@@ -1160,41 +1176,37 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                             )}
 
                             {!usesServingAllocations && !hasFoodPackages && (
-                                <Field>
-                                    <FieldLabel>Jumlah Pax</FieldLabel>
-                                    <Input
-                                        value={formatIrQuantity(foodInvoiceItem?.quantity ?? formData.quantity)}
-                                        readOnly
-                                        placeholder="Auto fill"
-                                        className="bg-slate-100"
-                                    />
-                                </Field>
-                            )}
-
-                            {!usesServingAllocations && !hasFoodPackages && (
-                                <Field>
-                                    <FieldLabel htmlFor="event-order-serving-time">Jam Penyajian</FieldLabel>
-                                    <Input
-                                        id="event-order-serving-time"
-                                        type="time"
-                                        value={formatIrServingTime(formData.serving_time)}
-                                        onChange={(event) =>
-                                            updateField("serving_time", event.target.value || null)
-                                        }
-                                    />
-                                </Field>
-                            )}
-
-                            {!usesServingAllocations && !hasFoodPackages && (
-                                <Field>
-                                    <FieldLabel>Harga</FieldLabel>
-                                    <Input
-                                        value={formatRupiah(foodInvoiceItem?.unit_price ?? formData.unit_price)}
-                                        readOnly
-                                        placeholder="Auto fill"
-                                        className="bg-slate-100"
-                                    />
-                                </Field>
+                                <div className="grid gap-4 sm:grid-cols-3 md:col-span-2">
+                                    <Field>
+                                        <FieldLabel>Jumlah Pax</FieldLabel>
+                                        <Input
+                                            value={formatIrQuantity(foodInvoiceItem?.quantity ?? formData.quantity)}
+                                            readOnly
+                                            placeholder="Auto fill"
+                                            className="bg-slate-100"
+                                        />
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel>Harga</FieldLabel>
+                                        <Input
+                                            value={formatRupiah(foodInvoiceItem?.unit_price ?? formData.unit_price)}
+                                            readOnly
+                                            placeholder="Auto fill"
+                                            className="bg-slate-100"
+                                        />
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel htmlFor="event-order-serving-time">Jam Penyajian</FieldLabel>
+                                        <TimePicker
+                                            id="event-order-serving-time"
+                                            value={formatIrServingTime(formData.serving_time)}
+                                            onChange={(time) => updateField("serving_time", time || null)}
+                                            placeholder="Pilih jam penyajian"
+                                            disabled={submitting}
+                                            clearable
+                                        />
+                                    </Field>
+                                </div>
                             )}
 
                             {!usesServingAllocations && !hasFoodPackages && servingLocationField}

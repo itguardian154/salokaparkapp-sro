@@ -41,7 +41,7 @@ export default function IrOrderItemCards({ items, kind }: IrOrderItemCardsProps)
                             {isFood ? "Paket" : "Barang"} {index + 1} · {item.product_name}
                         </h5>
                         <div>
-                            <dl className="grid min-w-0 grid-cols-2 content-start gap-3 p-3 text-sm">
+                            <dl className={`grid min-w-0 grid-cols-2 content-start gap-3 p-3 text-sm ${isFood ? "lg:grid-cols-3" : ""}`}>
                                 <div>
                                     <dt className="text-xs text-muted-foreground">{isFood ? "Jumlah Pax" : "Jumlah"}</dt>
                                     <dd>{formatIrQuantity(item.quantity)}</dd>
@@ -50,8 +50,14 @@ export default function IrOrderItemCards({ items, kind }: IrOrderItemCardsProps)
                                     <dt className="text-xs text-muted-foreground">Harga</dt>
                                     <dd>{formatRupiah(item.unit_price)}</dd>
                                 </div>
+                                {isFood && (
+                                    <div>
+                                        <dt className="text-xs text-muted-foreground">Jam Penyajian</dt>
+                                        <dd>{serving?.time || "-"}</dd>
+                                    </div>
+                                )}
                                 {description && description !== item.product_name && (
-                                    <div className="col-span-2">
+                                    <div className="col-span-full">
                                         <dt className="text-xs text-muted-foreground">{isFood ? "Detail Menu" : "Detail Barang"}</dt>
                                         <dd><EventOrderDescription value={description} /></dd>
                                     </div>
@@ -60,10 +66,6 @@ export default function IrOrderItemCards({ items, kind }: IrOrderItemCardsProps)
                             {isFood && (
                                 <section className="min-w-0 space-y-3 border-t p-3 text-sm">
                                     <h6 className="font-semibold">Lokasi Penyajian</h6>
-                                    <dl>
-                                        <dt className="text-xs text-muted-foreground">Jam Penyajian</dt>
-                                        <dd>{serving?.time || "-"}</dd>
-                                    </dl>
                                     <ul className="space-y-2">
                                         {servingLocations.map((location, locationIndex) => {
                                             const quantity = servingLocations.length === 1

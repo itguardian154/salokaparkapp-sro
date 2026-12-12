@@ -12,7 +12,6 @@ import {
 import {
   Building2Icon,
   CalendarDays,
-  Clock,
   HandCoins,
 } from "lucide-react";
 
@@ -21,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/field";
 
 import SearchablePopover from "@/components/searchable-popover";
+import TimePicker from "@/components/time-picker";
 
 import DetailActionFooter, {
   type DetailAction,
@@ -49,12 +49,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 
 import CreateEventOrderModal from "./create-event-order";
 import EventOrderContent from "./event-order-content";
@@ -738,79 +732,13 @@ export default function CreateReservasi() {
               </Field>
 
               <Field>
-                <FieldLabel>Jam Kedatangan</FieldLabel>
-
-                <Popover>
-                  <PopoverTrigger>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full justify-start text-left font-normal"
-                    >
-                      <Clock className="mr-2 h-4 w-4 text-muted-foreground" />
-                      {arrivalTime || "Pilih jam kedatangan"}
-                    </Button>
-                  </PopoverTrigger>
-
-                  <PopoverContent
-                    className="w-64 p-3"
-                    align="start"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Select
-                        value={arrivalTime.split(":")[0] || ""}
-                        onValueChange={(hour) => {
-                          const minute =
-                            arrivalTime.split(":")[1] || "00";
-
-                          setArrivalTime(`${hour}:${minute}`);
-                        }}
-                      >
-                        <SelectTrigger className="flex-1">
-                          <SelectValue placeholder="Jam" />
-                        </SelectTrigger>
-
-                        <SelectContent className="max-h-60">
-                          {Array.from({ length: 24 }, (_, i) => (
-                            <SelectItem
-                              key={i}
-                              value={String(i).padStart(2, "0")}
-                            >
-                              {String(i).padStart(2, "0")}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-
-                      <span className="font-semibold">:</span>
-
-                      <Select
-                        value={arrivalTime.split(":")[1] || ""}
-                        onValueChange={(minute) => {
-                          const hour =
-                            arrivalTime.split(":")[0] || "00";
-
-                          setArrivalTime(`${hour}:${minute}`);
-                        }}
-                      >
-                        <SelectTrigger className="flex-1">
-                          <SelectValue placeholder="Menit" />
-                        </SelectTrigger>
-
-                        <SelectContent className="max-h-60">
-                          {Array.from({ length: 60 }, (_, i) => (
-                            <SelectItem
-                              key={i}
-                              value={String(i).padStart(2, "0")}
-                            >
-                              {String(i).padStart(2, "0")}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </PopoverContent>
-                </Popover>
+                <FieldLabel htmlFor="reservation-arrival-time">Jam Kedatangan</FieldLabel>
+                <TimePicker
+                  id="reservation-arrival-time"
+                  value={arrivalTime}
+                  onChange={setArrivalTime}
+                  placeholder="Pilih jam kedatangan"
+                />
               </Field>
             </div>
           </DetailSection>

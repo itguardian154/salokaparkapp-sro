@@ -8,7 +8,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { FaFilter } from "react-icons/fa6";
 import { FaSearch } from "react-icons/fa";
-import useDebounce from "@/hooks/use-debounce";
 
 type FilterBarProps = {
   search: string;
@@ -32,7 +31,7 @@ export default function FilterBar({
   onReset,
 }: FilterBarProps) {
   const [searchValue, setSearchValue] = useState(search);
-  const debouncedSearch = useDebounce(searchValue, debounceDelay);
+  const searchTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const onSearchChangeRef = useRef(onSearchChange);
 
   useEffect(() => {
@@ -41,13 +40,21 @@ export default function FilterBar({
 
   useEffect(() => {
     setSearchValue(search);
+    return () => clearTimeout(searchTimeout.current);
   }, [search]);
 
-  useEffect(() => {
-    if (debouncedSearch !== search) {
-      onSearchChangeRef.current(debouncedSearch);
+  function changeSearch(value: string) {
+    setSearchValue(value);
+    clearTimeout(searchTimeout.current);
+    if (value !== search) {
+      searchTimeout.current = setTimeout(() => onSearchChangeRef.current(value), debounceDelay);
     }
-  }, [debouncedSearch, search]);
+  }
+
+  function submitSearch() {
+    clearTimeout(searchTimeout.current);
+    onSearchChange(searchValue);
+  }
 
   // Cek apakah ada isi filter
   const hasFilter = !!children;
@@ -59,7 +66,13 @@ export default function FilterBar({
         <input
           type="text"
           value={searchValue}
-          onChange={(event) => setSearchValue(event.target.value)}
+          onChange={(event) => changeSearch(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              submitSearch();
+            }
+          }}
           placeholder={placeholder}
           className="
             w-full
@@ -161,6 +174,8 @@ export default function FilterBar({
           /* Tidak ada filter */
           <button
             type="button"
+            onClick={submitSearch}
+            aria-label="Cari"
             className="
                   absolute
                   right-1
@@ -181,9 +196,9 @@ export default function FilterBar({
                   focus:ring-2
                   focus:ring-primer-80/30
                 "
-            title="Tidak ada filter"
+            title="Cari"
           >
-            <FaSearch className="h-3.5 w-3.5" />
+            <FaSearch className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
       </div>

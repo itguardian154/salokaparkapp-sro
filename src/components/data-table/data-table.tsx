@@ -5,6 +5,7 @@ interface DataTableProps<TData extends RowData> {
   table: ReactTable<typeof dataTableFeatures, TData>;
   loading?: boolean;
   header?: React.ReactNode;
+  emptyState?: React.ReactNode;
   cellClassName?: string;
   containerClassName?: string;
 }
@@ -13,6 +14,7 @@ const DataTable = <TData extends RowData>({
   table,
   loading = false,
   header,
+  emptyState = "Saat ini data kosong",
   cellClassName = "",
   containerClassName = "",
 }: DataTableProps<TData>) => {
@@ -77,15 +79,15 @@ const DataTable = <TData extends RowData>({
             {loading && (
               <tr>
                 <td colSpan={columnCount} className="p-4 text-center">
-                  Sedang memuat data...
+                  <span role="status">Sedang memuat data...</span>
                 </td>
               </tr>
             )}
 
-            {!loading && rows.length === 0 && (
+            {!loading && rows.length === 0 && emptyState != null && (
               <tr>
                 <td colSpan={columnCount} className="p-4 text-center">
-                  Saat ini data kosong
+                  {emptyState}
                 </td>
               </tr>
             )}

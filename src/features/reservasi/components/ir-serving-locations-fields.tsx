@@ -21,8 +21,6 @@ type IrServingLocationsFieldsProps = {
     locationDisabled: boolean;
     servingTypes: FoodServingType[];
     loadingServingTypes: boolean;
-    servingTime: string;
-    onServingTimeChange: (value: string) => void;
     onChange: (allocations: EventOrderServingAllocation[]) => void;
 };
 
@@ -35,8 +33,6 @@ export default function IrServingLocationsFields({
     locationDisabled,
     servingTypes,
     loadingServingTypes,
-    servingTime,
-    onServingTimeChange,
     onChange,
 }: IrServingLocationsFieldsProps) {
     const split = allocations.length > 1;
@@ -53,7 +49,7 @@ export default function IrServingLocationsFields({
     }
 
     return (
-        <div className="space-y-3 border-t border-border pt-4 md:col-span-2">
+        <div className="space-y-3 border-t border-border pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold">Lokasi Penyajian</h4>
                 <Button
@@ -66,15 +62,6 @@ export default function IrServingLocationsFields({
                     Tambah Lokasi
                 </Button>
             </div>
-            <Field className="sm:max-w-xs">
-                <FieldLabel htmlFor={`${idPrefix}-time`}>Jam Penyajian</FieldLabel>
-                <Input
-                    id={`${idPrefix}-time`}
-                    type="time"
-                    value={servingTime}
-                    onChange={(event) => onServingTimeChange(event.currentTarget.value)}
-                />
-            </Field>
             {allocations.map((allocation, index) => {
                 const selectedId = allocation.location_id;
                 const savedLocation = allocation.location?.name;

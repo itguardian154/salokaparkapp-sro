@@ -116,9 +116,10 @@ const useReservasiApproval = ({
             const nextApprovers = action === "submit" && Array.isArray(approvers) && approvers.length > 0
                 ? `Approver berikutnya ${approvers.join(", ")}.`
                 : undefined;
+            const message = typeof response.message === "string" ? response.message : undefined;
             toast.add({
                 title: `${label} ${documentLabel} berhasil`,
-                description: [response.message, nextApprovers].filter(Boolean).join("\n") || undefined,
+                description: [message, nextApprovers].filter(Boolean).join("\n") || undefined,
                 type: "success",
             });
 
