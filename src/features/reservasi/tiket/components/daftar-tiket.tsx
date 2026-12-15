@@ -1,390 +1,87 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import axios from "axios";
+import { useId, type ReactNode } from "react";
 import { CalendarClock, CirclePlus, Loader2, Printer, RotateCcw, ScanBarcode, Ticket, Timer, Wallet } from "lucide-react";
 
-import type { FormEvent, ReactNode } from "react";
 import TablePagination from "@/components/data-table/table-pagination";
 import DetailSection from "@/components/detail-page/detail-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { toast } from "@/components/ui/toast";
 import DepositTiketModal from "@/features/ticket-adjustment/deposit/components/deposit-tiket";
 import { MAX_DEPOSIT_BARCODES } from "@/features/ticket-adjustment/deposit/types/deposit";
 import RescheduleTiketModal from "@/features/ticket-adjustment/reschedule/components/reschedule-tiket";
-import { useTiket } from "../hooks/use-tiket";
-import { getUnusedSalesOrderTickets, isPrintedAndUnused } from "../service/tiket-service";
-import type { Ticket as TicketData, TicketStatusSummary } from "../service/tiket-service";
-import { formatDate } from "../utils/reservasi";
+import { useDaftarTiket } from "../hooks/use-daftar-tiket";
+import type { TicketStatusSummary } from "../types/tiket";
+import { formatDate } from "../../utils/reservasi";
 import ReprintTiketModal from "./reprint-tiket";
-
-type TicketId = TicketData["id"];
-const reprintPageSize = 25;
-
-interface TicketSelection {
-    action: "reprint" | "reschedule" | "deposit";
-    tickets: Map<TicketId, TicketData>;
-}
-
-interface ReprintTicketList {
-    tickets: TicketData[];
-    page: number;
-}
 
 interface DaftarTiketProps {
     renderActions: (disabled: boolean) => ReactNode;
     salesOrderId: number;
     salesOrderNumber: string;
+    arrivalDate: string | null;
     ticketCreatedCount: number;
     remainingCreateCount: number;
     ticketPrintedCount: number;
     onSuccess: (summary?: TicketStatusSummary) => void | Promise<void>;
 }
 
-interface ResetResult {
-    confirmed: TicketId[];
-    unconfirmed: { id: TicketId; message: string }[];
-}
-
-const getErrorMessage = (error: unknown, fallback: string): string => {
-    if (axios.isAxiosError(error)) {
-        const message = error.response?.data?.message;
-        if (typeof message === "string") return message;
-    }
-    return error instanceof Error ? error.message : fallback;
-};
-
 const DaftarTiket = ({
     renderActions,
     salesOrderId,
     salesOrderNumber,
+    arrivalDate,
     ticketCreatedCount,
     remainingCreateCount,
     ticketPrintedCount,
     onSuccess,
 }: DaftarTiketProps) => {
-    const { ambilDaftarTiket, resetStatusCetak } = useTiket(salesOrderId);
-    const [tickets, setTickets] = useState<TicketData[]>([]);
-    const [loadedOrderId, setLoadedOrderId] = useState<number | null>(null);
-    const [loadAttempt, setLoadAttempt] = useState(0);
-    const [page, setPage] = useState(1);
-    const [pagination, setPagination] = useState({ from: 0, to: 0, total: 0, lastPage: 1, pageSize: 0 });
-    const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
-    const [refreshing, setRefreshing] = useState(false);
-    const [result, setResult] = useState<ResetResult | null>(null);
-    const [selection, setSelection] = useState<TicketSelection | null>(null);
-    const [reprintList, setReprintList] = useState<ReprintTicketList | "error" | null>(null);
-    const [confirmationOpen, setConfirmationOpen] = useState(false);
-    const [scanning, setScanning] = useState(false);
-    const [scanMessage, setScanMessage] = useState("");
-    const submitLock = useRef(false);
-    const scannerRef = useRef<HTMLInputElement>(null);
-    const selectionRequest = useRef<AbortController | null>(null);
-    const scanCandidates = useRef<TicketData[] | null>(null);
     const scannerId = useId();
-    const busy = submitting || refreshing;
-    const reprinting = selection?.action === "reprint";
-    const rescheduling = selection?.action === "reschedule";
-    const depositing = selection?.action === "deposit";
-    const canScanTickets = rescheduling || depositing;
-    const actionLabel = reprinting ? "Cetak Ulang" : depositing ? "Deposit" : "Reschedule";
-    const confirmationTickets = useMemo(
-        () => selection && confirmationOpen ? [...selection.tickets.values()] : [],
-        [selection, confirmationOpen],
-    );
-
-    useEffect(() => {
-        if (ticketCreatedCount === 0) return;
-
-        const controller = new AbortController();
-
-        const fetchTickets = async () => {
-            try {
-                if (!salesOrderNumber.trim()) {
-                    throw new Error("Nomor Sales Order tidak ditemukan.");
-                }
-                const response = await ambilDaftarTiket(salesOrderNumber, page, controller.signal);
-                if (controller.signal.aborted) return;
-
-                const orderTickets = response.tickets.filter((ticket) =>
-                    Number(ticket.sales_order_id) === salesOrderId,
-                );
-
-                setTickets([...new Map(orderTickets.map((ticket) =>
-                    [ticket.id, ticket] as const,
-                )).values()]);
-                const total = response.total ?? ticketCreatedCount;
-                setPagination((current) => {
-                    const pageSize = response.perPage ?? (page === 1 ? response.tickets.length : current.pageSize);
-                    const offset = (page - 1) * pageSize;
-                    return {
-                        pageSize,
-                        from: response.from ?? (orderTickets.length ? offset + 1 : 0),
-                        to: response.to ?? (orderTickets.length ? offset + orderTickets.length : 0),
-                        total,
-                        lastPage: response.lastPage ?? (pageSize ? Math.max(1, Math.ceil(total / pageSize)) : 1),
-                    };
-                });
-                setLoadedOrderId(salesOrderId);
-            } catch (err) {
-                if (!controller.signal.aborted) {
-                    toast.add({
-                        title: "Gagal memuat daftar tiket",
-                        description: getErrorMessage(err, "Daftar tiket belum tersedia."),
-                        type: "error",
-                    });
-                }
-            } finally {
-                if (!controller.signal.aborted) setLoading(false);
-            }
-        };
-
-        void fetchTickets();
-        return () => controller.abort();
-    }, [loadAttempt, salesOrderId, salesOrderNumber, ambilDaftarTiket, page, ticketCreatedCount]);
-
-    useEffect(() => () => selectionRequest.current?.abort(), []);
-
-    const reprintPage = reprintList && reprintList !== "error" ? reprintList : null;
-    const reprintTotal = reprintPage?.tickets.length ?? 0;
-    const reprintOffset = ((reprintPage?.page ?? 1) - 1) * reprintPageSize;
-    const visibleTickets = reprinting
-        ? reprintPage?.tickets.slice(reprintOffset, reprintOffset + reprintPageSize) ?? []
-        : tickets;
-    const visiblePage = reprinting ? reprintPage?.page ?? 1 : page;
-    const visiblePagination = reprinting ? {
-        from: visibleTickets.length ? reprintOffset + 1 : 0,
-        to: reprintOffset + visibleTickets.length,
-        total: reprintTotal,
-        lastPage: Math.max(1, Math.ceil(reprintTotal / reprintPageSize)),
-    } : pagination;
-
-    const isSelectable = (ticket: TicketData) => reprinting
-        ? isPrintedAndUnused(ticket)
-        : ticket.date_used == null && (!depositing || Boolean(ticket.barcode?.trim()));
-    const selectableTickets = selection ? visibleTickets.filter(isSelectable) : [];
-    const selectionCount = selection?.tickets.size ?? 0;
-    const exceedsDepositLimit = depositing && selectionCount > MAX_DEPOSIT_BARCODES;
+    const {
+        selection,
+        actionLabel,
+        busy,
+        reprinting,
+        rescheduling,
+        depositing,
+        confirmationOpen,
+        confirmationTickets,
+        selectionCount,
+        canContinue,
+        clearSelection,
+        startSelection,
+        openConfirmation,
+        result,
+        refreshData,
+        refreshing,
+        canScanTickets,
+        handleScan,
+        scannerRef,
+        scanning,
+        scanMessage,
+        candidatesReady,
+        visiblePage,
+        visiblePagination,
+        changePage,
+        visibleTickets,
+        allSelected,
+        selectionDisabled,
+        selectableTickets,
+        updateSelection,
+        exceedsDepositLimit,
+        listLoading,
+        isSelectable,
+        loadReprintTickets,
+        reloadTicketPage,
+        closeConfirmation,
+        handleTicketAdjustmentSuccess,
+        submitting,
+        handleReset,
+        isEmpty,
+    } = useDaftarTiket({ salesOrderId, salesOrderNumber, ticketCreatedCount, onSuccess });
     const TicketRow = selection ? "label" : "div";
 
-    const listLoading = reprinting ? reprintList === null : loading;
-    const candidatesReady = reprinting ? reprintPage !== null : loadedOrderId === salesOrderId && !loading;
-    const canContinue = selectionCount > 0 && !exceedsDepositLimit && !busy && !scanning && result === null;
-    const allSelected = selectableTickets.length > 0 && selectableTickets.every((ticket) => selection?.tickets.has(ticket.id));
-    const selectionDisabled = !candidatesReady || busy || result !== null;
-
-    const updateSelection = (affectedTickets: TicketData[], checked: boolean) => {
-        setSelection((current) => {
-            if (current === null) return current;
-
-            const next = new Map(current.tickets);
-            for (const ticket of affectedTickets) {
-                if (checked) next.set(ticket.id, ticket);
-                else next.delete(ticket.id);
-            }
-            return { ...current, tickets: next };
-        });
-    };
-
-    const closeConfirmation = () => {
-        if (submitLock.current) return;
-        setConfirmationOpen(false);
-        scannerRef.current?.focus();
-    };
-
-    const clearSelection = () => {
-        selectionRequest.current?.abort();
-        selectionRequest.current = null;
-        scanCandidates.current = null;
-        setReprintList(null);
-        setScanning(false);
-        setScanMessage("");
-        setConfirmationOpen(false);
-        setSelection(null);
-    };
-
-    const loadReprintTickets = async () => {
-        if (selectionRequest.current) return;
-
-        const controller = new AbortController();
-        selectionRequest.current = controller;
-        setReprintList(null);
-        try {
-            const candidates = await getUnusedSalesOrderTickets(
-                salesOrderId, salesOrderNumber, ticketCreatedCount, controller.signal,
-            );
-            if (!controller.signal.aborted) {
-                setReprintList({ tickets: candidates.filter(isPrintedAndUnused), page: 1 });
-            }
-        } catch (error) {
-            if (!controller.signal.aborted) {
-                setReprintList("error");
-                toast.add({
-                    title: "Gagal memuat tiket tercetak",
-                    description: getErrorMessage(error, "Daftar tiket belum tersedia."),
-                    type: "error",
-                });
-            }
-        } finally {
-            if (selectionRequest.current === controller) selectionRequest.current = null;
-        }
-    };
-
-    const handleScan = async (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const input = scannerRef.current;
-        const code = input?.value.trim();
-        if (!input || !code || !canScanTickets || confirmationOpen || selectionRequest.current) return;
-
-        const controller = new AbortController();
-        selectionRequest.current = controller;
-        setScanning(true);
-        setScanMessage("");
-        input.focus();
-
-        try {
-            const candidates = scanCandidates.current ?? await getUnusedSalesOrderTickets(
-                salesOrderId, salesOrderNumber, ticketCreatedCount, controller.signal,
-            );
-            if (controller.signal.aborted) return;
-
-            scanCandidates.current = candidates;
-            const matches = candidates.filter((ticket) => ticket.barcode?.trim() === code && isSelectable(ticket));
-            input.value = "";
-            if (matches.length === 0) {
-                toast.add({ title: "Barcode tidak cocok dengan tiket yang tersedia.", type: "error" });
-                return;
-            }
-            updateSelection(matches, true);
-            setScanMessage(`${matches.length} tiket dicentang.`);
-        } catch (error) {
-            if (!controller.signal.aborted) {
-                toast.add({
-                    title: "Gagal mencari kode tiket",
-                    description: getErrorMessage(error, "Coba lagi."),
-                    type: "error",
-                });
-            }
-        } finally {
-            if (selectionRequest.current === controller) {
-                selectionRequest.current = null;
-                setScanning(false);
-            }
-        }
-    };
-
-    const reloadReservation = async (summary?: TicketStatusSummary) => {
-        try {
-            await onSuccess(summary);
-            return true;
-        } catch (err) {
-            toast.add({
-                title: "Gagal memperbarui detail reservasi",
-                description: getErrorMessage(err, "Muat ulang detail reservasi untuk mencoba lagi."),
-                type: "error",
-            });
-            return false;
-        }
-    };
-
-    const handleTicketAdjustmentSuccess = async () => {
-        const refreshed = await reloadReservation();
-        clearSelection();
-        if (refreshed) return;
-
-        setLoadedOrderId(null);
-        setLoading(true);
-        setLoadAttempt((attempt) => attempt + 1);
-    };
-
-    const handleReset = async () => {
-        if (selection?.action !== "reprint" || !confirmationOpen || !canContinue || submitLock.current) return;
-
-        submitLock.current = true;
-        setSubmitting(true);
-        const ids = [...selection.tickets.keys()];
-        try {
-            let confirmed: TicketId[] = [];
-            let failureMessage = "Status reset belum terkonfirmasi.";
-            let responseMatchesOrder = false;
-            let summary: TicketStatusSummary | undefined;
-
-            try {
-                const { data } = await resetStatusCetak(ids);
-                responseMatchesOrder = Number(data.sales_order_id) === salesOrderId;
-                if (!responseMatchesOrder) throw new Error("Respons reset tidak sesuai dengan Sales Order.");
-
-                if (data.summary && [
-                    data.summary.ticket_created_count,
-                    data.summary.ticket_printed_count,
-                    data.summary.ticket_used_count,
-                ].every((count) => Number.isInteger(count) && count >= 0)) {
-                    summary = data.summary;
-                }
-
-                const returnedIds = new Set(Object.values(data.ticket_ids ?? {}).map(Number));
-                if (returnedIds.size !== Number(data.reset_count)) {
-                    throw new Error("Respons reset tidak sesuai dengan Sales Order atau jumlah tiket.");
-                }
-                confirmed = ids.filter((id) => returnedIds.has(Number(id)));
-            } catch (error) {
-                failureMessage = getErrorMessage(error, failureMessage);
-            }
-
-            const confirmedIds = new Set(confirmed);
-            const unconfirmed = ids
-                .filter((id) => !confirmedIds.has(id))
-                .map((id) => ({ id, message: failureMessage }));
-            setResult({ confirmed, unconfirmed });
-            if (confirmed.length > 0) {
-                toast.add({
-                    title: `${confirmed.length} tiket berhasil direset.`,
-                    type: "success",
-                });
-            }
-            if (unconfirmed.length > 0) {
-                toast.add({
-                    title: `${unconfirmed.length} reset belum terkonfirmasi.`,
-                    description: "Perbarui data dan periksa status tiket sebelum mencoba lagi.",
-                    type: "warning",
-                });
-            }
-            setTickets((prev) => prev.map((ticket) => confirmedIds.has(ticket.id) ? { ...ticket, is_printed: false, printed_at: null } : ticket));
-            if (responseMatchesOrder) await reloadReservation(summary);
-        } finally {
-            clearSelection();
-            submitLock.current = false;
-            setSubmitting(false);
-        }
-    };
-
-    const refreshData = async () => {
-        if (submitLock.current || busy) return;
-        submitLock.current = true;
-        setRefreshing(true);
-        try {
-            await reloadReservation();
-        } finally {
-            submitLock.current = false;
-            setRefreshing(false);
-        }
-    };
-
-    const changePage = (nextPage: number) => {
-        if (busy || result !== null || nextPage === visiblePage) return;
-        if (reprinting && reprintPage) {
-            setReprintList({ ...reprintPage, page: nextPage });
-            return;
-        }
-
-        setLoading(true);
-        setLoadedOrderId(null);
-        setPage(nextPage);
-    };
-
-    if (ticketCreatedCount === 0) {
+    if (isEmpty) {
         return (
             <DetailSection icon={Ticket} title="Tiket" variant="orange">
                 <div className="flex flex-col items-center gap-4 px-5 py-10 text-center">
@@ -441,7 +138,7 @@ const DaftarTiket = ({
                         type="button"
                         size="lg"
                         variant={reprinting ? "amberBorder" : depositing ? "slate" : "purple"}
-                        onClick={() => setConfirmationOpen(true)}
+                        onClick={openConfirmation}
                         disabled={!canContinue}
                     >
                         <span>
@@ -460,7 +157,7 @@ const DaftarTiket = ({
                         title="Reschedule"
                         className="max-sm:size-10 max-sm:px-0"
                         disabled={busy || result !== null}
-                        onClick={() => setSelection({ action: "reschedule", tickets: new Map() })}
+                        onClick={() => startSelection("reschedule")}
                     >
                         <CalendarClock size={16} aria-hidden="true" />
                         <span className="hidden sm:inline">Reschedule</span>
@@ -473,7 +170,7 @@ const DaftarTiket = ({
                         title="Deposit"
                         className="max-sm:size-10 max-sm:px-0"
                         disabled={busy || result !== null}
-                        onClick={() => setSelection({ action: "deposit", tickets: new Map() })}
+                        onClick={() => startSelection("deposit")}
                     >
                         <Wallet size={16} aria-hidden="true" />
                         <span className="hidden sm:inline">Deposit</span>
@@ -490,10 +187,7 @@ const DaftarTiket = ({
                             variant="amberBorder"
                             aria-label="Cetak Ulang"
                             title="Cetak Ulang"
-                            onClick={() => {
-                                setSelection({ action: "reprint", tickets: new Map() });
-                                void loadReprintTickets();
-                            }}
+                            onClick={() => startSelection("reprint")}
                             disabled={busy || ticketPrintedCount === 0}
                             className="gap-2 max-sm:size-10 max-sm:px-0"
                         >
@@ -648,13 +342,14 @@ const DaftarTiket = ({
                             <p className="p-4 text-center text-sm text-muted-foreground">
                                 {reprinting ? "Tidak ada tiket tercetak yang bisa dicetak ulang." : "Tidak ada tiket di halaman ini."}
                             </p>
-                        ) : reprinting ? (
-                            <div className="p-4 text-center">
-                                <Button type="button" variant="outline" onClick={() => void loadReprintTickets()}>
+                        ) : (
+                            <div className="space-y-2 p-4 text-center">
+                                {!reprinting && <p role="alert" className="text-sm text-muted-foreground">Daftar tiket gagal dimuat.</p>}
+                                <Button type="button" variant="outline" onClick={reprinting ? () => void loadReprintTickets() : reloadTicketPage}>
                                     Coba Lagi
                                 </Button>
                             </div>
-                        ) : null}
+                        )}
                     </div>
                 </div>
             </div>
@@ -662,6 +357,8 @@ const DaftarTiket = ({
             {confirmationOpen && rescheduling && (
                 <RescheduleTiketModal
                     salesOrderId={salesOrderId}
+                    salesOrderNumber={salesOrderNumber}
+                    arrivalDate={arrivalDate}
                     tickets={confirmationTickets}
                     onClose={closeConfirmation}
                     onSuccess={handleTicketAdjustmentSuccess}

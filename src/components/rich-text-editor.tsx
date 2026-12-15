@@ -81,8 +81,15 @@ export default function RichTextEditor({
   }, [editor, editable, disabled]);
 
   useEffect(() => {
-    if (!editor || value === editor.getHTML() || (!value && editor.isEmpty)) return;
-    editor.commands.setContent(prepareContent(value), { emitUpdate: false });
+    if (!editor || editor.isDestroyed || !editor.schema) return;
+
+    if (value === editor.getHTML() || (!value && editor.isEmpty)) {
+      return;
+    }
+
+    editor.commands.setContent(prepareContent(value), {
+      emitUpdate: false,
+    });
   }, [editor, value]);
 
   const formatting = useEditorState({

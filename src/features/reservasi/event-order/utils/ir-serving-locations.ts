@@ -2,7 +2,7 @@ import { formatDateTime } from "@/lib/utils";
 import type {
     EventOrderServingAllocation,
     GenerateReservasiEventOrder,
-} from "../types/reservasi";
+} from "../../types/reservasi";
 
 export const IR_DEPARTMENT_ID = "DP005";
 

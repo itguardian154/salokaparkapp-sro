@@ -18,8 +18,9 @@ type DateRangePickerProps = (
       mode: "single";
       value: Date | undefined;
       onChange: (value: Date | undefined) => void;
+      minDate?: Date;
     }
-  ) & { disabled?: boolean; id?: string };
+) & { disabled?: boolean; id?: string; "aria-describedby"?: string };
 
 const calendarClassNames = {
   root: "p-1 text-slate-700 dark:text-slate-200",
@@ -43,7 +44,7 @@ const calendarClassNames = {
   weekday: "h-9 text-center text-xs font-medium text-slate-500",
   day: "h-9 w-10 p-0 text-center",
   day_button:
-    "inline-flex h-9 w-9 items-center justify-center rounded-full text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:hover:bg-emerald-900/40",
+    "inline-flex h-9 w-9 items-center justify-center rounded-full text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed aria-disabled:cursor-not-allowed dark:enabled:hover:bg-emerald-900/40",
   outside: "text-slate-300 dark:text-slate-600",
   today: "font-semibold text-emerald-600",
   disabled: "cursor-not-allowed opacity-40",
@@ -55,6 +56,7 @@ const calendarClassNames = {
 
 export default function DateRangePicker(props: DateRangePickerProps) {
   const [open, setOpen] = useState(false);
+  const [currentYear] = useState(() => new Date().getFullYear());
   const displayValue =
     props.mode === "single"
       ? props.value
@@ -73,6 +75,7 @@ export default function DateRangePicker(props: DateRangePickerProps) {
     >
       <PopoverTrigger
         id={props.id}
+        aria-describedby={props["aria-describedby"]}
         type="button"
         disabled={props.disabled}
         className="flex h-11 w-full items-center justify-between rounded-lg border border-slate-300 bg-white px-4 text-sm text-slate-700 shadow-sm outline-none transition focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-white"
@@ -103,8 +106,9 @@ export default function DateRangePicker(props: DateRangePickerProps) {
             mode="single"
             captionLayout="dropdown"
             navLayout="around"
-            startMonth={new Date(new Date().getFullYear() - 10, 0)}
-            endMonth={new Date(new Date().getFullYear() + 20, 11, 31)}
+            startMonth={props.minDate ?? new Date(currentYear - 10, 0)}
+            endMonth={new Date(Math.max(currentYear + 20, props.minDate?.getFullYear() ?? currentYear), 11, 31)}
+            disabled={props.minDate ? { before: props.minDate } : undefined}
             selected={props.value}
             onSelect={(date) => {
               props.onChange(date);
@@ -119,8 +123,8 @@ export default function DateRangePicker(props: DateRangePickerProps) {
             mode="range"
             captionLayout="dropdown"
             navLayout="around"
-            startMonth={new Date(new Date().getFullYear() - 10, 0)}
-            endMonth={new Date(new Date().getFullYear() + 20, 11, 31)}
+            startMonth={new Date(currentYear - 10, 0)}
+            endMonth={new Date(currentYear + 20, 11, 31)}
             min={1}
             resetOnSelect
             selected={props.value}

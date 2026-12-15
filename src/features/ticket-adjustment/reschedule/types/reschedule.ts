@@ -56,3 +56,16 @@ export type RescheduleQueryParams = {
   "filter[search]"?: string;
   "filter[status]"?: string;
 };
+
+export type RescheduleTicketsPayload = {
+  date_plan: string;
+  mode: "selected";
+  ticket_ids: number[];
+};
+
+export type ReschedulePreviewRow = {
+  key: string;
+  productName: string;
+  previousDate: string | null;
+  count: number;
+};

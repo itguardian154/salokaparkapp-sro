@@ -1,105 +1,32 @@
-
-import { useState } from "react";
 import { Ticket, Loader2, AlertCircle } from "lucide-react";
-
 import AppModal from "@/components/base-modal";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { toast } from "@/components/ui/toast";
+import { useBuatTiket, type UseBuatTiketOptions } from "../hooks/use-buat-tiket";
 
-import { useTiket } from "../hooks/use-tiket";
-
-interface CreateTicketModalProps {
-  onClose: () => void;
-  salesOrderId: number;
-  ticket_created_count: number;
-  total_ticket_count: number;
-  ticket_printed_count: number;
-  ticket_used_count: number;
-  onSuccess: () => Promise<void>;
+interface CreateTicketModalProps extends UseBuatTiketOptions {
+  createdTicketCount: number;
+  totalTicketCount: number;
 }
 
 const CreateTicketModal = ({
-  onClose,
-  salesOrderId,
-  ticket_created_count,
-  total_ticket_count,
-  onSuccess,
+  createdTicketCount,
+  totalTicketCount,
+  ...options
 }: CreateTicketModalProps) => {
-  const remainingTickets = Math.max(0, total_ticket_count - ticket_created_count);
-  const [quantity, setQuantity] = useState(String(remainingTickets));
-  const [showConfirmation, setShowConfirmation] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const { buatTiket, loading: creating } = useTiket(salesOrderId);
-  const loading = creating || refreshing;
-
-  const parsedQuantity = Number(quantity);
-
-  // TUTUP MODAL
-  const handleClose = () => {
-    if (loading) return;
-
-    onClose();
-  };
-
-  // VALIDASI DAN BUKA KONFIRMASI
-  const handleSubmit = () => {
-    if (loading) return;
-
-    if (!Number.isInteger(parsedQuantity) || parsedQuantity <= 0) {
-      toast.add({ title: "Jumlah tiket harus berupa angka bulat lebih dari 0.", type: "warning" });
-      return;
-    }
-
-    if (parsedQuantity > remainingTickets) {
-      toast.add({
-        title: "Jumlah tiket melebihi batas",
-        description: `Sisa tiket yang dapat dibuat: ${remainingTickets.toLocaleString("id-ID")} tiket.`,
-        type: "warning",
-      });
-      return;
-    }
-
-    setShowConfirmation(true);
-  };
-
-  // KONFIRMASI BUAT TIKET
-  const handleConfirmCreate = async () => {
-    if (loading) return;
-
-    try {
-      const response = await buatTiket(parsedQuantity);
-
-      if (!response?.data?.sales_order_id) {
-        throw new Error(response?.message || "Pembuatan tiket belum terkonfirmasi.");
-      }
-    } catch (err) {
-      setShowConfirmation(false);
-      toast.add({
-        title: "Gagal membuat tiket",
-        description: err instanceof Error ? err.message : undefined,
-        type: "error",
-      });
-      return;
-    }
-
-    toast.add({ title: "Tiket berhasil dibuat.", type: "success" });
-    setRefreshing(true);
-    try {
-      await onSuccess();
-    } catch {
-      toast.add({
-        title: "Gagal memperbarui detail reservasi",
-        description: "Muat ulang halaman untuk melihat jumlah tiket terbaru sebelum membuat tiket lagi.",
-        type: "error",
-      });
-    } finally {
-      setRefreshing(false);
-      onClose();
-    }
-  };
+  const { remainingTickets } = options;
+  const {
+    quantity,
+    setQuantity,
+    parsedQuantity,
+    showConfirmation,
+    setShowConfirmation,
+    loading,
+    handleClose,
+    handleSubmit,
+    handleConfirmCreate,
+  } = useBuatTiket(options);
 
   return (
     <>
@@ -216,7 +143,7 @@ const CreateTicketModal = ({
                 Total Tiket Pesanan
               </span>
               <span className="font-semibold tabular-nums">
-                {total_ticket_count.toLocaleString("id-ID")}
+                {totalTicketCount.toLocaleString("id-ID")}
               </span>
             </div>
 
@@ -225,7 +152,7 @@ const CreateTicketModal = ({
                 Tiket Sudah Dibuat
               </span>
               <span className="font-semibold tabular-nums">
-                {ticket_created_count.toLocaleString("id-ID")}
+                {createdTicketCount.toLocaleString("id-ID")}
               </span>
             </div>
 

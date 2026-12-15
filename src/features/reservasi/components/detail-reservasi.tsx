@@ -1,6 +1,6 @@
-import { useIrOrderItems } from "../hooks/use-ir-order-items";
-import { IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
-import { useCallback, useMemo, useState } from "react";
+import { useIrOrderItems } from "../event-order/hooks/use-ir-order-items";
+import { IR_DEPARTMENT_ID } from "../event-order/utils/ir-serving-locations";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ReactNode } from "react";
 import { Tabs } from "@base-ui/react/tabs";
@@ -46,7 +46,7 @@ import type { ActivityItemData } from "@/components/activity/activity-item";
 import { useDetailReservasi } from "../hooks/use-detail-reservasi";
 import useReservasiApproval from "../hooks/use-reservasi-approval";
 import { updateEventOrderServingLocation } from "../service/reservasi-service";
-import type { TicketStatusSummary } from "../service/tiket-service";
+import { useReservasiTiket } from "../tiket/hooks/use-reservasi-tiket";
 
 import {
     formatDate,
@@ -63,12 +63,12 @@ import type {
     ReservasiActivity,
 } from "../types/reservasi";
 
-import CreateEventOrderModal from "./create-event-order";
+import CreateEventOrderModal from "../event-order/components/create-event-order";
 import ActivitySheet from "@/components/activity/activity-sheet";
-import EventOrderContent from "./event-order-content";
-import CreateTicketModal from "./buat-tiket";
-import CetakTiketModal from "./cetak-tiket";
-import DaftarTiket from "./daftar-tiket";
+import EventOrderContent from "../event-order/components/event-order-content";
+import CreateTicketModal from "../tiket/components/buat-tiket";
+import CetakTiketModal from "../tiket/components/cetak-tiket";
+import DaftarTiket from "../tiket/components/daftar-tiket";
 import BackToDraftReservasiModal from "./back-to-draft-reservasi";
 
 
@@ -182,23 +182,10 @@ const DetailReservasi = () => {
 
     const [ticketTabVisited, setTicketTabVisited] = useState(false);
     const [activeTab, setActiveTab] = useState<"reservasi" | "tiket">("reservasi");
-    const [ticketListVersion, setTicketListVersion] = useState(0);
-
-    const refreshTickets = useCallback(async (summary?: TicketStatusSummary) => {
-        if (summary) {
-            setDetail((current) => current && Number(current.id) === Number(id)
-                ? {
-                    ...current,
-                    ticket_created_count: summary.ticket_created_count,
-                    ticket_printed_count: summary.ticket_printed_count,
-                    ticket_used_count: summary.ticket_used_count,
-                }
-                : current);
-        } else {
-            await refreshDetail();
-        }
-        setTicketListVersion((version) => version + 1);
-    }, [id, refreshDetail, setDetail]);
+    const {
+        totalTicketCount, ticketCreatedCount, ticketPrintedCount, remainingCreateCount, showCreateTicket,
+        showPrintTicket, ticketListVersion, refreshTickets, refreshCreatedTickets,
+    } = useReservasiTiket({ id, detail, setDetail, refreshDetail });
 
     // Modal Event Order
     const [editingEventOrderId, setEditingEventOrderId] = useState<number | null>(null);
@@ -240,17 +227,6 @@ const DetailReservasi = () => {
             subtotal: Number(item.subtotal) || 0,
             isTicket: Boolean(item.is_ticket),
         }));
-    }, [detail?.items]);
-
-    const orderedTicketQuantity = useMemo(() => {
-        const items = detail?.items ?? [];
-        const ticketItems = items.some((item) => item.is_ticket != null)
-            ? items.filter((item) => item.is_ticket === true)
-            : items;
-        return ticketItems.reduce(
-            (total, item) => total + (Number(item.quantity) || 0),
-            0,
-        );
     }, [detail?.items]);
 
     // ==============================
@@ -320,47 +296,6 @@ const DetailReservasi = () => {
     const remainingAmount = Math.max(totalAmount - paidAmount, 0);
 
     const paymentItems = detail?.invoice?.payments ?? [];
-
-    // ==============================
-    // TICKET SUMMARY
-    // ==============================
-
-    const apiTotalTicketCount = Number(
-        detail?.total_ticket_count ?? 0,
-    );
-
-    // Asumsi: count 0/null dari API berarti kuota belum tersedia.
-    // Gunakan quantity pesanan agar Buat Tiket tetap muncul sebelum generate.
-    const totalTicketCount =
-        apiTotalTicketCount === 0
-            ? orderedTicketQuantity
-            : apiTotalTicketCount;
-
-    const ticketCreatedCount = Number(
-        detail?.ticket_created_count ?? 0,
-    );
-
-    const ticketPrintedCount = Number(
-        detail?.ticket_printed_count ?? 0,
-    );
-
-    const ticketUsedCount = Number(
-        detail?.ticket_used_count ?? 0,
-    );
-
-    const remainingCreateCount = Math.max(
-        totalTicketCount - ticketCreatedCount,
-        0,
-    );
-
-    const remainingPrintCount = Math.max(
-        ticketCreatedCount - ticketPrintedCount,
-        0,
-    );
-
-    const showCreateTicket = remainingCreateCount > 0;
-
-    const showPrintTicket = remainingPrintCount > 0;
 
     // ==============================
     // TICKET HANDLERS
@@ -895,6 +830,7 @@ const DetailReservasi = () => {
                                 key={`${detail.id}-${ticketListVersion}`}
                                 salesOrderId={Number(detail.id)}
                                 salesOrderNumber={detail.sales_order_number}
+                                arrivalDate={detail.arrival_date}
                                 ticketCreatedCount={ticketCreatedCount}
                                 remainingCreateCount={remainingCreateCount}
                                 ticketPrintedCount={ticketPrintedCount}
@@ -973,11 +909,10 @@ const DetailReservasi = () => {
                 <CreateTicketModal
                     onClose={() => setOpenCreateTicket(false)}
                     salesOrderId={Number(detail.id)}
-                    ticket_created_count={ticketCreatedCount}
-                    total_ticket_count={totalTicketCount}
-                    ticket_printed_count={ticketPrintedCount}
-                    ticket_used_count={ticketUsedCount}
-                    onSuccess={refreshTickets}
+                    createdTicketCount={ticketCreatedCount}
+                    totalTicketCount={totalTicketCount}
+                    remainingTickets={remainingCreateCount}
+                    onSuccess={refreshCreatedTickets}
                 />
             )}
 

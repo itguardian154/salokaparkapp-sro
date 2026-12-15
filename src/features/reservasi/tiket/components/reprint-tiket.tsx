@@ -2,7 +2,7 @@ import { Loader2, RotateCcw } from "lucide-react";
 
 import AppModal from "@/components/base-modal";
 import { Button } from "@/components/ui/button";
-import type { Ticket } from "../service/tiket-service";
+import type { Ticket } from "../types/tiket";
 import RingkasanTiketTerpilih from "./ringkasan-tiket-terpilih";
 
 interface ReprintTiketModalProps {

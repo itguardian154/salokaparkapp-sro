@@ -26,8 +26,8 @@ import type {
   EventOrderServingUpdate,
 } from "../types/reservasi";
 import { isEventOrderRefundEnabled } from "../utils/reservasi";
-import { formatIrPackageRequests } from "../utils/ir-package-requests";
-import { IR_DEPARTMENT_ID, mergeGeneratedIrOrders } from "../utils/ir-serving-locations";
+import { formatIrPackageRequests } from "../event-order/utils/ir-package-requests";
+import { IR_DEPARTMENT_ID, mergeGeneratedIrOrders } from "../event-order/utils/ir-serving-locations";
 
 export type ReservasiInvoiceDetail = InvoiceDetail & {
   partner_name?: string | null;

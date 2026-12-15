@@ -78,6 +78,7 @@ export type ReservasiRecord = {
 // ==============================
 
 export type ReservasiDetail = ReservasiRecord & {
+    uncreated_ticket_count: number | null;
     items: ReservasiItem[];
     event_orders: ReservasiDetailEO[];
     activities: ReservasiActivity[];
@@ -459,7 +460,11 @@ export type ReservasiListParams = {
 // ==============================
 
 export type ReservasiDetailResponse = {
-    data: ReservasiDetail;
+    data: Omit<ReservasiDetail, "ticket_created_count" | "uncreated_ticket_count"> & {
+        created_tickets_count?: number | string | null;
+        ticket_created_count?: number | string | null;
+        uncreated_ticket_count?: number | string | null;
+    };
 };
 
 // ==============================

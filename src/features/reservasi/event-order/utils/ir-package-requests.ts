@@ -1,5 +1,5 @@
 import type { IrOrderItem } from "../hooks/use-ir-order-items";
-import type { EventOrderPackageRequest } from "../types/reservasi";
+import type { EventOrderPackageRequest } from "../../types/reservasi";
 
 export const servingTypeOptions = ["Box", "Buffet", "Family Style", "Platter"];
 

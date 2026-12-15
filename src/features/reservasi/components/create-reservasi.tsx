@@ -1,5 +1,5 @@
-import { useIrOrderItems } from "../hooks/use-ir-order-items";
-import { IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
+import { useIrOrderItems } from "../event-order/hooks/use-ir-order-items";
+import { IR_DEPARTMENT_ID } from "../event-order/utils/ir-serving-locations";
 import { useNavigate } from "react-router-dom";
 import type { ReactNode } from "react";
 
@@ -50,8 +50,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import CreateEventOrderModal from "./create-event-order";
-import EventOrderContent from "./event-order-content";
+import CreateEventOrderModal from "../event-order/components/create-event-order";
+import EventOrderContent from "../event-order/components/event-order-content";
 
 import useCreateReservasi, {
   type InvoiceSearchRecord,

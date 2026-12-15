@@ -1,7 +1,12 @@
 import API_URLS from "@/config/env";
 import { getAuthEmployeeId } from "@/features/auth/utils/auth-storage";
 import axios from "axios";
-import type { RescheduleDetail, RescheduleListResponse, RescheduleQueryParams } from "../types/reschedule";
+import type {
+  RescheduleDetail,
+  RescheduleListResponse,
+  RescheduleQueryParams,
+  RescheduleTicketsPayload,
+} from "../types/reschedule";
 
 const rescheduleUrl = `${API_URLS.sro}ticket-reschedules`;
 
@@ -10,6 +15,18 @@ function getAuthHeaders() {
   if (!token) throw new Error("Token tidak ditemukan. Silakan login kembali.");
 
   return { Authorization: `Bearer ${token}`, Accept: "application/json" };
+}
+
+export async function rescheduleTickets(salesOrderId: number, payload: RescheduleTicketsPayload): Promise<void> {
+  const { data } = await axios.put<{ message?: string; success?: boolean }>(
+    `${API_URLS.sro}sales-orders/${salesOrderId}/tickets/reschedule`,
+    payload,
+    { headers: { ...getAuthHeaders(), "Content-Type": "application/json" } },
+  );
+
+  if (data?.success === false) {
+    throw new Error(data.message ?? "Perubahan jadwal tiket gagal disimpan.");
+  }
 }
 
 export async function getReschedules(

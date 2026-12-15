@@ -1,4 +1,4 @@
-import type { Ticket } from "@/features/reservasi/service/tiket-service";
+import type { Ticket } from "@/features/reservasi/tiket/types/tiket";
 import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createTicketDeposit, previewTicketDeposit } from "../service/deposit-service";

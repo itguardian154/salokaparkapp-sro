@@ -10,8 +10,8 @@ import {
     formatRupiah,
     formatTanggal,
 } from "@/lib/utils";
-import type { EventOrderLocation, EventOrderPackageRequest, EventOrderRefund, EventOrderServingAllocation } from "../types/reservasi";
-import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../utils/reservasi";
+import type { EventOrderLocation, EventOrderPackageRequest, EventOrderRefund, EventOrderServingAllocation } from "../../types/reservasi";
+import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../../utils/reservasi";
 import { EventOrderDescription } from "./event-order-description";
 import { findIrPackageItem, formatIrServingTime, IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
 

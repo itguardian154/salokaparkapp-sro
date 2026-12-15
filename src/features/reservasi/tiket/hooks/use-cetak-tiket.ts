@@ -1,25 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import axios from "axios";
-import {
-    Loader2,
-    Printer,
-} from "lucide-react";
-
-import AppModal from "@/components/base-modal";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
+import type { ReservasiItem } from "../../types/reservasi";
+import { checkPrinterConnection, type PrinterTicketPayload } from "../service/printer-service";
+import { getPrintCandidates, markTicketsPrinted } from "../service/tiket-service";
+import type { Ticket as TicketData } from "../types/tiket";
+import { getTicketVisitDate } from "../utils/ticket-date";
+import { getTicketErrorMessage } from "../utils/ticket-error";
+import { PrinterConnectionError, usePrinter } from "./use-printer";
 
-import { useTiket } from "../hooks/use-tiket";
-import { PrinterConnectionError, usePrinter } from "../hooks/use-printer";
-import { checkPrinterConnection } from "../service/printer-service";
-
-import type { Ticket as TicketData } from "../service/tiket-service";
-import type { PrinterTicketPayload } from "../service/printer-service";
-import type { ReservasiItem } from "../types/reservasi";
-
-interface CetakTiketModalProps {
+export interface UseCetakTiketOptions {
     open: boolean;
     onClose: () => void;
     salesOrderId: number;
@@ -27,7 +16,6 @@ interface CetakTiketModalProps {
     ticket_printed_count: number;
     items: ReservasiItem[];
     onSuccess?: () => void | Promise<void>;
-    mode?: "print" | "reprint";
 }
 
 type PrintPhase =
@@ -80,7 +68,7 @@ const formatRupiah = (
     }).format(Number(value));
 };
 
-const CetakTiketModal = ({
+export const useCetakTiket = ({
     open,
     onClose,
     salesOrderId,
@@ -88,12 +76,7 @@ const CetakTiketModal = ({
     ticket_printed_count,
     items,
     onSuccess,
-}: CetakTiketModalProps) => {
-    const {
-        ambilKandidatCetak,
-        tandaiSudahDicetak,
-    } = useTiket(salesOrderId);
-
+}: UseCetakTiketOptions) => {
     const {
         printing,
         cetakTiket,
@@ -144,7 +127,7 @@ const CetakTiketModal = ({
 
         const fetchCandidates = async () => {
             try {
-                const response = await ambilKandidatCetak(requestedQuantity);
+                const response = await getPrintCandidates(salesOrderId, { quantity: requestedQuantity });
                 if (!cancelled) {
                     setCandidates({
                         key: candidateKey,
@@ -154,12 +137,9 @@ const CetakTiketModal = ({
             } catch (err) {
                 if (cancelled) return;
 
-                const message = axios.isAxiosError(err) ? err.response?.data?.message : undefined;
                 toast.add({
                     title: "Gagal mengambil daftar tiket",
-                    description: typeof message === "string"
-                        ? message
-                        : err instanceof Error ? err.message : undefined,
+                    description: getTicketErrorMessage(err, "Daftar tiket belum tersedia."),
                     type: "error",
                 });
             } finally {
@@ -176,7 +156,7 @@ const CetakTiketModal = ({
             cancelled = true;
             window.clearTimeout(timeout);
         };
-    }, [open, requestedQuantity, isValidQuantity, candidateKey, ambilKandidatCetak]);
+    }, [open, requestedQuantity, isValidQuantity, candidateKey, salesOrderId]);
 
     // Pemetaan harga berdasarkan produk.
     const productPriceMap = useMemo(() => {
@@ -199,11 +179,7 @@ const CetakTiketModal = ({
                 Number(ticket.product_id),
             );
 
-            const ticketDate = formatTicketDate(
-                ticket.is_reschedule
-                    ? ticket.date_plan ?? ticket.date
-                    : ticket.date ?? ticket.date_plan,
-            );
+            const ticketDate = formatTicketDate(getTicketVisitDate(ticket));
 
             return {
                 id: ticket.id,
@@ -302,7 +278,7 @@ const CetakTiketModal = ({
 
         let statusConfirmed = false;
         try {
-            const result = await tandaiSudahDicetak(payload.map(({ id }) => id));
+            const result = await markTicketsPrinted(salesOrderId, payload.map(({ id }) => id));
             statusConfirmed = Number(result?.sales_order_id) === salesOrderId;
         } catch {
             // Request dapat gagal setelah backend memperbarui status tiket.
@@ -351,100 +327,23 @@ const CetakTiketModal = ({
         onClose();
     };
 
-    return (
-        <AppModal
-            open={open}
-            onClose={handleClose}
-            title="Cetak Tiket"
-            icon={<Printer size={18} />}
-            className="max-w-lg"
-            footer={
-                <div className="flex w-full justify-end gap-2">
-                    <Button
-                        type="button"
-                        variant="destructive"
-                        onClick={handleClose}
-                        disabled={isBusy || isLoading}
-                    >
-                        Tutup
-                    </Button>
+    const changeQuantity = (value: string) => {
+        setCandidates(null);
+        setQuantityInput(value);
+    };
 
-                    <Button
-                        type="button"
-                        onClick={handlePrint}
-                        disabled={!canPrint}
-                        variant="blue"
-                        className="gap-2"
-                    >
-                        {isBusy ? (
-                            <>
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                                {printPhase === "syncing"
-                                    ? "Memperbarui Status..."
-                                    : printPhase === "checking"
-                                        ? "Memeriksa Printer..."
-                                        : "Mengirim Tiket..."}
-                            </>
-                        ) : (
-                            <>
-                                <Printer className="h-4 w-4" />
-                                {printPhase === "done" || printPhase === "sync_failed"
-                                    ? "Tiket Sudah Dikirim"
-                                    : printPhase === "unknown"
-                                        ? "Status Pengiriman Belum Pasti"
-                                        : `Cetak ${candidatesReady ? printerPayload.length : 0} Tiket`}
-                            </>
-                        )}
-                    </Button>
-                </div>
-            }
-        >
-            <div className="space-y-5">
-                {remainingQuantity > 0 && (
-                    <div className="space-y-2">
-                        <Label htmlFor="ticket-print-quantity">Jumlah tiket yang akan dicetak</Label>
-                        <Input
-                            id="ticket-print-quantity"
-                            type="number"
-                            min={1}
-                            max={remainingQuantity}
-                            step={1}
-                            value={quantityValue}
-                            onChange={(event) => {
-                                setCandidates(null);
-                                setQuantityInput(event.target.value);
-                            }}
-                            disabled={printPhase !== "idle"}
-                            aria-invalid={!isValidQuantity}
-                            aria-describedby="ticket-print-quantity-range"
-                        />
-                        <p id="ticket-print-quantity-range" className="text-xs text-muted-foreground">
-                            Masukkan jumlah bulat dari 1 sampai {remainingQuantity} tiket.
-                        </p>
-                    </div>
-                )}
-
-                {isLoading ? (
-                    <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Loader2 className="size-4 animate-spin text-primary" />
-                        Menyiapkan tiket untuk dicetak...
-                    </p>
-                ) : (!candidatesReady || printerPayload.length === 0) && (isValidQuantity || remainingQuantity === 0) && (
-                    <p className="text-sm text-muted-foreground">
-                        {remainingQuantity > 0
-                            ? "Tiket untuk dicetak belum tersedia. Buka kembali modal untuk mencoba lagi."
-                            : "Tidak ada tiket yang perlu dicetak."}
-                    </p>
-                )}
-
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                    Pastikan aplikasi printer sudah berjalan di laptop ini
-                    sebelum menekan tombol Cetak. Request yang diterima aplikasi
-                    printer belum tentu berarti hasil cetak fisik berhasil.
-                </p>
-            </div>
-        </AppModal>
-    );
+    return {
+        handleClose,
+        handlePrint,
+        isBusy,
+        isLoading,
+        canPrint,
+        printPhase,
+        candidatesReady,
+        candidateCount: printerPayload.length,
+        remainingQuantity,
+        quantityValue,
+        changeQuantity,
+        isValidQuantity,
+    };
 };
-
-export default CetakTiketModal;

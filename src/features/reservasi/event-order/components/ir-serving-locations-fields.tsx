@@ -9,7 +9,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Plus, Trash2 } from "lucide-react";
-import type { EventOrderLocation, EventOrderServingAllocation, FoodServingType } from "../types/reservasi";
+import type { EventOrderLocation, EventOrderServingAllocation, FoodServingType } from "../../types/reservasi";
 import { createServingAllocation, formatIrQuantity } from "../utils/ir-serving-locations";
 
 type IrServingLocationsFieldsProps = {

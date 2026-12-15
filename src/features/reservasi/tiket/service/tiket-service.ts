@@ -1,82 +1,13 @@
 import axios from "axios";
 import API_URLS from "@/config/env";
-
-// ==============================
-// TYPES
-// ==============================
-
-export interface Ticket {
-  id: number;
-  sales_order_id: number;
-  sales_order_detail_id: number;
-  product_id: number;
-  product_name: string;
-  is_bonus: boolean;
-  barcode: string;
-  date: string | null;
-  date_plan: string | null;
-  is_reschedule?: boolean;
-  status: string;
-  is_printed: boolean;
-  printed_at: string | null;
-  date_used: string | null;
-  created_at: string | null;
-}
-
-export interface TicketQuantityPayload {
-  quantity: number;
-}
-
-export interface RescheduleTicketsPayload {
-  date_plan: string;
-  mode: "selected";
-  ticket_ids: number[];
-}
-
-interface TicketPagination {
-  per_page?: number;
-  from?: number | null;
-  to?: number | null;
-  total?: number;
-  last_page?: number;
-}
-
-interface TicketListPage extends TicketPagination {
-  data: Ticket[];
-  meta?: TicketPagination;
-}
-
-export interface CreateTicketsResponse {
-  message: string;
-  data: {
-    sales_order_id: number;
-  };
-}
-
-export interface PrintCandidatesResponse {
-  data: {
-    sales_order_id: number;
-    requested_count: number;
-    available_count: number;
-    tickets: Ticket[];
-  };
-}
-
-export type TicketStatusSummary = {
-  ticket_created_count: number;
-  ticket_printed_count: number;
-  ticket_used_count: number;
-};
-
-export interface ResetPrintedStatusResponse {
-  message: string;
-  data: {
-    sales_order_id: number;
-    reset_count: number;
-    ticket_ids: Record<string, number> | number[];
-    summary?: TicketStatusSummary;
-  };
-}
+import type {
+  CreateTicketsResponse,
+  PrintCandidatesResponse,
+  ResetPrintedStatusResponse,
+  Ticket,
+  TicketListPage,
+  TicketQuantityPayload,
+} from "../types/tiket";
 
 // ==============================
 // AUTH HEADERS
@@ -234,19 +165,4 @@ export const resetPrintedStatus = async (
   );
 
   return response.data;
-};
-
-export const rescheduleTickets = async (
-  salesOrderId: number,
-  payload: RescheduleTicketsPayload,
-): Promise<void> => {
-  const { data } = await axios.put<{ message?: string; success?: boolean }>(
-    `${API_URLS.sro}sales-orders/${salesOrderId}/tickets/reschedule`,
-    payload,
-    { headers: getAuthHeaders() },
-  );
-
-  if (data?.success === false) {
-    throw new Error(data.message ?? "Perubahan jadwal tiket gagal disimpan.");
-  }
 };

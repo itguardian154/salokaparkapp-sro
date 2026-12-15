@@ -26,7 +26,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 
 import type { Departemen } from "@/features/departemen/types/departemen";
-import type { LokasiPenyajianRecord } from "@/features/master/lokasi-penyajian/types/lokasi-penyajian";
 import type {
     CreateReservasiEventOrder,
     EventOrderAttachment,
@@ -35,25 +34,23 @@ import type {
     EventOrderRefund,
     EventOrderServingAllocation,
     EventOrderServingUpdate,
-    FoodServingType,
-} from "../types/reservasi";
-import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../utils/reservasi";
+} from "../../types/reservasi";
+import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../../utils/reservasi";
 import { createServingAllocation, findIrPackageItem, formatIrQuantity, formatIrServingTime, getServingAllocations, isValidServingId, IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
-import { getFoodServingTypes } from "../service/reservasi-service";
 import { EventOrderDescriptionEditor } from "./event-order-description";
 import IrServingLocationsFields from "./ir-serving-locations-fields";
+import EventOrderAttachments from "./event-order-attachments";
+import { useEventOrderAttachments } from "../hooks/use-event-order-attachments";
+import { useEventOrderServingOptions } from "../hooks/use-event-order-serving-options";
 
-import { getMasterLokasiPenyajian } from "@/features/master/lokasi-penyajian/service/lokasi-penyajian-service";
 import { formatDateTime, formatRupiah, formatRupiahInput, parseRupiahInput } from "@/lib/utils";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDownIcon } from "lucide-react";
 import { FaSave } from "react-icons/fa";
 import {
     FaDatabase,
-    FaFilePdf,
     FaPlus,
-    FaUpload,
     FaXmark,
 } from "react-icons/fa6";
 
@@ -241,9 +238,6 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
     const [refundAmount, setRefundAmount] = useState("");
     const [otherServingChanges, setOtherServingChanges] =
         useState<Record<number, IrServingChanges>>({});
-    const [foodServingTypes, setFoodServingTypes] = useState<FoodServingType[]>([]);
-    const [loadingFoodServingTypes, setLoadingFoodServingTypes] = useState(false);
-
     const [dateTime, setDateTime] = useState("");
     const [openDepartemen, setOpenDepartemen] = useState(false);
     const [selectedDepartemen, setSelectedDepartemen] =
@@ -261,26 +255,19 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
 
     const [selectedInvoiceItemId, setSelectedInvoiceItemId] = useState("");
 
-    const [lokasiPenyajianOptions, setLokasiPenyajianOptions] =
-        useState<LokasiPenyajianRecord[]>([]);
-
-    const [loadingLokasiPenyajian, setLoadingLokasiPenyajian] = useState(false);
-    const [locationLoadFailed, setLocationLoadFailed] = useState(false);
-
     const [kuponBelanja, setKuponBelanja] = useState<KuponBelanja[]>([
         { name: "", quantity: "", pecahan: "" },
     ]);
 
-    // Satu state untuk seluruh file attachment.
-    const [attachments, setAttachments] = useState<File[]>([]);
-
-    const [draggingFiles, setDraggingFiles] = useState(false);
-
-    const fileInputRef = useRef<HTMLInputElement>(null);
-    const previewUrls = useRef(new Map<File, string>());
-
     const isIR = formData.department_id === IR_DEPARTMENT_ID;
     const usesServingAllocations = isIR && Array.isArray(formData.serving_locations);
+    const {
+        lokasiPenyajianOptions, loadingLokasiPenyajian, locationLoadFailed, foodServingTypes, loadingFoodServingTypes,
+    } = useEventOrderServingOptions(open, servingLocationOnly, usesServingAllocations);
+    const {
+        attachments, entries: attachmentEntries, draggingFiles, setDraggingFiles,
+        replaceAttachments, addAttachments, removeAttachment,
+    } = useEventOrderAttachments();
     const foodItems = irItems?.food ?? [];
     const allocationPackages = usesServingAllocations
         ? (irPackageDrafts?.length ? irPackageDrafts : [{ orderIndex: -1, order: formData, selected: true }])
@@ -379,89 +366,6 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
         }
     };
 
-    const revokePreviewUrls = () => {
-        previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
-        previewUrls.current.clear();
-    };
-
-    const createPreviewUrl = (file: File) => {
-        if (!file.type.startsWith("image/")) return;
-
-        if (!previewUrls.current.has(file)) {
-            previewUrls.current.set(file, URL.createObjectURL(file));
-        }
-    };
-
-    // Ambil Master Lokasi Penyajian.
-    useEffect(() => {
-        if (!open) return;
-
-        const controller = new AbortController();
-
-        const fetchLokasiPenyajian = async () => {
-            try {
-                setLoadingLokasiPenyajian(true);
-
-                setLocationLoadFailed(false);
-                const locations: LokasiPenyajianRecord[] = [];
-                let lastPage = 1;
-
-                for (let page = 1; page <= lastPage; page += 1) {
-                    const response = await getMasterLokasiPenyajian(
-                        { page, per_page: 100 },
-                        controller.signal,
-                    );
-                    locations.push(...response.data.filter((item) => item.is_active));
-                    lastPage = response.meta?.last_page ?? 1;
-                }
-
-                if (!controller.signal.aborted) setLokasiPenyajianOptions(locations);
-            } catch (error) {
-                if (!controller.signal.aborted) {
-                    setLocationLoadFailed(true);
-                    console.error(
-                        "Gagal mengambil lokasi penyajian:",
-                        error,
-                    );
-                    toast.add({
-                        title: "Gagal memuat lokasi penyajian",
-                        type: "error",
-                    });
-                }
-            } finally {
-                if (!controller.signal.aborted) {
-                    setLoadingLokasiPenyajian(false);
-                }
-            }
-        };
-
-        void fetchLokasiPenyajian();
-
-        return () => controller.abort();
-    }, [open]);
-
-    useEffect(() => {
-        if (!open || servingLocationOnly || !usesServingAllocations) return;
-
-        const controller = new AbortController();
-        async function loadFoodServingTypes() {
-            setLoadingFoodServingTypes(true);
-            try {
-                const options = await getFoodServingTypes(controller.signal);
-                if (!controller.signal.aborted) setFoodServingTypes(options);
-            } catch {
-                if (!controller.signal.aborted) {
-                    toast.add({ title: "Gagal memuat jenis penyajian", type: "error" });
-                }
-            } finally {
-                if (!controller.signal.aborted) setLoadingFoodServingTypes(false);
-            }
-        }
-
-        void loadFoodServingTypes();
-        return () => controller.abort();
-    }, [open, servingLocationOnly, usesServingAllocations]);
-
     // Inisialisasi form hanya ketika modal dibuka atau data edit berubah.
     useEffect(() => {
         if (!open) return;
@@ -509,8 +413,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                     : [{ name: "", quantity: "", pecahan: "" }],
             );
 
-            setAttachments(savedFiles);
-            savedFiles.forEach(createPreviewUrl);
+            replaceAttachments(savedFiles);
 
             const department = departemen.find(
                 (item) =>
@@ -535,20 +438,14 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
             setFormData({ ...EMPTY_FORM });
             setSelectedDepartemen(null);
             setSelectedInvoiceItemId("");
-            setAttachments([]);
+            replaceAttachments([]);
 
             setKuponBelanja([
                 { name: "", quantity: "", pecahan: "" },
             ]);
         }
 
-        setDraggingFiles(false);
-    }, [open, initialData]);
-
-    // Bersihkan preview ketika komponen dilepas.
-    useEffect(() => {
-        return () => revokePreviewUrls();
-    }, []);
+    }, [open, initialData, replaceAttachments]);
 
     const clearForm = () => {
         setFormData({ ...EMPTY_FORM });
@@ -559,10 +456,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
         setSearchDepartemen("");
         setOpenDepartemen(false);
         setKuponBelanja([]);
-        setAttachments([]);
-        setDraggingFiles(false);
-
-        revokePreviewUrls();
+        replaceAttachments([]);
     };
 
     const handleClose = () => {
@@ -609,71 +503,6 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
             ),
         );
     };
-
-    // Tambah atau ganti file baru.
-    const addAttachments = (files: FileList | File[]) => {
-        const allowedTypes = [
-            "application/pdf",
-            "image/jpeg",
-            "image/png",
-        ];
-
-        const incoming = Array.from(files);
-
-        const validFiles = incoming.filter(
-            (file) =>
-                allowedTypes.includes(file.type) &&
-                file.size <= 5 * 1024 * 1024,
-        );
-
-        if (validFiles.length === 0) {
-            toast.add({
-                title: "Lampiran tidak valid",
-                description: "Gunakan PDF, JPG, JPEG, atau PNG dengan ukuran maksimal 5 MB.",
-                type: "warning",
-            });
-            return;
-        }
-
-        const selectedFile = validFiles[0];
-
-        // Hapus preview file sebelumnya.
-        attachments.forEach((file) => {
-            const preview = previewUrls.current.get(file);
-
-            if (preview) URL.revokeObjectURL(preview);
-
-            previewUrls.current.delete(file);
-        });
-
-        createPreviewUrl(selectedFile);
-        setAttachments([selectedFile]);
-
-        if (incoming.length > 1) {
-            toast.add({
-                title: "Hanya satu lampiran yang dapat ditambahkan",
-                description: "File pertama yang memenuhi syarat akan digunakan.",
-                type: "warning",
-            });
-        }
-    };
-
-    const removeAttachment = (file: File) => {
-        const previewUrl = previewUrls.current.get(file);
-
-        if (previewUrl) URL.revokeObjectURL(previewUrl);
-
-        previewUrls.current.delete(file);
-
-        setAttachments((current) =>
-            current.filter((item) => item !== file),
-        );
-    };
-
-    const formatFileSize = (size: number) =>
-        size >= 1024 * 1024
-            ? `${(size / (1024 * 1024)).toFixed(1)} MB`
-            : `${Math.max(1, Math.round(size / 1024))} KB`;
 
     const handleSubmit = async () => {
         if (submitting || !formData.department_id) return;
@@ -1519,96 +1348,14 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                     )}
                 </div>
 
-                {/* LAMPIRAN */}
                 {formData.department_id && (
-                    <Field className="mt-5">
-                        <FieldLabel>Referensi / Lampiran</FieldLabel>
-
-                        <Input
-                            ref={fileInputRef}
-                            type="file"
-                            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                            className="sr-only"
-                            onChange={(event) => {
-                                if (event.target.files) {
-                                    addAttachments(event.target.files);
-                                }
-
-                                event.target.value = "";
-                            }}
-                        />
-
-                        <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            onDragOver={(event) => {
-                                event.preventDefault();
-                                setDraggingFiles(true);
-                            }}
-                            onDragLeave={() => setDraggingFiles(false)}
-                            onDrop={(event) => {
-                                event.preventDefault();
-                                setDraggingFiles(false);
-                                addAttachments(event.dataTransfer.files);
-                            }}
-                            className={`flex min-h-20 w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-3 text-center ${
-                                draggingFiles
-                                    ? "border-blue-500 bg-blue-50"
-                                    : "border-blue-200 hover:bg-blue-50/50 dark:border-slate-600"
-                            }`}
-                        >
-                            <FaUpload className="text-lg text-blue-600" />
-                            <span className="text-sm font-medium">
-                                Drag & drop file di sini
-                            </span>
-                            <span className="text-xs text-slate-500">
-                                PDF, JPG, JPEG, PNG (Maksimal 5 MB)
-                            </span>
-                        </button>
-
-                        {/* FILE ATTACHMENT */}
-                        {attachments.map((file) => {
-                            const previewUrl =
-                                previewUrls.current.get(file) ?? null;
-
-                            return (
-                                <div
-                                    key={`${file.name}-${file.size}-${file.lastModified}`}
-                                    className="flex items-center gap-3 rounded-lg border p-2"
-                                >
-                                    {previewUrl ? (
-                                        <img
-                                            src={previewUrl}
-                                            alt={file.name}
-                                            className="h-10 w-10 rounded-md object-cover"
-                                        />
-                                    ) : (
-                                        <span className="flex h-10 w-10 items-center justify-center rounded-md bg-red-50 text-red-500">
-                                            <FaFilePdf />
-                                        </span>
-                                    )}
-
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block truncate text-sm font-medium">
-                                            {file.name}
-                                        </span>
-                                        <span className="text-xs text-slate-500">
-                                            {formatFileSize(file.size)}
-                                        </span>
-                                    </span>
-
-                                    <button
-                                        type="button"
-                                        aria-label={`Hapus file ${file.name}`}
-                                        onClick={() => removeAttachment(file)}
-                                        className="rounded-md p-2 text-slate-500 hover:text-red-600"
-                                    >
-                                        <FaXmark />
-                                    </button>
-                                </div>
-                            );
-                        })}
-                    </Field>
+                    <EventOrderAttachments
+                        files={attachmentEntries}
+                        dragging={draggingFiles}
+                        onDraggingChange={setDraggingFiles}
+                        onAdd={addAttachments}
+                        onRemove={removeAttachment}
+                    />
                 )}
             </AppModal.Section>
         </AppModal>

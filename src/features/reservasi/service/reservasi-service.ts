@@ -10,7 +10,7 @@ import type {
   FoodServingType,
   ReservasiDetailEO,
 } from "../types/reservasi";
-import { getServingAllocations, IR_DEPARTMENT_ID, isValidServingId } from "../utils/ir-serving-locations";
+import { getServingAllocations, IR_DEPARTMENT_ID, isValidServingId } from "../event-order/utils/ir-serving-locations";
 import { formatEventOrderDescription } from "../utils/reservasi";
 
 const reservasiUrl = `${API_URLS.sro}sales-orders`;
@@ -169,7 +169,12 @@ export const getReservasiDetail = async (
     },
   );
 
-  return response.data.data;
+  const { created_tickets_count, uncreated_ticket_count, ...detail } = response.data.data;
+  return {
+    ...detail,
+    ticket_created_count: Number(created_tickets_count ?? detail.ticket_created_count ?? 0),
+    uncreated_ticket_count: uncreated_ticket_count == null ? null : Number(uncreated_ticket_count),
+  };
 };
 
 // CREATE RESERVASI
