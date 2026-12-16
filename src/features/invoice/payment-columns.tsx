@@ -78,6 +78,7 @@ export const getInvoicePaymentColumns = (actions?: {
     accessorKey: "paymentMethod",
     header: "Metode",
     cell: ({ row }) =>
+      row.original.paymentMethodDetails?.name?.trim() ||
       paymentMethodLabel(row.original.paymentMethod),
   },
   {

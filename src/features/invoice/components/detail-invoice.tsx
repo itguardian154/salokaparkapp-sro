@@ -28,7 +28,7 @@ import useUpdateInvoice from "../hooks/use-update-invoice";
 import { downloadInvoicePdf } from "../service/invoice-service";
 import type {
   InvoiceAttachment,
-  InvoicePayment,
+  InvoiceDetailPayment,
   InvoicePaymentForm,
   InvoicePaymentRow,
 } from "../types/invoice";
@@ -70,9 +70,10 @@ import {
   toDate,
   type InvoiceFormData,
 } from "../utils/invoice-form-utils";
-import { formatTanggal } from "@/lib/utils";
+import { formatTanggal, onlyDigits } from "@/lib/utils";
 import { invoiceFormSchema } from "../schemas/invoice-form-schema";
 import { isEligibleInvoiceSales } from "../utils/invoice-sales";
+import { mapInvoicePaymentMethod } from "../utils/invoice-payment-method";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
 import ActivitySheet from "@/components/activity/activity-sheet";
 import type { ActivityItemData } from "@/components/activity/activity-item";
@@ -94,7 +95,7 @@ const createEmptyPaymentForm = (): InvoicePaymentForm => ({
 });
 
 const mapInvoicePaymentRows = (
-  payments: InvoicePayment[] = [],
+  payments: InvoiceDetailPayment[] = [],
   attachments: InvoiceAttachment[] = [],
 ): InvoicePaymentRow[] => [
   ...payments.map((payment, index) => {
@@ -113,7 +114,7 @@ const mapInvoicePaymentRows = (
       uploadType: isSuratKeterangan
         ? ("surat_keterangan" as const)
         : ("bukti_bayar" as const),
-      paymentMethod: payment.payment_method ?? "",
+      ...mapInvoicePaymentMethod(payment.payment_method),
       accountHolderName: payment.account_holder_name ?? "",
       depositNumber: payment.deposit_number ?? "",
       fromBank: payment.from_bank ?? "",
@@ -240,7 +241,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     refetch: refetchInvoiceDetail,
     // error: invoiceError,
   } = useInvoiceDetail(mode === "detail" ? id : undefined);
-  const canViewInvoiceActivity = hasPermission("invoice.activity");
+  const canViewInvoiceActivity = hasPermission("activity-log.view");
   const [openActivity, setOpenActivity] = useState(false);
 
   // State data log aktivitas
@@ -610,7 +611,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     createEmptyPaymentForm,
   );
   const [savedPaymentsOverride, setSavedPaymentsOverride] = useState<
-    InvoicePayment[] | null
+    InvoiceDetailPayment[] | null
   >(null);
   const [savedAttachmentsOverride, setSavedAttachmentsOverride] = useState<
     InvoiceAttachment[] | null
@@ -1448,7 +1449,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
           )
             .filter((payment) => payment.serverId != null || payment.pending)
             .map(
-              (payment): InvoicePayment => ({
+              (payment): InvoiceDetailPayment => ({
                 id: payment.serverId,
                 payment_id: payment.serverId,
                 payment_date: payment.paymentDate
@@ -1458,7 +1459,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                     ).toISOString()
                   : null,
                 payment_type: payment.uploadType,
-                payment_method: payment.paymentMethod,
+                payment_method: payment.paymentMethodDetails ?? payment.paymentMethod,
                 account_holder_name: payment.accountHolderName,
                 deposit_number: payment.depositNumber,
                 from_bank: payment.fromBank,
@@ -1503,7 +1504,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                           ).toISOString()
                         : null,
                       payment_type: payment.uploadType,
-                      payment_method: payment.paymentMethod,
+                      payment_method: payment.paymentMethodDetails ?? payment.paymentMethod,
                       account_holder_name: payment.accountHolderName,
                       deposit_number: payment.depositNumber,
                       from_bank: payment.fromBank,
@@ -2825,12 +2826,14 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                     <Input
                       className="h-10"
                       placeholder="Masukkan nomor kontak pelanggan"
+                      type="tel"
+                      inputMode="numeric"
                       value={formData.customerContact}
                       disabled={Boolean(formData.customerId)}
                       onChange={(event) =>
                         setFormData((current) => ({
                           ...current,
-                          customerContact: event.target.value,
+                          customerContact: onlyDigits(event.target.value),
                         }))
                       }
                     />

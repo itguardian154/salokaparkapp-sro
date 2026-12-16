@@ -46,6 +46,7 @@ export default function ReschedulePage() {
 
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: fromPage },
     data,
     columns,
     getRowId: (row) => String(row.id),

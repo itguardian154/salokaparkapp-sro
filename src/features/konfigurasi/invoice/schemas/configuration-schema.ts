@@ -1,3 +1,4 @@
+import { onlyDigits } from "@/lib/utils";
 import {
   INVOICE_CONFIGURATION_KEYS,
   type InvoiceConfigurationKey,
@@ -31,6 +32,9 @@ export function validateInvoiceConfigurationValues(
   if (recipient !== undefined && !recipient.trim()) {
     errors[INVOICE_CONFIGURATION_KEYS.paymentProofRecipient] =
       "Informasi Bukti Transfer Dikirimkan ke wajib diisi.";
+  } else if (recipient !== undefined && recipient !== onlyDigits(recipient)) {
+    errors[INVOICE_CONFIGURATION_KEYS.paymentProofRecipient] =
+      "Nomor WhatsApp hanya boleh berisi angka.";
   }
 
   return errors;

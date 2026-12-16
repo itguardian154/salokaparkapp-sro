@@ -72,7 +72,7 @@ export default function useInvoiceConfigurations(
 
       setValues(loadedValues);
       setSavedValues(loadedValues);
-      setHasConfiguration(configuration !== undefined);
+      setHasConfiguration(configuration !== undefined || !configuration);
     } catch (requestError: unknown) {
       setError(
         requestError instanceof Error

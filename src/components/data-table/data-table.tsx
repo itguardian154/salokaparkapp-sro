@@ -7,6 +7,8 @@ interface DataTableProps<TData extends RowData> {
   header?: React.ReactNode;
   cellClassName?: string;
   containerClassName?: string;
+  stickyColumnId?: string;
+  getBodyCellClassName?: (columnId: string) => string;
 }
 
 const DataTable = <TData extends RowData>({
@@ -15,6 +17,8 @@ const DataTable = <TData extends RowData>({
   header,
   cellClassName = "",
   containerClassName = "",
+  stickyColumnId,
+  getBodyCellClassName,
 }: DataTableProps<TData>) => {
   const rows = table.getRowModel().rows;
   const columnCount = table.getVisibleLeafColumns().length;
@@ -62,6 +66,7 @@ const DataTable = <TData extends RowData>({
                           border-x border-gray-200 dark:border-gray-600
                           whitespace-pre-line leading-tight
                           ${hasGroupedHeaders ? "border-b" : "first:border-l-0 last:border-r-0"}
+                          ${contentHeader.column.id === stickyColumnId ? "sticky left-0 z-10 bg-gray-100 dark:bg-gray-700" : ""}
                         `}
                       >
                         <table.FlexRender header={contentHeader} />
@@ -100,6 +105,8 @@ const DataTable = <TData extends RowData>({
                       text-sm border border-gray-300 dark:border-gray-600
                       first:border-l-0 last:border-r-0
                       ${cellClassName}
+                      ${getBodyCellClassName?.(cell.column.parent?.id ?? cell.column.id) ?? ""}
+                      ${cell.column.id === stickyColumnId ? "sticky left-0 z-1 whitespace-nowrap bg-white dark:bg-slate-800" : ""}
                     `}
                     >
                       <table.FlexRender cell={cell} />

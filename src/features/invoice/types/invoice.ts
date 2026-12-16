@@ -70,12 +70,20 @@ export type InvoiceDetailItem = {
   product_name: string;
   product_description: string | null;
   quantity: string | number;
-  bonus_quantity: string | number;
+  bonus_quantity?: string | number | null;
   unit_price: string | number;
   is_ticket?: boolean | null;
   discount_amount: string | number;
   subtotal: string | number;
   booking_type: string | null;
+};
+
+export type InvoicePaymentMethod = {
+  id: number;
+  name: string;
+  type: string;
+  account_number: string | null;
+  is_active: boolean;
 };
 
 export type InvoicePayment = {
@@ -96,6 +104,11 @@ export type InvoicePayment = {
   pending?: boolean;
 };
 
+export type InvoiceDetailPayment = Omit<InvoicePayment, "payment_method"> & {
+  payment_method_id?: number | null;
+  payment_method?: InvoicePaymentMethod | string | null;
+};
+
 export type PaymentAttachment = {
   name: string;
   url: string;
@@ -110,6 +123,7 @@ export type InvoicePaymentRow = {
   paymentTypeValue?: string;
   uploadType: "bukti_bayar" | "surat_keterangan";
   paymentMethod: string;
+  paymentMethodDetails?: InvoicePaymentMethod;
   accountHolderName: string;
   depositNumber: string;
   fromBank: string;
@@ -238,7 +252,11 @@ export type InvoiceDetail = {
   partner_branch_contact_person?: string | null;
 };
 
-export type InvoiceDetailResponse = { data: InvoiceDetail };
+export type InvoiceDetailData = Omit<InvoiceDetail, "payments"> & {
+  payments?: InvoiceDetailPayment[];
+};
+
+export type InvoiceDetailResponse = { data: InvoiceDetailData };
 
 
 export type ReservasiInvoiceDetail = {

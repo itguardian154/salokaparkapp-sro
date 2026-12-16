@@ -20,7 +20,7 @@ import InvoicePage from "./features/invoice/pages/invoice";
 
 import KonfigurasiInvoicePage from "./features/konfigurasi/invoice/pages/konfigurasi-invoice";
 import HolidayPage from "./features/konfigurasi/hari-libur/pages/holiday";
-import PaymentMetodePage from "./features/konfigurasi/metode/pages/holiday";
+import PaymentMetodePage from "./features/konfigurasi/metode/pages/payment-methods";
 import RoleAksesPage from "./features/role-akses/pages/role-akses";
 import DetailInvoice from "./features/invoice/components/detail-invoice";
 import CreateReservasi from "./features/reservasi/components/create-reservasi";

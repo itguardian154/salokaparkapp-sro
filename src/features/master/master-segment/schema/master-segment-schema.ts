@@ -22,7 +22,7 @@ export const segmentDetailSchema = z.object({
 });
 
 export const segmentSchema = z.object({
-  name: z.string().min(1, "Nama segment wajib diisi"),
+  name: z.string().min(1, "Nama segmen wajib diisi"),
   is_active: z.boolean(),
   details: z.array(segmentDetailSchema).optional(),
 });

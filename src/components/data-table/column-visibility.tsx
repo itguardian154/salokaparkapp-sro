@@ -14,7 +14,12 @@ const ColumnVisibility = <TData extends RowData>({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+  const [menuPosition, setMenuPosition] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    maxHeight: number;
+  }>({ left: 0, maxHeight: 320 });
 
   const columns = table
     .getAllLeafColumns()
@@ -45,7 +50,17 @@ const ColumnVisibility = <TData extends RowData>({
         onClick={() => {
           if (!open && ref.current) {
             const bounds = ref.current.getBoundingClientRect();
-            setMenuPosition({ top: bounds.bottom, left: bounds.left });
+            const spaceBelow = window.innerHeight - bounds.bottom;
+            const spaceAbove = bounds.top;
+            const openAbove = spaceBelow < 336 && spaceAbove > spaceBelow;
+
+            setMenuPosition({
+              ...(openAbove
+                ? { bottom: window.innerHeight - bounds.top + 8 }
+                : { top: bounds.bottom + 8 }),
+              left: bounds.left,
+              maxHeight: Math.min(320, Math.max(0, (openAbove ? spaceAbove : spaceBelow) - 16)),
+            });
           }
           setOpen((v) => !v);
         }}
@@ -75,14 +90,14 @@ const ColumnVisibility = <TData extends RowData>({
             ref={menuRef}
             style={{
               position: "fixed",
-              top: menuPosition.top,
-              left: menuPosition.left,
+              ...menuPosition,
             }}
             className="
-             z-1000 mt-2 w-52
+            z-1000 w-52 overflow-y-auto
             rounded-md border border-gray-200
             bg-white shadow-lg
-            dark:bg-slate-800 dark:border-slate-700
+            scrollbar-thin scrollbar-thumb-slate-100 scrollbar-track-transparent
+            dark:bg-slate-800 dark:border-slate-700 dark:scrollbar-thumb-slate-700
           "
           >
             <div className="p-2 space-y-1">
@@ -108,20 +123,20 @@ const ColumnVisibility = <TData extends RowData>({
 
                   <span
                     className="
-      flex size-4 items-center justify-center
-      rounded border border-gray-300 bg-white
-      transition
-      group-has-checked:border-sky-500
-      group-has-checked:bg-sky-500
-    "
+                        flex size-4 items-center justify-center
+                        rounded border border-gray-300 bg-white
+                        transition
+                        group-has-checked:border-sky-500
+                        group-has-checked:bg-sky-500
+                      "
                   >
                     <svg
                       className="
-        size-3 text-white
-        opacity-0
-        transition-opacity
-        group-has-checked:opacity-100
-      "
+                        size-3 text-white
+                        opacity-0
+                        transition-opacity
+                        group-has-checked:opacity-100
+                      "
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"

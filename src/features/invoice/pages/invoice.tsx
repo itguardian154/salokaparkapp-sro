@@ -125,6 +125,7 @@ export default function InvoicePage() {
   // Table
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: fromPage },
     data: dataInvoices,
     columns,
     state: {

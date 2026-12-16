@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { getInvoice } from "../service/invoice-service";
-import type { InvoiceDetail } from "../types/invoice";
+import { getInvoiceDetail } from "../service/invoice-service";
+import type { InvoiceDetailData } from "../types/invoice";
 import { getInvoiceErrorMessage } from "../utils/invoice-error";
 
 const useInvoiceDetail = (id?: string) => {
-  const [data, setData] = useState<InvoiceDetail | null>(null);
+  const [data, setData] = useState<InvoiceDetailData | null>(null);
   const [loading, setLoading] = useState(Boolean(id));
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -23,7 +23,7 @@ const useInvoiceDetail = (id?: string) => {
     setLoading(true);
     setError(null);
 
-    getInvoice(id, controller.signal)
+    getInvoiceDetail(id, controller.signal)
       .then(setData)
       .catch((requestError: unknown) => {
         if (!controller.signal.aborted) {

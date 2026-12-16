@@ -8,7 +8,13 @@ export type SearchableOptions<T> = {
   error: string | null;
 };
 
-export type CreateProdukPayload = {
+export type ProdukBonusPayload = {
+  has_bonus?: boolean;
+  bonus_buy_qty?: number;
+  bonus_get_qty?: number;
+};
+
+export type CreateProdukPayload = ProdukBonusPayload & {
   name: string;
   product_category_id: number;
   description: string;
@@ -19,7 +25,7 @@ export type CreateProdukPayload = {
   is_active: boolean;
 };
 
-export type UpdateProdukPayload = {
+export type UpdateProdukPayload = ProdukBonusPayload & {
   name: string;
   product_category_id: number;
   description: string;

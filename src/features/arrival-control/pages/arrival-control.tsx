@@ -37,8 +37,9 @@ export default function ArrivalCotrolPage() {
 
   const lastPage = Math.max(1, Math.ceil(filteredGroups.length / itemPerPage));
   const page = Math.min(currentPage, lastPage);
+  const pageOffset = (page - 1) * itemPerPage;
   const pageGroups = filteredGroups.slice(
-    (page - 1) * itemPerPage,
+    pageOffset,
     page * itemPerPage,
   );
 
@@ -65,7 +66,7 @@ export default function ArrivalCotrolPage() {
           currentPage={page}
           lastPage={lastPage}
           fromPage={
-            filteredGroups.length ? (page - 1) * itemPerPage + 1 : 0
+            filteredGroups.length ? pageOffset + 1 : 0
           }
           toPage={Math.min(page * itemPerPage, filteredGroups.length)}
           totalData={filteredGroups.length}
@@ -97,7 +98,7 @@ export default function ArrivalCotrolPage() {
             <ArrivalGroupCard
               key={group.id}
               group={group}
-              rowNumber={index + 1}
+              rowNumber={pageOffset + index + 1}
               confirmingArrival={pendingArrivals.has(group.id)}
               confirmingServing={pendingServings.has(group.id)}
               refreshing={loading}

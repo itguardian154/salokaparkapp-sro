@@ -29,7 +29,7 @@ export const getInvoiceOrderColumns = (actions?: {
   },
   {
     accessorKey: "compliment",
-    header: "Compliment",
+    header: "Bonus Tiket",
   },
   {
     accessorKey: "unitPrice",

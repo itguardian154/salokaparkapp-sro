@@ -198,6 +198,7 @@ export default function ReservasiPage() {
   // Table
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: fromPage },
     data: dataReservasi,
     columns,
     state: {

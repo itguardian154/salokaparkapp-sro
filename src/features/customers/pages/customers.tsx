@@ -225,6 +225,7 @@ export default function CustomerPage() {
 
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: fromPage },
     data: customers,
     columns,
     state: {

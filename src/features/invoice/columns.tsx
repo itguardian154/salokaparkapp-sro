@@ -14,7 +14,7 @@ export function getInvoiceColumns(): ColumnDef<
     {
       id: "no",
       header: "#",
-      cell: ({ row }) => row.index + 1,
+      cell: ({ row, table }) => row.index + (table.options.meta?.firstRowNumber || 1),
     },
     {
       accessorKey: "invoice_id",

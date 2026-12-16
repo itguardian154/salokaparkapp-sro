@@ -22,7 +22,10 @@ import { FaSave, FaPlus, FaTrash } from "react-icons/fa";
 import { Building2, GitBranch } from "lucide-react";
 import { FaPen } from "react-icons/fa6";
 
-import { createMasterAgentSchema } from "../schemas/master-agen-schema";
+import {
+  createMasterAgentSchema,
+  sanitizeAgentPhoneInput,
+} from "../schemas/master-agen-schema";
 
 import type {
   AgentDetail,
@@ -632,8 +635,12 @@ const EditMasterAgen = ({
             <Field>
               <FieldLabel>WhatsApp <span className="text-xs text-red-500">*</span></FieldLabel>
               <Input
+                type="tel"
                 value={form.phone}
-                onChange={(event) => handleChange("phone", event.target.value)}
+                aria-invalid={Boolean(getError("phone"))}
+                onChange={(event) =>
+                  handleChange("phone", sanitizeAgentPhoneInput(event.target.value))
+                }
                 placeholder="Contoh: 6281234567890"
               />
               {getError("phone") && (

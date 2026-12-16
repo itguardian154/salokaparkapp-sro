@@ -1,6 +1,7 @@
 import axios from "axios";
 import API_URLS from "@/config/env";
 import type {
+  InvoiceDetail,
   InvoiceDetailResponse,
   InvoiceListParams,
   InvoiceListResponse,
@@ -30,12 +31,25 @@ export const getInvoices = async (
   return response.data;
 };
 
-export const getInvoice = async (id: string, signal?: AbortSignal) => {
+export const getInvoiceDetail = async (id: string, signal?: AbortSignal) => {
   const response = await axios.get<InvoiceDetailResponse>(`${invoiceUrl}/${id}`, {
     signal,
     headers: getAuthHeaders(),
   });
   return response.data.data;
+};
+
+export const getInvoice = async (id: string, signal?: AbortSignal): Promise<InvoiceDetail> => {
+  const detail = await getInvoiceDetail(id, signal);
+  return {
+    ...detail,
+    payments: detail.payments?.map((payment) => ({
+      ...payment,
+      payment_method: typeof payment.payment_method === "object"
+        ? payment.payment_method?.name ?? null
+        : payment.payment_method,
+    })),
+  };
 };
 
 export const downloadInvoicePdf = async (

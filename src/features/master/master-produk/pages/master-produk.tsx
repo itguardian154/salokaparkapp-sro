@@ -139,6 +139,7 @@ export default function MasterProdukPage() {
   );
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: fromPage },
     data: dataMasterProduk,
     columns,
     state: {

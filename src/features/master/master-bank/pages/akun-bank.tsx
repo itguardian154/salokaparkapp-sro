@@ -80,6 +80,7 @@ export default function MasterAkunBankPage() {
 
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: fromPage },
     data: dataMasterAkunBank,
     columns,
     state: {

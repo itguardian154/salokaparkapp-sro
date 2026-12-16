@@ -94,6 +94,7 @@ export default function MasterLokasiPenyajianPage() {
 
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: fromPage },
     data: dataMasterLokasiPenyajian,
     columns,
     state: {

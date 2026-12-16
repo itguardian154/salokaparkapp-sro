@@ -1,8 +1,19 @@
 export type ReportProduct = {
   nama_produk?: string;
+  kategori?: string;
   qty?: number;
   harga?: number;
   total_harga?: number;
+};
+
+export type ReportPayment = {
+  payment_date?: string | null;
+  amount?: number | string | null;
+  bank_name?: string | null;
+  account_number?: string | null;
+  payment_method?: string | null;
+  payment_type?: string | null;
+  pic_name?: string | null;
 };
 
 export type ReportsRecord = ReportProduct & {
@@ -24,4 +35,5 @@ export type ReportsRecord = ReportProduct & {
   sisa_bayar?: number;
   status_pembayaran?: string;
   products?: ReportProduct[];
+  payments?: ReportPayment[];
 };

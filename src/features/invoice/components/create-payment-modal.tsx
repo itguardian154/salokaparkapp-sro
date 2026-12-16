@@ -20,6 +20,7 @@ import SearchablePopover from "@/components/searchable-popover";
 import useMasterAkunBank from "@/features/master/master-bank/hooks/use-akun-bank";
 import PaymentInformation from "./payment-information";
 import { invoicePaymentFormSchema } from "../schemas/invoice-form-schema";
+import usePaymentMethods from "@/features/konfigurasi/metode/hooks/use-payment-methods";
 
 type UploadType = "surat_keterangan" | "bukti_bayar" | "";
 
@@ -162,6 +163,18 @@ export default function CreatePaymentModal({
   paidAmount,
   remainingAmount,
 }: CreatePaymentModalProps) {
+  // Get Payment Method
+  const [paymentMethodPopoverOpen, setPaymentMethodPopoverOpen] =
+    useState(false);
+
+  const {
+    data: paymentMethods,
+    loading: loadingPaymentMethods,
+    error: paymentMethodError,
+    filters: paymentMethodFilters,
+    changeFilters: changePaymentMethodFilters,
+  } = usePaymentMethods();
+
   const [bankAccountPopoverOpen, setBankAccountPopoverOpen] = useState(false);
 
   const [value, setValue] = useState<InvoicePaymentForm>(
@@ -173,7 +186,9 @@ export default function CreatePaymentModal({
   const { dataMasterAkunBank, loadingData, error, searchData, setSearchData } =
     useMasterAkunBank({
       enabled:
-        open && uploadType === "bukti_bayar" && value.paymentMethod === "transfer",
+        open &&
+        uploadType === "bukti_bayar" &&
+        value.paymentMethod === "transfer",
       allPages: true,
     });
   const bankAccountOptions = Array.from(
@@ -203,12 +218,6 @@ export default function CreatePaymentModal({
       });
     }
   }, [hasPendingPayment, initialUploadType, initialValue, open]);
-
-  const paymentMethodLabels: Record<string, string> = {
-    cash: "Tunai",
-    transfer: "Transfer",
-    deposit: "Deposit",
-  };
 
   const updateValue = (updates: Partial<InvoicePaymentForm>) => {
     setValue((current) => ({
@@ -388,30 +397,38 @@ export default function CreatePaymentModal({
                 {/* METODE BAYAR */}
                 <Field>
                   <FieldLabel className="text-xs">
-                    Metode Bayar{" "}
-                    <span className="text-xs text-red-500">*</span>{" "}
+                    Metode Bayar <span className="text-xs text-red-500">*</span>
                   </FieldLabel>
-                  <Select
-                    value={value.paymentMethod}
-                    onValueChange={(method) => {
-                      if (method) {
-                        updateValue({ paymentMethod: method });
-                      }
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Pilih metode bayar">
-                        {paymentMethodLabels[value.paymentMethod] ??
-                          "Pilih metode bayar"}
-                      </SelectValue>
-                    </SelectTrigger>
 
-                    <SelectContent alignItemWithTrigger={false}>
-                      <SelectItem value="cash">Tunai</SelectItem>
-                      <SelectItem value="transfer">Transfer</SelectItem>
-                      <SelectItem value="deposit">Deposit</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <SearchablePopover
+                    open={paymentMethodPopoverOpen}
+                    onOpenChange={setPaymentMethodPopoverOpen}
+                    search={paymentMethodFilters.search}
+                    onSearchChange={(search) =>
+                      changePaymentMethodFilters({ search })
+                    }
+                    items={
+                      loadingPaymentMethods || paymentMethodError
+                        ? []
+                        : paymentMethods
+                    }
+                    emptyText={
+                      loadingPaymentMethods
+                        ? "Memuat metode pembayaran..."
+                        : paymentMethodError
+                          ? "Gagal memuat metode pembayaran."
+                          : "Metode pembayaran tidak ditemukan."
+                    }
+                    placeholder="Pilih metode bayar"
+                    selectedLabel={value.paymentMethod || null}
+                    selectedKey={value.paymentMethod}
+                    getKey={(method) => method.name}
+                    renderItem={(method) => method.name}
+                    onSelect={(method) => {
+                      updateValue({ paymentMethod: method.name });
+                      setPaymentMethodPopoverOpen(false);
+                    }}
+                  />
 
                   {validationErrors.paymentMethod && (
                     <p className="text-sm text-red-500" role="alert">

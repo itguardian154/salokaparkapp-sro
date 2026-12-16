@@ -3,6 +3,7 @@ import { Color, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import StarterKit from "@tiptap/starter-kit";
 import { Bold, Italic, List, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 
 const extensions = [
@@ -35,7 +36,7 @@ function prepareContent(value: string) {
   return template.innerHTML;
 }
 
-type InvoiceRichTextProps = {
+type RichTextEditorProps = {
   value: string;
   editable: boolean;
   disabled: boolean;
@@ -43,13 +44,13 @@ type InvoiceRichTextProps = {
   onChange: (value: string) => void;
 };
 
-export default function InvoiceRichText({
+export default function RichTextEditor({
   value,
   editable,
   disabled,
   label,
   onChange,
-}: InvoiceRichTextProps) {
+}: RichTextEditorProps) {
   const [content] = useState(() => prepareContent(value));
   const editor = useEditor({
     extensions,
@@ -60,7 +61,7 @@ export default function InvoiceRichText({
         "aria-label": label,
         "aria-multiline": "true",
         role: "textbox",
-        class: "min-h-24 break-words px-4 py-3 text-sm leading-relaxed outline-none [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_p+p]:mt-2",
+        class: "min-h-[calc(var(--spacing)*24-2px)] break-words px-3.5 py-2.5 text-sm leading-relaxed outline-none [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_p+p]:mt-2",
       },
     },
     onUpdate: ({ editor }) =>
@@ -93,7 +94,12 @@ export default function InvoiceRichText({
   ];
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50/70 text-slate-800 focus-within:border-emerald-500/60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+    <div className={cn(
+      "min-h-24 overflow-hidden rounded-xl border border-slate-200 text-slate-800 transition-all duration-200 dark:border-slate-700 dark:text-slate-100",
+      !editable && "bg-slate-50 dark:bg-slate-950",
+      editable && !disabled && "bg-white focus-within:border-primer-40 focus-within:ring-4 focus-within:ring-primer-40/10 dark:bg-slate-900",
+      disabled && "cursor-not-allowed bg-slate-100 text-slate-500 dark:bg-slate-800/50 dark:text-slate-500",
+    )}>
       {editable && (
         <div role="group" aria-label="Format teks" className="flex flex-wrap gap-1 border-b border-slate-200 px-2 py-1.5 dark:border-slate-700">
           {tools.map(({ label, Icon, pressed, unavailable, run }) => (
@@ -117,7 +123,7 @@ export default function InvoiceRichText({
       {editable || value ? (
         <EditorContent editor={editor} />
       ) : (
-        <p className="px-4 py-3 text-sm text-slate-500">Belum ada isi.</p>
+        <p className="px-3.5 py-2.5 text-sm text-slate-500">Belum ada isi.</p>
       )}
     </div>
   );

@@ -96,6 +96,7 @@ export default function RefundPage() {
   const columns = useMemo(() => getTicketAdjustmentColumns(setSelectedRefund), []);
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: response?.meta?.from },
     data,
     columns,
     getRowId: (row) => String(row.id),

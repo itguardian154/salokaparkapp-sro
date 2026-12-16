@@ -380,7 +380,7 @@ const CreateMasterSegment = ({
     <AppModal
       open={open}
       onClose={onClose}
-      title="Tambah Master Segment"
+      title="Tambah Master Segmen"
       icon={<FaPlus />}
       footer={
         <div className="flex justify-end gap-3">
@@ -408,7 +408,7 @@ const CreateMasterSegment = ({
       <div className="max-h-[70vh] space-y-6 overflow-y-auto pr-1">
         {/* NAMA SEGMENT */}
         <AppModal.Section
-          title="Informasi Segment"
+          title="Informasi Segmen"
           icon={<Layers size={18} />}
         >
           <Field>

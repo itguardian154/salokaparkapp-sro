@@ -209,7 +209,7 @@ const DetailMasterProduk = ({
             ) : produk ? (
               <div className="space-y-2">
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-0 sm:grid-cols-2 lg:col-span-2">
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 lg:gap-y-0 sm:grid-cols-2 lg:col-span-2">
                     <InfoItem label="Nama Produk" value={produk.name} />
                     <InfoItem
                       label="Kategori Produk"
@@ -233,7 +233,15 @@ const DetailMasterProduk = ({
                       }
                     />
                     <InfoItem label="Tipe Hari" value={produk.day_type} />
-
+                    <InfoItem
+                      label="Aturan Bonus"
+                      value={
+                        produk.bonus_buy_qty != null &&
+                        produk.bonus_get_qty != null
+                          ? `Beli ${produk.bonus_buy_qty} tiket mendapatkan bonus ${produk.bonus_get_qty} tiket`
+                          : "Tidak ada aturan bonus"
+                      }
+                    />
                   </div>
 
                   <div className="grid grid-cols-1 gap-5 border-t border-slate-200 pt-5 dark:border-slate-700 sm:grid-cols-2 lg:grid-cols-1 lg:border-l lg:border-t-0 lg:py-0 lg:pl-6">
