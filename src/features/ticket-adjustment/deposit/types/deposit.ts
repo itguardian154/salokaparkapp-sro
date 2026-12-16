@@ -20,6 +20,8 @@ export type DepositSource = {
   created_at: string | null;
 };
 
+export const depositSourceTypeLabels: Record<string, string> = { ticket: "Tiket", reservation: "Reservasi" };
+
 export type DepositDetail = DepositRecord & {
   sources: DepositSource[];
   ledgers: {
@@ -33,9 +35,15 @@ export type DepositDetail = DepositRecord & {
   }[];
 };
 
-export type DepositListResponse = {
-  data: DepositRecord[];
-  meta: {
+export type DepositSourceRecord = DepositSource & {
+  deposit_id: number;
+  deposit_number: string;
+  sales_order_id: number | null;
+};
+
+export type DepositSourceListResponse = {
+  data: DepositSourceRecord[];
+  meta?: {
     current_page: number;
     last_page: number;
     from: number | null;
@@ -44,10 +52,16 @@ export type DepositListResponse = {
   };
 };
 
-export type DepositListParams = {
+export type DepositSourceFilters = {
+  "filter[deposit_id]"?: string;
+  "filter[sales_order_id]"?: string;
+  "filter[source_type]"?: string;
+  "filter[status]"?: string;
+};
+
+export type DepositSourceListParams = DepositSourceFilters & {
   page: number;
   per_page: number;
-  "filter[customer_id]"?: string;
 };
 
 export const MAX_DEPOSIT_BARCODES = 500;

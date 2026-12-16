@@ -1,62 +1,75 @@
 import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
-import { getDeposits } from "../service/deposit-service";
-import type { DepositListParams, DepositListResponse } from "../types/deposit";
+import { getDepositSources } from "../service/deposit-service";
+import type {
+  DepositSourceListParams,
+  DepositSourceListResponse,
+} from "../types/deposit";
 
-type DepositCustomer = { id: string; name: string };
-type DepositListRequest = { params: DepositListParams; allPages: boolean };
-type DepositListResult = {
-  request: DepositListRequest;
-  response?: DepositListResponse;
+type DepositSourceListRequest = { params: DepositSourceListParams; allPages: boolean };
+type FilterOption = { value: string; label: string };
+type DepositSourceListResult = {
+  request: DepositSourceListRequest;
+  response?: DepositSourceListResponse;
   error?: string;
-  statusOptions: string[];
+  statusOptions: FilterOption[];
 };
 
-export function useDeposits() {
+function mergeOptions(previous: FilterOption[], current: FilterOption[]) {
+  const options = new Map(previous.map((option) => [option.value, option]));
+  for (const option of current) {
+    if (option.value) options.set(option.value, option);
+  }
+  return [...options.values()].sort((a, b) => a.label.localeCompare(b.label));
+}
+
+export function useDepositSources() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [customer, setCustomer] = useState<DepositCustomer | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [result, setResult] = useState<DepositListResult>();
+  const [result, setResult] = useState<DepositSourceListResult>();
   const query = search.trim().toLowerCase();
-  const allPages = Boolean(query || status);
+  const allPages = Boolean(query);
   const serverPage = allPages ? 1 : page;
   const serverPageSize = allPages ? 100 : pageSize;
-  const customerId = customer?.id;
-  const request = useMemo<DepositListRequest>(() => ({
-    params: { page: serverPage, per_page: serverPageSize, "filter[customer_id]": customerId },
+  const request = useMemo<DepositSourceListRequest>(() => ({
+    params: { page: serverPage, per_page: serverPageSize, "filter[status]": status || undefined },
     allPages,
-  }), [serverPage, serverPageSize, customerId, allPages]);
+  }), [serverPage, serverPageSize, status, allPages]);
 
   useEffect(() => {
     const controller = new AbortController();
 
-    async function loadDeposits() {
+    async function loadDepositSources() {
       try {
-        const response = await getDeposits(request.params, controller.signal);
+        const response = await getDepositSources(request.params, controller.signal);
         if (controller.signal.aborted) return;
 
-        if (response.meta.current_page > response.meta.last_page) {
-          setPage(response.meta.last_page);
+        const lastPage = Math.max(1, response.meta?.last_page ?? 1);
+        if (response.meta && request.params.page > lastPage) {
+          setPage(lastPage);
           return;
         }
 
         const records = [...response.data];
-        // SRO filters by customer. Search and status need to span the matching pages.
+        // The API filters by IDs, so number searches need all matching pages.
         if (request.allPages) {
-          for (let page = 2; page <= response.meta.last_page; page += 1) {
-            const next = await getDeposits({ ...request.params, page }, controller.signal);
+          for (let page = 2; page <= lastPage; page += 1) {
+            const next = await getDepositSources({ ...request.params, page }, controller.signal);
             if (controller.signal.aborted) return;
             records.push(...next.data);
           }
         }
 
-        const statuses = records.map((record) => record.status).filter(Boolean);
+        const statuses = records.map(({ status, status_label }) => ({
+          value: status,
+          label: status_label || status.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase()),
+        }));
         setResult((previous) => ({
           request,
           response: { data: records, meta: response.meta },
-          statusOptions: [...new Set([...(previous?.statusOptions ?? []), ...statuses])].sort(),
+          statusOptions: mergeOptions(previous?.statusOptions ?? [], statuses),
         }));
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -66,27 +79,29 @@ export function useDeposits() {
 
         setResult((previous) => ({
           request,
-          error: message || "Gagal memuat daftar deposit.",
+          error: message || "Gagal memuat daftar sumber deposit.",
           statusOptions: previous?.statusOptions ?? [],
         }));
       }
     }
 
-    void loadDeposits();
+    void loadDepositSources();
     return () => controller.abort();
   }, [request]);
 
   const current = result?.request === request ? result : undefined;
-  const response = useMemo<DepositListResponse | undefined>(() => {
+  const response = useMemo<DepositSourceListResponse | undefined>(() => {
     const loaded = current?.response;
     if (!loaded || !allPages) return loaded;
 
-    const matches = loaded.data.filter((record) => {
-      if (status && record.status !== status) return false;
-      if (!query) return true;
-      return [record.deposit_number, record.customer_name, record.partner_name, record.partner_branch_name]
-        .some((value) => value?.toLowerCase().includes(query));
-    });
+    const matches = loaded.data.filter((record) => [
+      record.deposit_number,
+      record.sales_order_number,
+      record.deposit_id,
+      record.sales_order_id,
+    ].some((value) => value != null && String(value).toLowerCase().includes(query)));
+    if (!loaded.meta) return { data: matches };
+
     const total = matches.length;
     const lastPage = Math.max(1, Math.ceil(total / pageSize));
     const currentPage = Math.min(page, lastPage);
@@ -102,7 +117,7 @@ export function useDeposits() {
         total,
       },
     };
-  }, [current, allPages, query, status, page, pageSize]);
+  }, [current, allPages, query, page, pageSize]);
 
   return {
     response,
@@ -110,7 +125,6 @@ export function useDeposits() {
     loading: !current,
     search,
     status,
-    customer,
     pageSize,
     statusOptions: result?.statusOptions ?? [],
     setPage,
@@ -126,14 +140,10 @@ export function useDeposits() {
       setPage(1);
       setStatus(value);
     },
-    setCustomer: (value: DepositCustomer | null) => {
-      setPage(1);
-      setCustomer(value);
-    },
     resetFilters: () => {
       setPage(1);
+      setSearch("");
       setStatus("");
-      setCustomer(null);
     },
   };
 }

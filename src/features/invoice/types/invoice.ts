@@ -78,22 +78,49 @@ export type InvoiceDetailItem = {
   booking_type: string | null;
 };
 
+type InvoicePaymentAccount = {
+  id: number | string;
+  name?: string | null;
+  type?: string | null;
+  account_number?: string | null;
+  is_active?: boolean;
+};
+
 export type InvoicePayment = {
   id?: number | string;
   payment_id?: number | string;
   payment_date?: string | null;
   payment_type?: string | null;
-  payment_method?: string | null;
-  account_holder_name?: string | null;
+  payment_method?: string | InvoicePaymentAccount | null;
+  account_holder_name?: string | InvoicePaymentAccount | null;
   deposit_number?: string | null;
-  from_bank?: string | null;
-  to_bank?: string | null;
+  from_bank?: string | InvoicePaymentAccount | null;
+  to_bank?: string | InvoicePaymentAccount | null;
   amount?: string | number | null;
   notes?: string | null;
   proof_of_payment: string | null;
 
   attachments?: PaymentAttachment[];
   pending?: boolean;
+};
+
+export type ArrivalDaySettlementPayload = {
+  payment_date: string;
+  payment_type: "bukti_bayar" | "surat_keterangan";
+  amount: number;
+  payment_method_id: number;
+  deposit_number: string | null;
+  account_holder_name: string | null;
+  from_bank: string | null;
+  notes: string | null;
+};
+
+export type InvoiceSettlementPaymentMethod = {
+  id: number;
+  name: string;
+  type?: string | null;
+  account_number?: string | null;
+  is_active?: boolean;
 };
 
 export type PaymentAttachment = {

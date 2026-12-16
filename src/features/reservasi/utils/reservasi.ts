@@ -5,6 +5,7 @@ import type {
     InvoicePayment,
     InvoicePaymentRow,
 } from "@/features/invoice/types/invoice";
+import { mapInvoicePaymentAccountFields } from "@/features/invoice/utils/invoice-payment";
 
 import type { ActivityItemData } from "@/components/activity/activity-item";
 import type { EventOrderRefund, ReservasiActivity } from "../types/reservasi";
@@ -123,11 +124,8 @@ export const mapInvoicePayments = (
                 payment.payment_type === "surat_keterangan"
                     ? "surat_keterangan"
                     : "bukti_bayar",
-            paymentMethod: payment.payment_method ?? "",
-            accountHolderName: payment.account_holder_name ?? "",
+            ...mapInvoicePaymentAccountFields(payment),
             depositNumber: payment.deposit_number ?? "",
-            fromBank: payment.from_bank ?? "",
-            toBank: payment.to_bank ?? "",
             amount: payment.amount ?? 0,
             notes: payment.notes ?? "",
             proof,

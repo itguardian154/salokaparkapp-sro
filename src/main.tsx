@@ -32,7 +32,7 @@ import ArrivalCotrolPage from "./features/arrival-control/pages/arrival-control"
 import RefundPage from "./features/ticket-adjustment/refund/pages/refund";
 import RefundDetailPage from "./features/ticket-adjustment/refund/components/detail-refund";
 import ReschedulePage from "./features/ticket-adjustment/reschedule/pages/reschedule";
-import RescheduleDetailPage from "./features/ticket-adjustment/reschedule/pages/detail-reschedule";
+import RescheduleDetailPage from "./features/ticket-adjustment/reschedule/components/detail-reschedule";
 import ReportPage from "./features/reports/pages/reports";
 import DepositPage from "./features/ticket-adjustment/deposit/pages/deposit";
 import DepositDetailPage from "./features/ticket-adjustment/deposit/pages/detail-deposit";

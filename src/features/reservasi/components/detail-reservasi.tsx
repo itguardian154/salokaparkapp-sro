@@ -1,8 +1,8 @@
 import { useIrOrderItems } from "../event-order/hooks/use-ir-order-items";
 import { IR_DEPARTMENT_ID } from "../event-order/utils/ir-serving-locations";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import type { ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { Tabs } from "@base-ui/react/tabs";
 
 import {
@@ -16,7 +16,6 @@ import { MdWorkHistory } from "react-icons/md";
 import { FaCheck } from "react-icons/fa6";
 
 import {
-    AlertTriangle,
     Building2Icon,
     CalendarDays,
     ClipboardList,
@@ -24,10 +23,13 @@ import {
     Printer,
     Send,
     Ticket,
+    TicketPlus,
+    TriangleAlertIcon,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 
 import DetailActionFooter, {
     type DetailAction,
@@ -69,7 +71,11 @@ import EventOrderContent from "../event-order/components/event-order-content";
 import CreateTicketModal from "../tiket/components/buat-tiket";
 import CetakTiketModal from "../tiket/components/cetak-tiket";
 import DaftarTiket from "../tiket/components/daftar-tiket";
+import TambahTiketOts from "../tiket/components/tambah-tiket-ots";
 import BackToDraftReservasiModal from "./back-to-draft-reservasi";
+import { ReservasiStatusBadge } from "./reservasi-badges";
+import ReservasiInvoiceInfo, { ReservasiInfoItem } from "./reservasi-invoice-info";
+import PelunasanReservasiModal from "./pelunasan-reservasi-modal";
 
 
 const approvalActionLabels: Record<string, string> = {
@@ -80,8 +86,22 @@ const approvalActionLabels: Record<string, string> = {
     back_to_draft: "Dikembalikan ke Draft oleh,",
 };
 
-const detailTabClassName =
-    "inline-flex min-h-9 items-center justify-start border-b-2 border-transparent px-4 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary data-active:border-primary data-active:text-primary";
+const arrivalTypeBadges = new Map<string, { label: string; variant: ComponentProps<typeof Badge>["variant"] }>([
+    ["early", { label: "Early", variant: "warning" }],
+    ["normal", { label: "Normal", variant: "success" }],
+    ["late", { label: "Late", variant: "rose" }],
+]);
+
+const detailTabClassName = `
+    flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2
+    text-center text-xs leading-tight font-semibold text-slate-600 transition-colors
+    not-data-active:hover:bg-white not-data-active:hover:text-slate-900
+    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primer-80
+    data-active:bg-primer-80 data-active:text-white data-active:shadow-sm
+    sm:min-h-10 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm
+    dark:text-slate-300 dark:not-data-active:hover:bg-slate-700 dark:not-data-active:hover:text-white
+    dark:focus-visible:outline-primer-40 dark:data-active:bg-primer-40 dark:data-active:text-slate-950
+`;
 
 // ==============================
 // ACTIVITY LOG MAPPING
@@ -106,38 +126,6 @@ const mapReservasiActivityLogs = (
 };
 
 // ==============================
-// INFO ITEM
-// ==============================
-
-const InfoItem = ({
-    label,
-    value,
-}: {
-    label: string;
-    value: ReactNode;
-}) => {
-    if (
-        value === null ||
-        value === undefined ||
-        (typeof value === "string" && value.trim() === "")
-    ) {
-        return null;
-    }
-
-    return (
-        <div className="min-w-0 space-y-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {label}
-            </p>
-
-            <div className="wrap-break-word text-sm font-semibold leading-relaxed text-slate-700 dark:text-slate-200">
-                {value}
-            </div>
-        </div>
-    );
-};
-
-// ==============================
 // MAIN COMPONENT
 // ==============================
 
@@ -154,6 +142,11 @@ const DetailReservasi = () => {
 
     const departmentId = localStorage.getItem("idDepartemen");
     const [openBackToDraft, setOpenBackToDraft] = useState(false);
+    const [settlementReservationId, setSettlementReservationId] = useState<number | null>(null);
+    const [settlementRefresh, setSettlementRefresh] = useState<{ reservationId: number; loading: boolean } | null>(null);
+    const settlementRefreshController = useRef<AbortController | null>(null);
+
+    useEffect(() => () => settlementRefreshController.current?.abort(), [id]);
     const {
         canSubmit,
         canApprove,
@@ -181,7 +174,8 @@ const DetailReservasi = () => {
         useState(false);
 
     const [ticketTabVisited, setTicketTabVisited] = useState(false);
-    const [activeTab, setActiveTab] = useState<"reservasi" | "tiket">("reservasi");
+    const [additionTabVisited, setAdditionTabVisited] = useState(false);
+    const [activeTab, setActiveTab] = useState<"reservasi" | "tiket" | "add-tiket">("reservasi");
     const {
         totalTicketCount, ticketCreatedCount, ticketPrintedCount, remainingCreateCount, showCreateTicket,
         showPrintTicket, ticketListVersion, refreshTickets, refreshCreatedTickets,
@@ -293,9 +287,32 @@ const DetailReservasi = () => {
         detail?.invoice?.paid_amount ?? detail?.paid_amount ?? 0,
     );
 
-    const remainingAmount = Math.max(totalAmount - paidAmount, 0);
+    const remainingAmount = Math.max(Number(detail?.invoice?.remaining_amount ?? (totalAmount - paidAmount).toFixed(2)), 0);
+    const paymentItems = detail?.invoice?.payments ?? detail?.payments ?? [];
 
-    const paymentItems = detail?.invoice?.payments ?? [];
+    async function refreshSettlementDetail(reservationId: number) {
+        settlementRefreshController.current?.abort();
+        const controller = new AbortController();
+        settlementRefreshController.current = controller;
+        setSettlementRefresh({ reservationId, loading: true });
+
+        try {
+            await refreshDetail(controller.signal);
+            if (!controller.signal.aborted) setSettlementRefresh(null);
+        } catch {
+            if (!controller.signal.aborted) {
+                setSettlementRefresh({ reservationId, loading: false });
+                toast.add({
+                    title: "Pembayaran tersimpan, tetapi detail belum berhasil dimuat ulang.",
+                    type: "warning",
+                });
+            }
+        } finally {
+            if (controller.signal.aborted && settlementRefreshController.current === controller) {
+                setSettlementRefresh(null);
+            }
+        }
+    }
 
     // ==============================
     // TICKET HANDLERS
@@ -423,27 +440,38 @@ const DetailReservasi = () => {
                 onClose={() => navigate("/reservation")}
                 footer={<DetailActionFooter actions={actions} />}
             >
-                <div className="rounded-lg border border-red-200 bg-red-50 p-5 text-center">
-                    <p className="text-sm font-medium text-red-600">
-                        Data reservasi tidak tersedia.
-                    </p>
-                </div>
+
             </DetailPageLayout>
         );
     }
 
-    // ==============================
-    // RENDER
-    // ==============================
+    const arrivalType = String(detail.arrival_type ?? "").trim();
+    const arrivalTypeKey = arrivalType.toLowerCase();
+    const arrivalTypeBadge = arrivalTypeBadges.get(arrivalTypeKey);
+    const statusLabel = detail.status_label?.trim() || detail.status?.trim();
+    const hasArrivalInfo = Boolean(hasValue(detail.arrival_date) || arrivalType || hasValue(detail.arrival_time) || statusLabel);
+    const canAddTickets = Number(detail.id) === Number(id) && detail.status?.trim().toLowerCase() === "done";
+    const reservationId = Number(detail.id);
+    const settlementInvoiceId = Number(detail.invoice?.id ?? detail.invoice_id);
+    const canSettleInvoice = eligibleReservasi && reservationId === Number(id) &&
+        Number.isSafeInteger(settlementInvoiceId) && settlementInvoiceId > 0 && Number.isFinite(remainingAmount);
+    const paymentRefresh = settlementRefresh?.reservationId === reservationId ? settlementRefresh : null;
+
+    if (!canAddTickets && additionTabVisited) {
+        setAdditionTabVisited(false);
+        if (activeTab === "add-tiket") setActiveTab("reservasi");
+    }
 
     return (
         <>
             <Tabs.Root
                 value={activeTab}
                 onValueChange={(value) => {
-                    if (value !== "reservasi" && value !== "tiket") return;
+                    if (value !== "reservasi" && value !== "tiket" && value !== "add-tiket") return;
+                    if (value === "add-tiket" && !canAddTickets) return;
                     setActiveTab(value);
                     if (value === "tiket") setTicketTabVisited(true);
+                    if (value === "add-tiket") setAdditionTabVisited(true);
                 }}
             >
                 <DetailPageLayout
@@ -457,13 +485,24 @@ const DetailReservasi = () => {
                     footer={<DetailActionFooter actions={actions} floatingOnShortScreen={activeTab === "tiket"} />}
                     scrollContent={activeTab !== "tiket"}
                     headerNavigation={
-                        <Tabs.List aria-label="Detail Reservasi" className="flex justify-start gap-2">
+                        <Tabs.List
+                            aria-label="Detail Reservasi"
+                            className={`mb-2 grid w-full gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1 sm:flex sm:w-fit dark:border-slate-700 dark:bg-slate-800 ${canAddTickets ? "grid-cols-[1fr_1fr_1.45fr]" : "grid-cols-2"}`}
+                        >
                             <Tabs.Tab value="reservasi" className={detailTabClassName}>
+                                <ClipboardList size={20} className="shrink-0" aria-hidden="true" />
                                 Reservasi
                             </Tabs.Tab>
                             <Tabs.Tab value="tiket" className={detailTabClassName}>
-                                Tiket
+                                <Ticket size={20} className="shrink-0" aria-hidden="true" />
+                                Daftar Tiket
                             </Tabs.Tab>
+                            {canAddTickets && (
+                                <Tabs.Tab value="add-tiket" className={detailTabClassName}>
+                                    <TicketPlus size={20} className="shrink-0" aria-hidden="true" />
+                                    Tambah Tiket
+                                </Tabs.Tab>
+                            )}
                         </Tabs.List>
                     }
                 >
@@ -486,258 +525,49 @@ const DetailReservasi = () => {
                                 </Button>
                             }
                         >
-                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
-                                <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:col-span-2 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-3">
-                                    {hasValue(detail.sales_order_number) && (
-                                        <InfoItem
-                                            label="Nomor Sales Order"
-                                            value={detail.sales_order_number}
+                            <ReservasiInvoiceInfo
+                                invoice={{ ...detail, invoice_date: detail.invoice?.invoice_date || detail.invoice_date }}
+                                columns={3}
+                                aside={hasArrivalInfo && (
+                                    <div className="flex flex-col gap-5 border-t border-slate-200 pt-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0 dark:border-slate-700">
+                                        <ReservasiInfoItem
+                                            label="Tanggal Kedatangan"
+                                            value={hasValue(detail.arrival_date) ? formatDate(detail.arrival_date) : null}
                                         />
-                                    )}
-
-                                    {hasValue(detail.invoice_number) && (
-                                        <InfoItem
-                                            label="Nomor Invoice"
-                                            value={detail.invoice_number}
+                                        {arrivalType && (
+                                            <ReservasiInfoItem
+                                                label="Tipe Kedatangan"
+                                                value={
+                                                    <Badge variant={arrivalTypeBadge?.variant ?? "secondary"} className="gap-1.5 font-semibold">
+                                                        {arrivalTypeKey === "early" && (
+                                                            <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                                                        )}
+                                                        {arrivalTypeBadge?.label ?? arrivalType}
+                                                    </Badge>
+                                                }
+                                            />
+                                        )}
+                                        <ReservasiInfoItem
+                                            label="Jam Kedatangan"
+                                            value={hasValue(detail.arrival_time) ? formatTime(detail.arrival_time) : null}
                                         />
-                                    )}
-
-                                    {hasValue(detail.booking_type) && (
-                                        <InfoItem
-                                            label="Jenis Pemesanan"
-                                            value={detail.booking_type}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.customer_name) && (
-                                        <InfoItem
-                                            label="Nama Pelanggan"
-                                            value={detail.customer_name}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.customer_address) && (
-                                        <InfoItem
-                                            label="Alamat Pelanggan"
-                                            value={detail.customer_address}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.customer_city) && (
-                                        <InfoItem
-                                            label="Kota Pelanggan"
-                                            value={detail.customer_city}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.customer_province) && (
-                                        <InfoItem
-                                            label="Provinsi Pelanggan"
-                                            value={detail.customer_province}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.customer_phone) && (
-                                        <InfoItem
-                                            label="Nomor Telepon Pelanggan"
-                                            value={detail.customer_phone}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.customer_contact_person) && (
-                                        <InfoItem
-                                            label="PIC Pelanggan"
-                                            value={detail.customer_contact_person}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.partner_name) && (
-                                        <InfoItem
-                                            label="Nama Group"
-                                            value={detail.partner_name}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.partner_association_name) && (
-                                        <InfoItem
-                                            label="Asosiasi"
-                                            value={detail.partner_association_name}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.partner_city) && (
-                                        <InfoItem
-                                            label="Kota Group"
-                                            value={detail.partner_city}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.partner_province) && (
-                                        <InfoItem
-                                            label="Provinsi Group"
-                                            value={detail.partner_province}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.partner_phone) && (
-                                        <InfoItem
-                                            label="Nomor Telepon Group"
-                                            value={detail.partner_phone}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.partner_contact_person) && (
-                                        <InfoItem
-                                            label="PIC Group"
-                                            value={detail.partner_contact_person}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.partner_branch_name) && (
-                                        <InfoItem
-                                            label="Nama Cabang"
-                                            value={detail.partner_branch_name}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.partner_branch_city) && (
-                                        <InfoItem
-                                            label="Kota Cabang"
-                                            value={detail.partner_branch_city}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.partner_branch_province) && (
-                                        <InfoItem
-                                            label="Provinsi Cabang"
-                                            value={detail.partner_branch_province}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.partner_branch_phone) && (
-                                        <InfoItem
-                                            label="Nomor Telepon Cabang"
-                                            value={detail.partner_branch_phone}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.partner_branch_contact_person) && (
-                                        <InfoItem
-                                            label="PIC Cabang"
-                                            value={detail.partner_branch_contact_person}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.sales_person_name) && (
-                                        <InfoItem
-                                            label="Nama Sales"
-                                            value={detail.sales_person_name}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.segment_name) && (
-                                        <InfoItem
-                                            label="Segmen"
-                                            value={detail.segment_name}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.segment_detail_name) && (
-                                        <InfoItem
-                                            label="Detail Segmen"
-                                            value={detail.segment_detail_name}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.sub_segment_detail_name) && (
-                                        <InfoItem
-                                            label="Sub Segmen"
-                                            value={detail.sub_segment_detail_name}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.segment_option_name) && (
-                                        <InfoItem
-                                            label="Pilihan Segmen"
-                                            value={detail.segment_option_name}
-                                        />
-                                    )}
-
-                                    {hasValue(detail.access_tour_leader) && (
-                                        <InfoItem
-                                            label="Akses Tour Leader"
-                                            value={detail.access_tour_leader}
-                                        />
-                                    )}
-                                </div>
-
-                                {/* INFORMASI KEDATANGAN & STATUS */}
-
-                                {(hasValue(detail.arrival_date) ||
-                                    hasValue(detail.arrival_type) ||
-                                    hasValue(detail.arrival_time) ||
-                                    hasValue(detail.status_label || detail.status)) && (
-                                        <div className="flex flex-col gap-5 border-l border-slate-200 pl-5 dark:border-slate-700">
-                                            {hasValue(detail.arrival_date) && (
-                                                <InfoItem
-                                                    label="Tanggal Kedatangan"
-                                                    value={formatDate(detail.arrival_date)}
-                                                />
-                                            )}
-
-                                            {hasValue(detail.arrival_type) && (
-                                                <div>
-                                                    <p className="mb-1 text-sm text-muted-foreground">
-                                                        Tipe Kedatangan
-                                                    </p>
-
-                                                    {String(detail.arrival_type).toLowerCase() === "early" ? (
-                                                        <Badge className="gap-1.5 border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-                                                            <AlertTriangle className="h-3.5 w-3.5" />
-                                                            EARLY - PERHATIAN
-                                                        </Badge>
-                                                    ) : (
-                                                        <Badge variant="secondary">
-                                                            {String(detail.arrival_type).toUpperCase()}
-                                                        </Badge>
-                                                    )}
-                                                </div>
-                                            )}
-
-                                            {hasValue(detail.arrival_time) && (
-                                                <InfoItem
-                                                    label="Jam Kedatangan"
-                                                    value={formatTime(detail.arrival_time)}
-                                                />
-                                            )}
-
-                                            {hasValue(detail.status_label || detail.status) && (
-                                                <InfoItem
-                                                    label="Status Reservasi"
-                                                    value={
-                                                        detail.status_label ||
-                                                        detail.status
-                                                    }
-                                                />
-                                            )}
-                                        </div>
-                                    )}
-
-                                {/* DESKRIPSI */}
-
-                                {hasValue(detail.notes) && (
-                                    <div className="col-span-full mt-2 border-t border-slate-200 pt-5 dark:border-slate-700">
-                                        <InfoItem
-                                            label="Deskripsi"
-                                            value={
-                                                <p className="text-sm italic leading-relaxed text-slate-600 dark:text-slate-300">
-                                                    "{detail.notes}"
-                                                </p>
-                                            }
-                                        />
+                                        {statusLabel && (
+                                            <ReservasiInfoItem
+                                                label="Status Reservasi"
+                                                value={
+                                                    <ReservasiStatusBadge
+                                                        status={detail.status}
+                                                        label={statusLabel}
+                                                        className="font-semibold"
+                                                    />
+                                                }
+                                            />
+                                        )}
                                     </div>
                                 )}
-                            </div>
+                            >
+                                <ReservasiInfoItem label="Access Tour Leader" value={detail.access_tour_leader} />
+                            </ReservasiInvoiceInfo>
                         </DetailSection>
 
 
@@ -778,6 +608,19 @@ const DetailReservasi = () => {
                                 icon={HandCoins}
                                 title="Informasi Pembayaran"
                                 variant="blue"
+                                action={canSettleInvoice && (remainingAmount > 0 || paymentRefresh) && (
+                                    <Button
+                                        type="button"
+                                        variant="primer"
+                                        disabled={paymentRefresh?.loading}
+                                        onClick={() => {
+                                            if (paymentRefresh) void refreshSettlementDetail(reservationId);
+                                            else setSettlementReservationId(reservationId);
+                                        }}
+                                    >
+                                        {paymentRefresh ? "Muat Ulang Pembayaran" : "Pelunasan"}
+                                    </Button>
+                                )}
                             >
                                 <div className="p-5">
                                     <PaymentInformation
@@ -871,8 +714,37 @@ const DetailReservasi = () => {
                         )}
                     </Tabs.Panel>
 
+                    {canAddTickets && (
+                        <Tabs.Panel value="add-tiket" keepMounted>
+                            {additionTabVisited && (
+                                <TambahTiketOts
+                                    key={detail.id}
+                                    salesOrderId={Number(detail.id)}
+                                    items={detail.items}
+                                    transactions={detail.ticket_additions}
+                                    ticketAdditionTotal={detail.ticket_addition_total}
+                                    showPrice={eligibleReservasi}
+                                    onSuccess={refreshCreatedTickets}
+                                />
+                            )}
+                        </Tabs.Panel>
+                    )}
+
                 </DetailPageLayout>
             </Tabs.Root>
+
+            {canSettleInvoice && settlementReservationId === reservationId && (
+                <PelunasanReservasiModal
+                    key={settlementInvoiceId}
+                    invoiceId={settlementInvoiceId}
+                    remainingAmount={remainingAmount}
+                    onClose={() => setSettlementReservationId(null)}
+                    onSaved={async () => {
+                        await refreshSettlementDetail(reservationId);
+                        setSettlementReservationId((current) => current === reservationId ? null : current);
+                    }}
+                />
+            )}
 
             {editingEventOrder && canEditEventOrder(editingEventOrder) && (
                 <CreateEventOrderModal

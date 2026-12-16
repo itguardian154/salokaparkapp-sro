@@ -34,25 +34,23 @@ import type {
     EventOrderRefund,
     EventOrderServingAllocation,
     EventOrderServingUpdate,
+    ShoppingVoucher,
 } from "../../types/reservasi";
 import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../../utils/reservasi";
 import { createServingAllocation, findIrPackageItem, formatIrQuantity, formatIrServingTime, getServingAllocations, isValidServingId, IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
 import { EventOrderDescriptionEditor } from "./event-order-description";
 import IrServingLocationsFields from "./ir-serving-locations-fields";
 import EventOrderAttachments from "./event-order-attachments";
+import { ShoppingVoucherPanel } from "./shopping-vouchers";
 import { useEventOrderAttachments } from "../hooks/use-event-order-attachments";
 import { useEventOrderServingOptions } from "../hooks/use-event-order-serving-options";
 
 import { formatDateTime, formatRupiah, formatRupiahInput, parseRupiahInput } from "@/lib/utils";
 
-import { useEffect, useState } from "react";
-import { ChevronDownIcon } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { ChevronDownIcon, Plus, Trash2 } from "lucide-react";
 import { FaSave } from "react-icons/fa";
-import {
-    FaDatabase,
-    FaPlus,
-    FaXmark,
-} from "react-icons/fa6";
+import { FaDatabase } from "react-icons/fa6";
 
 type DepartemenOptions = {
     items: Departemen[];
@@ -153,12 +151,6 @@ function hasValidServingQuantities(
         Math.abs(allocatedQuantity - totalQuantity) <= 1e-8;
 }
 
-type KuponBelanja = {
-    name: string;
-    quantity: string;
-    pecahan: string;
-};
-
 const EMPTY_FORM: CreateReservasiEventOrder = {
     department_id: "",
     department_name: "",
@@ -255,7 +247,8 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
 
     const [selectedInvoiceItemId, setSelectedInvoiceItemId] = useState("");
 
-    const [kuponBelanja, setKuponBelanja] = useState<KuponBelanja[]>([
+    const voucherFieldId = useId();
+    const [kuponBelanja, setKuponBelanja] = useState<ShoppingVoucher[]>([
         { name: "", quantity: "", pecahan: "" },
     ]);
 
@@ -1117,31 +1110,25 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                 />
                             </Field>
 
-                            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/30 md:col-span-2">
-                                <div className="mb-4 flex items-center justify-between gap-2">
-                                    <FieldLabel className="!mb-0">
-                                        Kupon Belanja
-                                    </FieldLabel>
-                                    <Button
-                                        type="button"
-                                        variant="primer"
-                                        size="sm"
-                                        onClick={handleAddKuponBelanja}
-                                    >
-                                        <FaPlus />
-                                        Tambah
+                            <ShoppingVoucherPanel
+                                className="md:col-span-2"
+                                action={
+                                    <Button type="button" variant="outline" size="sm" onClick={handleAddKuponBelanja}>
+                                        <Plus size={16} aria-hidden="true" />
+                                        Tambah Kupon
                                     </Button>
-                                </div>
-
-                                <div className="space-y-3">
+                                }
+                            >
+                                <div className="divide-y px-3 sm:px-4">
                                     {kuponBelanja.map((item, index) => (
                                         <div
                                             key={index}
-                                            className="grid grid-cols-1 items-end gap-3 md:grid-cols-[1fr_1fr_auto]"
+                                            className="grid grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)_auto] items-end gap-2 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,0.75fr)_minmax(0,1.25fr)_auto] sm:gap-3"
                                         >
-                                            <Field>
-                                                <FieldLabel>Nama Voucher</FieldLabel>
+                                            <Field className="min-w-0 col-span-full sm:col-span-1">
+                                                <FieldLabel htmlFor={`${voucherFieldId}-${index}-name`}>Nama Voucher</FieldLabel>
                                                 <Input
+                                                    id={`${voucherFieldId}-${index}-name`}
                                                     placeholder="Masukkan nama voucher"
                                                     value={item.name}
                                                     onChange={(event) =>
@@ -1150,10 +1137,12 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                 />
                                             </Field>
 
-                                            <Field>
-                                                <FieldLabel>Jumlah</FieldLabel>
+                                            <Field className="min-w-0">
+                                                <FieldLabel htmlFor={`${voucherFieldId}-${index}-quantity`}>Jumlah</FieldLabel>
                                                 <Input
+                                                    id={`${voucherFieldId}-${index}-quantity`}
                                                     type="number"
+                                                    inputMode="numeric"
                                                     min="0"
                                                     value={item.quantity}
                                                     onChange={(event) =>
@@ -1163,16 +1152,16 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                 />
                                             </Field>
 
-                                            <Field>
-                                                <FieldLabel>Pecahan</FieldLabel>
+                                            <Field className="min-w-0">
+                                                <FieldLabel htmlFor={`${voucherFieldId}-${index}-denomination`}>Pecahan</FieldLabel>
                                                 <Select
                                                     value={item.pecahan}
                                                     onValueChange={(value) =>
                                                         handleChangeKuponBelanja(index, "pecahan", value ?? "")
                                                     }
                                                 >
-                                                    <SelectTrigger className="w-full">
-                                                        <SelectValue placeholder="Pilih pecahan" />
+                                                    <SelectTrigger id={`${voucherFieldId}-${index}-denomination`} className="min-w-0 px-2.5">
+                                                        <SelectValue className="block min-w-0 truncate" placeholder="Pilih" />
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         {pecahanOptions.map((pecahan) => (
@@ -1191,16 +1180,17 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                 type="button"
                                                 variant="outline"
                                                 size="icon"
+                                                aria-label={`Hapus kupon ${index + 1}`}
                                                 disabled={kuponBelanja.length === 1}
                                                 onClick={() => handleDeleteKuponBelanja(index)}
-                                                className="h-10 w-10 text-red-500"
+                                                className="h-10 w-10 text-muted-foreground hover:text-destructive"
                                             >
-                                                <FaXmark />
+                                                <Trash2 size={16} aria-hidden="true" />
                                             </Button>
                                         </div>
                                     ))}
                                 </div>
-                            </div>
+                            </ShoppingVoucherPanel>
 
                             <Field>
                                 <FieldLabel>Voucher TL</FieldLabel>

@@ -1,3 +1,4 @@
+import type { TicketAdditionTransaction } from "../tiket/types/ticket-additions";
 
 export type ReservasiStatus = string;
 
@@ -78,7 +79,10 @@ export type ReservasiRecord = {
 // ==============================
 
 export type ReservasiDetail = ReservasiRecord & {
+    invoice_date?: string | null;
     uncreated_ticket_count: number | null;
+    ticket_addition_total?: number | string | null;
+    ticket_additions?: TicketAdditionTransaction[] | null;
     items: ReservasiItem[];
     event_orders: ReservasiDetailEO[];
     activities: ReservasiActivity[];

@@ -2,13 +2,14 @@ import API_URLS from "@/config/env";
 import axios from "axios";
 import type {
   DepositDetail,
-  DepositListParams,
-  DepositListResponse,
+  DepositSourceListParams,
+  DepositSourceListResponse,
   DepositTicketPreview,
   DepositTicketSelection,
 } from "../types/deposit";
 
 const depositUrl = `${API_URLS.sro}deposits`;
+const depositSourcesUrl = `${API_URLS.sro}deposit-sources`;
 
 function getAuthHeaders() {
   const token = localStorage.getItem("token");
@@ -17,15 +18,18 @@ function getAuthHeaders() {
   return { Authorization: `Bearer ${token}`, Accept: "application/json" };
 }
 
-export async function getDeposits(params: DepositListParams, signal: AbortSignal): Promise<DepositListResponse> {
-  const { data } = await axios.get<DepositListResponse>(depositUrl, {
+export async function getDepositSources(
+  params: DepositSourceListParams,
+  signal: AbortSignal,
+): Promise<DepositSourceListResponse> {
+  const { data } = await axios.get<DepositSourceListResponse>(depositSourcesUrl, {
     headers: getAuthHeaders(),
     params,
     signal,
   });
 
-  if (!Array.isArray(data?.data) || !data.meta) {
-    throw new Error("Format respons daftar deposit tidak sesuai.");
+  if (!Array.isArray(data?.data)) {
+    throw new Error("Format respons daftar sumber deposit tidak sesuai.");
   }
 
   return data;

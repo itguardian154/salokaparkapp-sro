@@ -5,22 +5,13 @@ import DataTable from "@/components/data-table/data-table";
 import MobileDataCard from "@/components/data-table/mobile-data-card";
 import { dataTableFeatures } from "@/components/data-table/table-features";
 import TablePagination from "@/components/data-table/table-pagination";
-import { formatTanggal } from "@/lib/utils";
 import { useTable, type ColumnVisibilityState } from "@tanstack/react-table";
 import { CalendarClock } from "lucide-react";
 import { useMemo, useState } from "react";
-import { getTicketAdjustmentColumns } from "../../columns";
 import { useErrorToast } from "../../hooks/use-error-toast";
-import type { TicketAdjustmentRow } from "../../types";
+import { getRescheduleColumns, rescheduleNumberHeader, type RescheduleRow } from "../columns";
 import { useRescheduleArrivalDates } from "../hooks/use-reschedule-arrival-dates";
 import { useReschedules } from "../hooks/use-reschedules";
-
-const referenceHeader = "Nomor Reschedule";
-
-type RescheduleRow = TicketAdjustmentRow & {
-  ticketCount: number | null;
-  rescheduleDate: string;
-};
 
 const statusOptions = [
   { value: "draft", label: "Draf" },
@@ -50,32 +41,17 @@ export default function ReschedulePage() {
       (response?.data ?? []).map((reschedule) => ({
         id: reschedule.id,
         referenceNumber: reschedule.reschedule_number,
-        salesPerson: null,
         groupName: reschedule.sales_order?.customer_name ?? null,
         arrivalDate: reschedule.sales_order?.arrival_date || arrivalDates[reschedule.sales_order_id] || null,
         rescheduleDate: reschedule.requested_date,
         ticketCount: reschedule.tickets_count ?? null,
-        type: null,
-        amount: null,
         status: reschedule.status_label || reschedule.status,
       })),
     [response, arrivalDates],
   );
   const meta = response?.meta;
   const firstRowNumber = meta?.from ?? 1;
-  const columns = useMemo(
-    () => getTicketAdjustmentColumns<RescheduleRow>({
-      referenceHeader,
-      getReferenceLink: (row) => ({ to: `detail/${row.id}` }),
-      firstRowNumber,
-      arrivalColumns: [
-        { accessorKey: "ticketCount", header: "Qty Ticket Reschedule", cell: ({ row }) => row.original.ticketCount ?? "-" },
-        { accessorKey: "arrivalDate", header: "Tanggal Kedatangan", cell: ({ row }) => formatTanggal(row.original.arrivalDate) },
-        { accessorKey: "rescheduleDate", header: "Tanggal Reschedule", cell: ({ row }) => formatTanggal(row.original.rescheduleDate) },
-      ],
-    }),
-    [firstRowNumber],
-  );
+  const columns = useMemo(() => getRescheduleColumns(firstRowNumber), [firstRowNumber]);
 
   const table = useTable({
     features: dataTableFeatures,
@@ -150,7 +126,7 @@ export default function ReschedulePage() {
           <MobileDataCard
             table={table}
             titleKey="referenceNumber"
-            titleLabel={referenceHeader}
+            titleLabel={rescheduleNumberHeader}
             emptyTitle={emptyTitle}
             emptyDescription={emptyDescription}
           />

@@ -14,11 +14,8 @@ import { formatTanggal } from "@/lib/utils";
 import { useTable, type ColumnVisibilityState } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import { RiRefund2Line } from "react-icons/ri";
-import { getTicketAdjustmentColumns } from "../../columns";
-import type { TicketAdjustmentRow } from "../../types";
+import { refundColumns, refundNumberHeader, type RefundRow } from "../columns";
 import { useRefunds } from "../hooks/use-refunds";
-
-const referenceHeader = "Nomor Refund";
 
 export default function RefundPage() {
   const [columnVisibility, setColumnVisibility] =
@@ -63,7 +60,7 @@ export default function RefundPage() {
     refetch,
   } = useRefunds();
 
-  const data = useMemo<TicketAdjustmentRow[]>(
+  const data = useMemo<RefundRow[]>(
     () =>
       (response?.data ?? []).map((refund) => ({
         id: refund.id,
@@ -74,27 +71,16 @@ export default function RefundPage() {
           null,
         groupName: refund.sales_order?.customer_name ?? null,
         arrivalDate: refund.sales_order?.arrival_date ?? null,
-        type: refund.sales_order?.booking_type ?? null,
         amount: refund.refund_amount,
         status: refund.status,
       })),
     [response],
   );
 
-  const columns = useMemo(
-    () => getTicketAdjustmentColumns({
-      referenceHeader,
-      getReferenceLink: (row) => ({
-        to: `detail/${row.id}`,
-        state: { refundNumber: row.referenceNumber },
-      }),
-    }),
-    [],
-  );
   const table = useTable({
     features: dataTableFeatures,
     data,
-    columns,
+    columns: refundColumns,
     getRowId: (row) => String(row.id),
     manualPagination: true,
     state: { columnVisibility },
@@ -245,7 +231,7 @@ export default function RefundPage() {
               <MobileDataCard
                 table={table}
                 titleKey="referenceNumber"
-                titleLabel={referenceHeader}
+                titleLabel={refundNumberHeader}
                 emptyTitle="Belum ada data refund"
                 emptyDescription={search.trim() || hasFilters ? "Coba ubah pencarian atau filter." : ""}
               />

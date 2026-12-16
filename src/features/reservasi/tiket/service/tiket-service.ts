@@ -13,7 +13,7 @@ import type {
 // AUTH HEADERS
 // ==============================
 
-const getAuthHeaders = () => {
+export const getTicketAuthHeaders = () => {
   const token = localStorage.getItem("token");
 
   if (!token) {
@@ -39,7 +39,7 @@ export const getSalesOrderTickets = async (
   const { data: response } = await axios.get<
     Omit<TicketListPage, "data"> & { data: Ticket[] | TicketListPage }
   >(`${API_URLS.sro}sales-order-tickets`, {
-    headers: getAuthHeaders(),
+    headers: getTicketAuthHeaders(),
     params: { "filter[sales_order_number]": salesOrderNumber.trim(), page },
     signal,
   });
@@ -112,7 +112,7 @@ export const createTickets = async (
     `${API_URLS.sro}sales-orders/${salesOrderId}/create-tickets`,
     payload,
     {
-      headers: getAuthHeaders(),
+      headers: getTicketAuthHeaders(),
     },
   );
 
@@ -131,7 +131,7 @@ export const getPrintCandidates = async (
     `${API_URLS.sro}sales-orders/${salesOrderId}/tickets/print-candidates`,
     payload,
     {
-      headers: getAuthHeaders(),
+      headers: getTicketAuthHeaders(),
     },
   );
 
@@ -146,7 +146,7 @@ export const markTicketsPrinted = async (salesOrderId: number, ticketIds: number
   const response = await axios.post<{ data: { sales_order_id: number } }>(
     `${API_URLS.sro}sales-orders/${salesOrderId}/tickets/printed`,
     { ticket_ids: ticketIds },
-    { headers: getAuthHeaders() },
+    { headers: getTicketAuthHeaders() },
   );
 
   return response.data.data;
@@ -160,7 +160,7 @@ export const resetPrintedStatus = async (
     `${API_URLS.sro}sales-orders/${salesOrderId}/tickets/reset-printed-status`,
     { ticket_ids: ticketIds },
     {
-      headers: getAuthHeaders(),
+      headers: getTicketAuthHeaders(),
     },
   );
 

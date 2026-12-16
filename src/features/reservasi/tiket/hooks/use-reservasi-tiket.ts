@@ -6,7 +6,7 @@ interface UseReservasiTiketOptions {
     id?: string;
     detail: ReservasiDetailView | null;
     setDetail: Dispatch<SetStateAction<ReservasiDetailView | null>>;
-    refreshDetail: () => Promise<void>;
+    refreshDetail: (signal?: AbortSignal) => Promise<void>;
 }
 
 export function useReservasiTiket({ id, detail, setDetail, refreshDetail }: UseReservasiTiketOptions) {
@@ -72,8 +72,8 @@ export function useReservasiTiket({ id, detail, setDetail, refreshDetail }: UseR
 
     const showPrintTicket = remainingPrintCount > 0;
 
-    const refreshCreatedTickets = () => refreshDetail().finally(() => {
-        setTicketListVersion((version) => version + 1);
+    const refreshCreatedTickets = (signal?: AbortSignal) => refreshDetail(signal).finally(() => {
+        if (!signal?.aborted) setTicketListVersion((version) => version + 1);
     });
 
     return {

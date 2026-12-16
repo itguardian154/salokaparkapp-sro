@@ -1,6 +1,12 @@
 import { type RowData, type ReactTable } from "@tanstack/react-table";
 import { dataTableFeatures } from "./table-features";
 
+const columnAlignmentClasses = {
+  left: "text-left",
+  center: "text-center",
+  right: "text-right",
+};
+
 interface DataTableProps<TData extends RowData> {
   table: ReactTable<typeof dataTableFeatures, TData>;
   loading?: boolean;
@@ -52,6 +58,7 @@ const DataTable = <TData extends RowData>({
                       contentHeader = contentHeader.subHeaders[0];
                       rowSpan += 1;
                     }
+                    const alignment = contentHeader.column.columnDef.meta?.alignment ?? "center";
 
                     return (
                       <th
@@ -60,9 +67,10 @@ const DataTable = <TData extends RowData>({
                         rowSpan={rowSpan}
                         scope={contentHeader.subHeaders.length ? "colgroup" : "col"}
                         className={`
-                          p-3 text-center align-middle text-xs font-semibold
+                          p-3 align-middle text-xs font-semibold
                           border-x border-gray-200 dark:border-gray-600
                           whitespace-pre-line leading-tight
+                          ${columnAlignmentClasses[alignment]}
                           ${hasGroupedHeaders ? "border-b" : "first:border-l-0 last:border-r-0"}
                         `}
                       >
@@ -95,18 +103,23 @@ const DataTable = <TData extends RowData>({
             {!loading &&
               rows.map((row, index) => (
                 <tr key={`${row.id}-${index}`}>
-                  {row.getVisibleCells().map((cell) => (
-                    <td
-                      key={cell.id}
-                      className={`
-                      text-sm border border-gray-300 dark:border-gray-600
-                      first:border-l-0 last:border-r-0
-                      ${cellClassName}
-                    `}
-                    >
-                      <table.FlexRender cell={cell} />
-                    </td>
-                  ))}
+                  {row.getVisibleCells().map((cell) => {
+                    const { alignment, numeric } = cell.column.columnDef.meta ?? {};
+                    return (
+                      <td
+                        key={cell.id}
+                        className={`
+                          text-sm border border-gray-300 dark:border-gray-600
+                          first:border-l-0 last:border-r-0
+                          ${alignment ? columnAlignmentClasses[alignment] : ""}
+                          ${numeric ? "tabular-nums" : ""}
+                          ${cellClassName}
+                        `}
+                      >
+                        <table.FlexRender cell={cell} />
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
           </tbody>

@@ -1,7 +1,6 @@
 import { useIrOrderItems } from "../event-order/hooks/use-ir-order-items";
 import { IR_DEPARTMENT_ID } from "../event-order/utils/ir-serving-locations";
 import { useNavigate } from "react-router-dom";
-import type { ReactNode } from "react";
 
 import {
   FaSearchPlus,
@@ -31,7 +30,6 @@ import DetailSection from "@/components/detail-page/detail-section";
 import type {
   InvoiceDetail,
   InvoiceApiRecord,
-  InvoicePaymentRow,
 } from "@/features/invoice/types/invoice";
 
 import DetailOrderTable from "@/features/invoice/components/detail-order-table";
@@ -52,40 +50,12 @@ import {
 
 import CreateEventOrderModal from "../event-order/components/create-event-order";
 import EventOrderContent from "../event-order/components/event-order-content";
+import ReservasiInvoiceInfo from "./reservasi-invoice-info";
+import { mapInvoicePayments } from "../utils/reservasi";
 
 import useCreateReservasi, {
   type InvoiceSearchRecord,
 } from "../hooks/use-create-reservasi";
-
-// ==============================
-// TYPES
-// ==============================
-
-type InfoItemProps = {
-  label: string;
-  value: ReactNode;
-};
-
-// ==============================
-// HELPERS
-// ==============================
-
-const hasValue = (value: unknown) =>
-  value !== null &&
-  value !== undefined &&
-  String(value).trim() !== "";
-
-const InfoItem = ({ label, value }: InfoItemProps) => (
-  <div className="min-w-0 space-y-1">
-    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-      {label}
-    </p>
-
-    <div className="wrap-break-words text-sm font-semibold leading-relaxed text-slate-700 dark:text-slate-200">
-      {hasValue(value) ? value : "-"}
-    </div>
-  </div>
-);
 
 // ==============================
 // MAPPING DETAIL PESANAN
@@ -110,56 +80,6 @@ const mapInvoiceItemsToOrders = (
     discountPrice: Number(item.discount_amount) || 0,
     subtotal: Number(item.subtotal) || 0,
   }));
-
-// ==============================
-// MAPPING DETAIL PEMBAYARAN
-// ==============================
-
-const mapInvoicePayments = (
-  payments: NonNullable<InvoiceDetail["payments"]>
-): InvoicePaymentRow[] =>
-  payments.map((payment, index) => {
-    const proof = payment.proof_of_payment ?? "";
-
-    const attachments =
-      payment.attachments?.length
-        ? payment.attachments
-        : proof
-          ? [
-            {
-              name: "Bukti Pembayaran",
-              url: proof,
-            },
-          ]
-          : [];
-
-    return {
-      id: String(payment.id ?? payment.payment_id ?? index + 1),
-      serverId: payment.payment_id ?? payment.id,
-
-      paymentDate: payment.payment_date ?? null,
-      paymentType: payment.payment_type ?? "",
-      paymentTypeValue: payment.payment_type ?? "",
-
-      uploadType:
-        payment.payment_type === "surat_keterangan"
-          ? "surat_keterangan"
-          : "bukti_bayar",
-
-      paymentMethod: payment.payment_method ?? "",
-      accountHolderName: payment.account_holder_name ?? "",
-      depositNumber: payment.deposit_number ?? "",
-      fromBank: payment.from_bank ?? "",
-      toBank: payment.to_bank ?? "",
-      amount: payment.amount ?? 0,
-      notes: payment.notes ?? "",
-      proof,
-
-      attachments,
-      pending: payment.pending ?? false,
-      editable: false,
-    };
-  });
 
 // ==============================
 // MAIN COMPONENT
@@ -405,236 +325,7 @@ export default function CreateReservasi() {
             title="Informasi Invoice"
             variant="blue"
           >
-            <div className="rounded-xl border-t-0 bg-white p-5 dark:border-slate-700 dark:bg-slate-800/50">
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
-                {hasValue(selectedInvoice.invoice_number) && (
-                  <InfoItem
-                    label="Nomor Invoice"
-                    value={selectedInvoice.invoice_number}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.invoice_date) && (
-                  <InfoItem
-                    label="Tanggal Invoice"
-                    value={new Date(
-                      selectedInvoice.invoice_date!
-                    ).toLocaleString("id-ID", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.booking_type) && (
-                  <InfoItem
-                    label="Jenis Pemesanan"
-                    value={
-                      <span
-                        className={`inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ${selectedInvoice.booking_type?.toLowerCase() ===
-                            "travel"
-                            ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
-                            : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
-                          }`}
-                      >
-                        {selectedInvoice.booking_type}
-                      </span>
-                    }
-                  />
-                )}
-
-                {hasValue(selectedInvoice.customer_name) && (
-                  <InfoItem
-                    label="Nama Pelanggan"
-                    value={selectedInvoice.customer_name}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.customer_address) && (
-                  <InfoItem
-                    label="Alamat Pelanggan"
-                    value={selectedInvoice.customer_address}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.customer_city) && (
-                  <InfoItem
-                    label="Kota Pelanggan"
-                    value={selectedInvoice.customer_city}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.customer_province) && (
-                  <InfoItem
-                    label="Provinsi Pelanggan"
-                    value={selectedInvoice.customer_province}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.customer_phone) && (
-                  <InfoItem
-                    label="WhatsApp Pelanggan"
-                    value={selectedInvoice.customer_phone}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.customer_contact_person) && (
-                  <InfoItem
-                    label="PIC Pelanggan"
-                    value={selectedInvoice.customer_contact_person}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.partner_name) && (
-                  <InfoItem
-                    label="Nama Group"
-                    value={selectedInvoice.partner_name}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.partner_association_name) && (
-                  <InfoItem
-                    label="Asosiasi"
-                    value={selectedInvoice.partner_association_name}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.partner_city) && (
-                  <InfoItem
-                    label="Kota Group"
-                    value={selectedInvoice.partner_city}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.partner_province) && (
-                  <InfoItem
-                    label="Provinsi Group"
-                    value={selectedInvoice.partner_province}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.partner_phone) && (
-                  <InfoItem
-                    label="WhatsApp Group"
-                    value={selectedInvoice.partner_phone}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.partner_contact_person) && (
-                  <InfoItem
-                    label="PIC Group"
-                    value={selectedInvoice.partner_contact_person}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.partner_branch_name) && (
-                  <InfoItem
-                    label="Nama Cabang"
-                    value={selectedInvoice.partner_branch_name}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.partner_branch_city) && (
-                  <InfoItem
-                    label="Kota Cabang"
-                    value={selectedInvoice.partner_branch_city}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.partner_branch_province) && (
-                  <InfoItem
-                    label="Provinsi Cabang"
-                    value={selectedInvoice.partner_branch_province}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.partner_branch_phone) && (
-                  <InfoItem
-                    label="WhatsApp Cabang"
-                    value={selectedInvoice.partner_branch_phone}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.partner_branch_contact_person) && (
-                  <InfoItem
-                    label="PIC Cabang"
-                    value={selectedInvoice.partner_branch_contact_person}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.sales_person_name) && (
-                  <InfoItem
-                    label="Nama Sales"
-                    value={selectedInvoice.sales_person_name}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.arrival_date) && (
-                  <InfoItem
-                    label="Tanggal Kedatangan"
-                    value={new Date(
-                      selectedInvoice.arrival_date!
-                    ).toLocaleDateString("id-ID", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.segment_name) && (
-                  <InfoItem
-                    label="Segmen"
-                    value={selectedInvoice.segment_name}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.segment_detail_name) && (
-                  <InfoItem
-                    label={
-                      selectedInvoice.segment_name?.toLowerCase() ===
-                        "edukasi"
-                        ? "Jenis"
-                        : "Bidang Usaha"
-                    }
-                    value={selectedInvoice.segment_detail_name}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.sub_segment_detail_name) && (
-                  <InfoItem
-                    label={
-                      selectedInvoice.segment_name?.toLowerCase() ===
-                        "edukasi"
-                        ? "Jenjang"
-                        : "Jenis Usaha"
-                    }
-                    value={selectedInvoice.sub_segment_detail_name}
-                  />
-                )}
-
-                {hasValue(selectedInvoice.segment_option_name) && (
-                  <InfoItem
-                    label="Status"
-                    value={selectedInvoice.segment_option_name}
-                  />
-                )}
-              </div>
-
-              {hasValue(selectedInvoice.notes) && (
-                <div className="mt-5 border-t border-slate-200 pt-5 dark:border-slate-700">
-                  <InfoItem
-                    label="Deskripsi"
-                    value={
-                      <p className="text-sm italic leading-relaxed text-slate-600 dark:text-slate-300">
-                        "{selectedInvoice.notes}"
-                      </p>
-                    }
-                  />
-                </div>
-              )}
-            </div>
+            <ReservasiInvoiceInfo invoice={selectedInvoice} showArrivalDate />
           </DetailSection>
 
           {/* DETAIL PESANAN */}

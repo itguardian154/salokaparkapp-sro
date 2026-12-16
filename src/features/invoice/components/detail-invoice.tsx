@@ -73,6 +73,7 @@ import {
 import { formatTanggal } from "@/lib/utils";
 import { invoiceFormSchema } from "../schemas/invoice-form-schema";
 import { isEligibleInvoiceSales } from "../utils/invoice-sales";
+import { mapInvoicePaymentAccountFields } from "../utils/invoice-payment";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
 import ActivitySheet from "@/components/activity/activity-sheet";
 import type { ActivityItemData } from "@/components/activity/activity-item";
@@ -113,11 +114,8 @@ const mapInvoicePaymentRows = (
       uploadType: isSuratKeterangan
         ? ("surat_keterangan" as const)
         : ("bukti_bayar" as const),
-      paymentMethod: payment.payment_method ?? "",
-      accountHolderName: payment.account_holder_name ?? "",
+      ...mapInvoicePaymentAccountFields(payment),
       depositNumber: payment.deposit_number ?? "",
-      fromBank: payment.from_bank ?? "",
-      toBank: payment.to_bank ?? "",
       amount: payment.amount ?? null,
       notes: payment.notes ?? "",
       proof: payment.proof_of_payment?.split(/[\\/]/).pop() ?? "",

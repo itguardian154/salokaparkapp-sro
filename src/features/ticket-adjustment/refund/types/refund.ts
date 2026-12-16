@@ -1,4 +1,3 @@
-
 export type RefundStatus = string;
 
 export type SearchableOptions<T> = {
@@ -46,15 +45,18 @@ export type RefundActivity = {
   event: string | null;
   action_label: string | null;
   properties: unknown;
+
   subject: {
     id: string;
     type: string;
   } | null;
+
   user: {
     id: string;
     name: string;
     email: string;
   } | null;
+
   changes: {
     before: unknown;
     after: unknown;
@@ -65,6 +67,7 @@ export type RefundActivity = {
       after: unknown;
     }[];
   };
+
   created_at: string | null;
   created_at_human: string | null;
 };
@@ -153,6 +156,7 @@ export type RefundSalesOrderTicket = {
   printed_at: string | null;
   date_used: string | null;
   created_at: string | null;
+
   sales_order?: {
     id: number;
     sales_order_number: string | null;
@@ -163,10 +167,76 @@ export type RefundSalesOrderTicket = {
 };
 
 // ======================================================
+// SHOPPING VOUCHER
+// ======================================================
+
+export type RefundShoppingVoucher = {
+  name: string;
+  pecahan: string;
+  quantity: string;
+};
+
+// ======================================================
 // EVENT ORDER
 // ======================================================
 
-export type RefundEventOrder = Record<string, unknown>;
+export type RefundEventOrder = {
+  id: number;
+  sales_order_id: number;
+
+  department_id: string | null;
+  department_name: string | null;
+
+  sub_department_id: string | null;
+  sub_department_name: string | null;
+
+  description: string | null;
+
+  // Refund information
+  is_refund: boolean;
+  refund_amount: number | null;
+  refund_bank_name: string | null;
+  refund_bank_branch: string | null;
+  refund_account_number: string | null;
+  refund_account_name: string | null;
+  refund_account_phone: string | null;
+
+  // Product information
+  product_id: number | null;
+  product_code: string | null;
+  product_description: string | null;
+  quantity: number | null;
+  unit_price: number | null;
+  total_price: number | null;
+
+  // Voucher information
+  shopping_voucher: RefundShoppingVoucher[] | null;
+  voucher_tour_leader: number | null;
+  meal_voucher: number | null;
+
+  // Schedule information
+  ticket_print_date: string | null;
+  serving_time: string | null;
+  start_at: string | null;
+  end_at: string | null;
+
+  // Status
+  status: string;
+  status_label: string;
+
+  // Received information
+  received_by: number | null;
+  received_at: string | null;
+
+  // Timestamp
+  created_by: number | null;
+  created_at: string | null;
+  updated_at: string | null;
+};
+
+// ======================================================
+// EVENT ORDER PROGRESS
+// ======================================================
 
 export type RefundEventOrderProgress = {
   final_count: number;
@@ -217,6 +287,8 @@ export type RefundInvoiceItem = {
 export type RefundInvoice = {
   id: number;
   invoice_number: string;
+
+  // Customer
   customer_id: number | null;
   customer_name: string | null;
   customer_address: string | null;
@@ -225,9 +297,11 @@ export type RefundInvoice = {
   customer_phone: string | null;
   customer_contact_person: string | null;
 
+  // Sales person
   sales_person_id: string | null;
   sales_person_name: string | null;
 
+  // Partner
   partner_id: number | null;
   partner_name: string | null;
   partner_city: string | null;
@@ -236,6 +310,7 @@ export type RefundInvoice = {
   partner_contact_person: string | null;
   partner_association_name: string | null;
 
+  // Partner branch
   partner_branch_id: number | null;
   partner_branch_name: string | null;
   partner_branch_city: string | null;
@@ -243,6 +318,7 @@ export type RefundInvoice = {
   partner_branch_phone: string | null;
   partner_branch_contact_person: string | null;
 
+  // Segment
   segment_id: number | null;
   segment_name: string | null;
   segment_detail_id: number | null;
@@ -252,10 +328,12 @@ export type RefundInvoice = {
   segment_option_id: number | null;
   segment_option_name: string | null;
 
+  // Schedule
   invoice_date: string | null;
   booking_type: string;
   arrival_date: string | null;
 
+  // Amount
   subtotal: string;
   discount_amount: string;
   total_amount: string;
@@ -263,14 +341,17 @@ export type RefundInvoice = {
   paid_amount: string;
   remaining_amount: string;
 
+  // Status
   payment_status: string;
   status: string;
   status_label: string;
   notes: string | null;
 
+  // Timestamp
   created_at: string | null;
   updated_at: string | null;
 
+  // Relations
   attachments: RefundInvoiceAttachment[];
   items: RefundInvoiceItem[];
   payments: RefundPayment[];
@@ -290,18 +371,22 @@ export type RefundSalesOrder = {
   sales_order_number: string;
   booking_type: string;
 
+  // Customer
   customer_id: number | null;
   customer_name: string | null;
   customer_address: string | null;
 
+  // Sales person
   sales_person_id: string | null;
   sales_person_name: string | null;
 
+  // Partner
   partner_id: number | null;
   partner_name: string | null;
   partner_branch_id: number | null;
   partner_branch_name: string | null;
 
+  // Segment
   segment_id: number | null;
   segment_name: string | null;
   segment_detail_id: number | null;
@@ -311,39 +396,53 @@ export type RefundSalesOrder = {
   segment_option_id: number | null;
   segment_option_name: string | null;
 
+  // Schedule
   sales_order_date: string | null;
   arrival_date: string | null;
   access_tour_leader: number;
   arrival_type: string;
   arrival_time: string | null;
 
+  // Amount
   subtotal: number;
   discount_amount: number;
   total_amount: number;
   paid_amount: number;
   payment_status: string;
 
-  ticket_created_count: number;
+  // Ticket information
+  created_tickets_count?: number;
+  uncreated_tickets_count?: number;
   total_ticket_count: number;
   ticket_printed_count: number;
   ticket_used_count: number;
+  ticket_rescheduled_count?: number;
+  ticket_rescheduled_printed_count?: number;
+  ticket_addition_total?: number;
 
+  // Backward compatibility
+  ticket_created_count?: number;
+
+  // Status
   status: string;
   status_label: string;
   notes: string | null;
 
+  // Timestamp
   created_at: string | null;
   updated_at: string | null;
 
-  items: RefundSalesOrderItem[];
-  tickets: RefundSalesOrderTicket[];
-  event_orders: RefundEventOrder[];
-  event_order_progress: RefundEventOrderProgress;
-  invoice: RefundInvoice | null;
-  payments: RefundPayment[];
-  activities: RefundActivity[];
-  approvals: RefundApprovalRecord[];
+  // Relations
   sales_person: RefundUser | null;
+
+  items?: RefundSalesOrderItem[];
+  tickets?: RefundSalesOrderTicket[];
+  event_orders?: RefundEventOrder[];
+  event_order_progress?: RefundEventOrderProgress;
+  invoice?: RefundInvoice | null;
+  payments?: RefundPayment[];
+  activities?: RefundActivity[];
+  approvals?: RefundApprovalRecord[];
 };
 
 // ======================================================
@@ -354,28 +453,37 @@ export type RefundRecord = {
   id: number;
   refund_number: string | null;
 
+  // Relations ID
   sales_order_id: number;
   event_order_id: number | null;
 
+  // Account information
   account_name: string | null;
   account_number: string | null;
   account_phone: string | null;
 
+  // Bank information
   bank_name: string | null;
   bank_branch: string | null;
 
+  // Refund information
   refund_amount: number;
   status: RefundStatus;
+  status_label?: string | null;
 
+  // Approval information
   approved_at: string | null;
   approved_by_employee_id: string | null;
 
+  // Proof information
   proof: RefundProof | null;
 
+  // Relations
   sales_order: RefundSalesOrder | null;
   event_order: RefundEventOrder | null;
   uploaded_by_user: RefundUser | null;
 
+  // Timestamp
   created_at: string | null;
   updated_at: string | null;
 };
@@ -384,18 +492,36 @@ export type RefundRecord = {
 // REFUND DETAIL
 // ======================================================
 
-export type RefundDetail = Omit<RefundRecord, "refund_number"> & {
+export type RefundDetail = Omit<
+  RefundRecord,
+  "refund_number"
+> & {
   refund_number?: RefundRecord["refund_number"];
+
   activities?: RefundActivity[];
   approvals?: RefundApprovalRecord[];
 };
+
+// ======================================================
+// REFUND DETAIL RESPONSE
+// ======================================================
 
 export type RefundDetailResponse = {
   data: RefundDetail;
 };
 
-export type UpdateRefundPayload = Pick<RefundRecord,
-  "refund_amount" | "bank_name" | "bank_branch" | "account_number" | "account_name" | "account_phone"
+// ======================================================
+// UPDATE REFUND PAYLOAD
+// ======================================================
+
+export type UpdateRefundPayload = Pick<
+  RefundRecord,
+  | "refund_amount"
+  | "bank_name"
+  | "bank_branch"
+  | "account_number"
+  | "account_name"
+  | "account_phone"
 >;
 
 // ======================================================
@@ -415,12 +541,14 @@ export type RefundPaginationLink = {
 
 export type RefundListResponse = {
   data: RefundRecord[];
+
   links: {
     first: string | null;
     last: string | null;
     prev: string | null;
     next: string | null;
   };
+
   meta: {
     current_page: number;
     from: number | null;

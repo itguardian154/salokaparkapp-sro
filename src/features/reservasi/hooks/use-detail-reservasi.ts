@@ -18,8 +18,10 @@ export type ReservasiDetailView = Omit<ReservasiDetail, "payments"> & {
     invoice?: {
         id: number;
         invoice_number: string;
+        invoice_date?: string | null;
         total_amount?: number | string | null;
         paid_amount?: number | string | null;
+        remaining_amount?: number | string | null;
         payments?: InvoicePayment[];
     } | null;
 };

@@ -14,12 +14,7 @@ import type { EventOrderLocation, EventOrderPackageRequest, EventOrderRefund, Ev
 import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../../utils/reservasi";
 import { EventOrderDescription } from "./event-order-description";
 import { findIrPackageItem, formatIrServingTime, IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
-
-type ShoppingVoucherView = {
-    name: string;
-    quantity: string | number;
-    pecahan: string | number;
-};
+import { ShoppingVoucherList, type ShoppingVoucherView } from "./shopping-vouchers";
 
 // Bentuk attachment dari response GET Detail Reservasi.
 type EventOrderApiAttachment = {
@@ -388,7 +383,7 @@ const EventOrderContent = ({
                 {/* FINANCE */}
                 {isFinance && (
                     <div className="border-t border-slate-100 pt-4 dark:border-slate-700">
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <InfoItem
                                 label="Tanggal Cetak Tiket"
                                 value={formatTanggal(item.ticket_print_date)}
@@ -400,29 +395,11 @@ const EventOrderContent = ({
                             />
 
                             <InfoItem
-                                label="Kupon Belanja"
-                                value={
-                                    item.shopping_voucher?.length ? (
-                                        <ul className="space-y-2">
-                                            {item.shopping_voucher.map((voucher, index) => (
-                                                <li key={index}>
-                                                    <p className="wrap-break-word">{voucher.name}</p>
-                                                    <p className="text-xs font-normal text-slate-600 dark:text-slate-300">
-                                                        {formatRupiah(voucher.quantity, false)} kupon × {formatRupiah(voucher.pecahan)}
-                                                    </p>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    ) : (
-                                        "-"
-                                    )
-                                }
-                            />
-                            <InfoItem
                                 label="Voucher Tour Leader"
                                 value={formatRupiah(item.voucher_tour_leader, false)}
                             />
                         </div>
+                        <ShoppingVoucherList vouchers={item.shopping_voucher} />
                         {isEventOrderRefundEnabled(item.is_refund) && (
                             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                                 <InfoItem label="Refund" value="Iya" />

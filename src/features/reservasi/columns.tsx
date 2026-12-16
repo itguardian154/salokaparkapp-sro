@@ -4,10 +4,11 @@ import type { dataTableFeatures } from "@/components/data-table/table-features";
 import { formatRupiah } from "@/lib/utils";
 import { NavLink } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
+import { ReservasiStatusBadge } from "./components/reservasi-badges";
 import { isEligibleReservasi } from "./utils/view-revenue";
 
 export function getReservasiColumns(
-   departmentId: string | null,
+  departmentId: string | null,
   subDepartmentId: string | null
 ): ColumnDef<typeof dataTableFeatures, ReservasiTableRecord, unknown>[] {
   return [
@@ -54,34 +55,23 @@ export function getReservasiColumns(
       accessorKey: "ticket",
       header: "Tiket",
     },
-   ...(isEligibleReservasi(departmentId, subDepartmentId)
-  ? [
-      {
-        accessorKey: "revenue",
-        header: "Revenue",
-        cell: ({ row }) => formatRupiah(row.original.revenue),
-      } satisfies ColumnDef<typeof dataTableFeatures, ReservasiTableRecord, unknown>,
-    ]
-  : []),
+    ...(isEligibleReservasi(departmentId, subDepartmentId)
+      ? [
+        {
+          accessorKey: "revenue",
+          header: "Revenue",
+          cell: ({ row }) => formatRupiah(row.original.revenue),
+        } satisfies ColumnDef<typeof dataTableFeatures, ReservasiTableRecord, unknown>,
+      ]
+      : []),
     {
       accessorKey: "status",
       header: "Status",
-      cell: ({ row }) => {
-        const variant =
-          row.original.status_value === "waiting_sales_spv_or_manager"
-            ? "amber"
-            : row.original.status_value === "waiting_finance"
-              ? "blue"
-              : row.original.status_value === "done"
-              ? "success"
-              : "muted";
-
-        return (
-          <div className="flex lg:justify-center min-w-[180px]">
-            <Badge variant={variant}>{row.original.status}</Badge>
-          </div>
-        );
-      },
+      cell: ({ row }) => (
+        <div className="flex lg:justify-center min-w-[180px]">
+          <ReservasiStatusBadge status={row.original.status_value} label={row.original.status} />
+        </div>
+      ),
     },
 
     {

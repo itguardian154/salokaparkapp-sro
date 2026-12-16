@@ -18,25 +18,50 @@ export type RescheduleRecord = RescheduleSummary & {
   }) | null;
 };
 
-type RescheduleTicket = {
-  reschedule_id: string | number;
-  sales_order_ticket_id: string | number;
+export type RescheduleCreatedBy = {
+  employee_id: string;
+  name: string;
+};
+
+export type RescheduleApproval = {
+  id: number;
+  action: string;
+  from_status: string | null;
+  to_status: string | null;
+  employee_name: string | null;
+  department: string | null;
+  sub_department: string | null;
+  grade: string | null;
+  position: string | null;
+  created_at: string | null;
+};
+
+export type RescheduleTicket = {
+  id: number;
+  reschedule_detail_id: number;
+  barcode: string;
+  product_name: string;
   previous_date: string | null;
   requested_date: string | null;
   status: string;
-  status_label: string;
-  ticket: {
-    barcode: string;
-    product_name: string;
-  } | null;
 };
 
 export type RescheduleDetail = RescheduleSummary & {
-  id: string | number;
+  id: number;
+  sales_order_id: number;
+  sales_order: (NonNullable<RescheduleSummary["sales_order"]> & {
+    id: number;
+  }) | null;
   requested_date: string | null;
   reason: string | null;
+  created_by: RescheduleCreatedBy | null;
   created_at: string | null;
+  approvals: RescheduleApproval[];
   tickets: RescheduleTicket[];
+};
+
+export type RescheduleDetailResponse = {
+  data: RescheduleDetail;
 };
 
 export type RescheduleListResponse = {

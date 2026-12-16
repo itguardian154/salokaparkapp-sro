@@ -1,0 +1,41 @@
+export type TicketAdditionTransaction = {
+  id: number;
+  quantity?: number | string | null;
+  tickets_count?: number | string | null;
+  tickets?: unknown[] | null;
+  created_at?: string | null;
+};
+
+export type TicketAdditionPayment = {
+  payment_date: string;
+  payment_type: string;
+  payment_method: string;
+  amount: number;
+};
+
+
+export type CreateTicketAdditionPayload = {
+  quantity: number;
+  payments: TicketAdditionPayment[];
+};
+
+export type TicketAdditionResponse<T = unknown> = {
+  success?: boolean;
+  message?: string;
+  errors?: Record<string, string | string[]>;
+  data?: T;
+};
+
+export type TicketAdditionPreviewData = {
+  quantity?: number;
+  unit_price?: number | string;
+  total_amount?: number | string;
+  paid_amount?: number | string | null;
+  remaining_amount?: number | string | null;
+  payment_status?: "partially_paid" | "paid" | null;
+};
+
+export type TicketAdditionPreview = {
+  payload: CreateTicketAdditionPayload;
+  data?: TicketAdditionPreviewData;
+};

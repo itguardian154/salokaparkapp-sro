@@ -1,18 +1,31 @@
 import ActivitySheet from "@/components/activity/activity-sheet";
 import DetailActionFooter from "@/components/detail-page/detail-action-footer";
+import DetailPageLayout from "@/components/detail-page/detail-page-ayout";
 import DetailSection from "@/components/detail-page/detail-section";
+import SROHistoryApproval from "@/components/detail-page/history-approval";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import API_URLS from "@/config/env";
-import { formatRupiah } from "@/lib/utils";
-import { Landmark, Pencil, ReceiptText, Send, Upload } from "lucide-react";
-import { useMemo, useState } from "react";
+import {
+  formatDateTime,
+  formatTanggal,
+  formatRupiah,
+} from "@/lib/utils";
+import {
+  Landmark,
+  Pencil,
+  ReceiptText,
+  Send,
+  Upload,
+  ClipboardList,
+  Image,
+  Building2,
+  ExternalLink,
+} from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
 import { MdWorkHistory } from "react-icons/md";
 import { RiRefund2Line } from "react-icons/ri";
-import { useLocation } from "react-router-dom";
-import TicketAdjustmentDetailLayout, {
-  TicketAdjustmentDetailFields,
-} from "../../components/ticket-adjustment-detail-layout";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useTicketAdjustmentDetail } from "../../hooks/use-ticket-adjustment-detail";
 import { getRefundDetail } from "../service/refund-service";
 import { getRefundActivityItems } from "../utils/refund-activity";
@@ -23,6 +36,119 @@ type RefundModal = {
   refundId: number;
   kind: "request" | "edit" | "upload";
 };
+
+const refundStatusLabels: Record<string, string> = {
+  draft: "Draft",
+  pending: "Menunggu Persetujuan",
+  approved: "Disetujui",
+  rejected: "Ditolak",
+  cancelled: "Dibatalkan",
+  completed: "Selesai",
+  done: "Selesai",
+  paid: "Lunas",
+  waiting_sales_update: "Menunggu Update Sales",
+  waiting_finance_supervisor_approval:
+    "Menunggu Persetujuan SPV/Manager Finance",
+};
+
+// ==============================
+// STATUS BADGE
+// ==============================
+
+function RefundStatusBadge({
+  status,
+  label,
+}: {
+  status?: string | null;
+  label?: string | null;
+}) {
+  if (!status) return label || "-";
+
+  const normalizedStatus = status.toLowerCase();
+
+  const isSuccess = [
+    "approved",
+    "completed",
+    "done",
+    "paid",
+  ].includes(normalizedStatus);
+
+  const isPending =
+    normalizedStatus.startsWith("waiting") ||
+    normalizedStatus === "pending";
+
+  const isRejected = [
+    "rejected",
+    "cancelled",
+  ].includes(normalizedStatus);
+
+  const colorClass = isSuccess
+    ? "border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-400"
+    : isPending
+      ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400"
+      : isRejected
+        ? "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400"
+        : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300";
+
+  return (
+    <Badge
+      variant="muted"
+      className={`h-auto max-w-full whitespace-normal text-left ${colorClass}`}
+    >
+      {label ||
+        refundStatusLabels[normalizedStatus] ||
+        status.replaceAll("_", " ")}
+    </Badge>
+  );
+}
+
+// ==============================
+// DETAIL FIELDS
+// ==============================
+
+function RefundDetailFields({
+  fields,
+}: {
+  fields: readonly (readonly [string, ReactNode])[];
+}) {
+  return (
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
+      {fields.map(([label, value]) => (
+        <div key={label} className="min-w-0 space-y-1">
+          <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            {label}
+          </dt>
+
+          <dd className="wrap-break-word text-sm font-semibold leading-relaxed text-slate-700 dark:text-slate-200">
+            {value == null || value === "" ? "-" : value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// ==============================
+// EMPTY STATE
+// ==============================
+
+function RefundEmptyState({
+  message,
+}: {
+  message: string;
+}) {
+  return (
+    <div className="flex min-h-24 items-center justify-center rounded-xl border border-dashed p-5">
+      <p className="text-center text-sm text-muted-foreground">
+        {message}
+      </p>
+    </div>
+  );
+}
+
+// ==============================
+// HELPERS
+// ==============================
 
 function isWaitingForSalesUpdate(status: string) {
   const words = status.toLowerCase().split(/[^a-z]+/);
@@ -39,11 +165,14 @@ function isWaitingForSalesUpdate(status: string) {
   );
 }
 
-function resolveProofUrl(url?: string) {
+function resolveProofUrl(url?: string | null) {
   if (!url?.trim()) return undefined;
 
   try {
-    const attachment = new URL(url, new URL("..", API_URLS.sro));
+    const attachment = new URL(
+      url,
+      new URL("..", API_URLS.sro),
+    );
 
     if (
       attachment.protocol === "http:" ||
@@ -56,21 +185,56 @@ function resolveProofUrl(url?: string) {
   }
 }
 
+function formatFileSize(size?: number | null) {
+  if (
+    size == null ||
+    !Number.isFinite(size) ||
+    size < 0
+  ) {
+    return "-";
+  }
+
+  if (size < 1024) {
+    return `${size} B`;
+  }
+
+  if (size < 1024 * 1024) {
+    return `${(size / 1024).toFixed(2)} KB`;
+  }
+
+  return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+// ==============================
+// MAIN COMPONENT
+// ==============================
+
 export default function RefundDetailPage() {
   const { state } = useLocation();
+  const navigate = useNavigate();
+
   const [modal, setModal] = useState<RefundModal>();
   const [openActivity, setOpenActivity] = useState(false);
 
-  const { detail, error, canRetry, retry } = useTicketAdjustmentDetail(
-    getRefundDetail,
-    "Refund tidak ditemukan.",
-    "Gagal memuat detail refund.",
-  );
+  const { detail, error, canRetry, retry } =
+    useTicketAdjustmentDetail(
+      getRefundDetail,
+      "Refund tidak ditemukan.",
+      "Gagal memuat detail refund.",
+    );
+
+  // ==============================
+  // ACTIVITY LOGS
+  // ==============================
 
   const activityLogs = useMemo(
     () => (detail ? getRefundActivityItems(detail) : []),
     [detail],
   );
+
+  // ==============================
+  // REFUND INFORMATION
+  // ==============================
 
   const linkedNumber =
     typeof state?.refundNumber === "string"
@@ -83,34 +247,69 @@ export default function RefundDetailPage() {
     (detail && `#${detail.id}`);
 
   const refundNumberValue = refundNumber && (
-    <span className="font-semibold">{refundNumber}</span>
+    <span className="font-semibold">
+      {refundNumber}
+    </span>
   );
 
   const refundAmountValue = detail && (
-    <span className="text-emerald-700 dark:text-emerald-300">
+    <span className="text-lg font-bold text-emerald-700 dark:text-emerald-300">
       {formatRupiah(detail.refund_amount)}
     </span>
   );
 
-  const statusBadge = detail?.status && (
-    <Badge
-      variant="muted"
-      className="max-w-full whitespace-normal capitalize"
-    >
-      {detail.status.replaceAll("_", " ")}
-    </Badge>
-  );
+  const salesOrder = detail?.sales_order;
+  const eventOrder = detail?.event_order;
+  const proof = detail?.proof;
+  const uploadedByUser = detail?.uploaded_by_user;
 
-  const proofName = detail?.proof?.name;
-  const proofUrl = resolveProofUrl(detail?.proof?.url);
-  const proofMimeType = detail?.proof?.mime_type;
+  // ==============================
+  // APPROVAL HISTORY
+  // ==============================
+
+  const approvedEmployeeId =
+    detail?.approved_by_employee_id;
+
+  const approver =
+    approvedEmployeeId &&
+      uploadedByUser?.employee_id === approvedEmployeeId
+      ? uploadedByUser
+      : null;
+
+  const approvals =
+    detail?.approved_at || approvedEmployeeId
+      ? [
+        {
+          action: "Disetujui oleh,",
+          name:
+            approver?.name ??
+            approvedEmployeeId ??
+            "-",
+          grade: approver?.position ?? "-",
+        },
+      ]
+      : [];
+
+  // ==============================
+  // PROOF INFORMATION
+  // ==============================
+
+  const proofName = proof?.name;
+  const proofUrl = resolveProofUrl(proof?.url);
+  const proofMimeType = proof?.mime_type;
+
+  // ==============================
+  // MODAL HANDLERS
+  // ==============================
 
   const waitingForSalesUpdate = detail
     ? isWaitingForSalesUpdate(detail.status)
     : false;
 
   const activeModal =
-    modal?.refundId === detail?.id ? modal?.kind : undefined;
+    modal?.refundId === detail?.id
+      ? modal?.kind
+      : undefined;
 
   function closeModal() {
     setModal(undefined);
@@ -121,37 +320,49 @@ export default function RefundDetailPage() {
     retry();
   }
 
+  // ==============================
+  // PROOF PREVIEW
+  // ==============================
+
   const proofFile = !proofUrl ? (
     <p className="text-sm text-muted-foreground">
       Bukti bayar tidak tersedia.
     </p>
-  ) : proofMimeType && !proofMimeType.startsWith("image/") ? (
+  ) : !proofMimeType ||
+    proofMimeType.startsWith("image/") ? (
     <a
       href={proofUrl}
       target="_blank"
       rel="noreferrer"
-      className="text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400"
+      className="flex max-w-full justify-center"
     >
-      Buka bukti bayar
+      <img
+        src={proofUrl}
+        alt={proofName || "Bukti pembayaran refund"}
+        className="max-h-[450px] w-auto max-w-full rounded-lg border object-contain"
+        loading="lazy"
+      />
     </a>
   ) : (
-    <img
-      src={proofUrl}
-      alt={proofName || "Bukti pembayaran refund"}
-      className="max-h-[450px] w-auto max-w-full rounded-lg border object-contain"
-      loading="lazy"
-    />
+    <a
+      href={proofUrl}
+      target="_blank"
+      rel="noreferrer"
+      className="flex items-center gap-2 text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400"
+    >
+      <ExternalLink size={16} />
+      Buka bukti bayar
+    </a>
   );
 
   return (
-    <TicketAdjustmentDetailLayout
+    <DetailPageLayout
       icon={RiRefund2Line}
       title="Detail Refund"
       subtitle={refundNumberValue}
-      listPath="/ticket-adjustment/refund"
-      loadingText={!detail ? "Memuat detail refund..." : undefined}
-      error={error}
-      onRetry={canRetry ? retry : undefined}
+      onClose={() =>
+        navigate("/ticket-adjustment/refund")
+      }
       footer={
         detail && (
           <DetailActionFooter
@@ -162,16 +373,24 @@ export default function RefundDetailPage() {
                   ? "Edit Refund"
                   : "Minta Update Sales",
                 icon: waitingForSalesUpdate ? (
-                  <Pencil size={15} aria-hidden="true" />
+                  <Pencil
+                    size={15}
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <Send size={15} aria-hidden="true" />
+                  <Send
+                    size={15}
+                    aria-hidden="true"
+                  />
                 ),
                 variant: "primer",
                 mobileColor: "bg-primer-60",
                 onClick: () =>
                   setModal({
                     refundId: detail.id,
-                    kind: waitingForSalesUpdate ? "edit" : "request",
+                    kind: waitingForSalesUpdate
+                      ? "edit"
+                      : "request",
                   }),
               },
             ]}
@@ -179,11 +398,60 @@ export default function RefundDetailPage() {
         )
       }
     >
+      {/* ERROR START */}
+
+      {error && (
+        <div className="flex flex-wrap items-center justify-center gap-3 rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-900 dark:bg-red-950/30">
+          <p
+            role="alert"
+            className="text-sm font-medium text-red-600 dark:text-red-400"
+          >
+            {error}
+          </p>
+
+          {canRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={retry}
+            >
+              Coba Lagi
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* ERROR END */}
+
+      {/* LOADING START */}
+
+      {!detail && !error && (
+        <div
+          role="status"
+          className="flex min-h-[250px] flex-col items-center justify-center gap-3"
+        >
+          <div
+            aria-hidden="true"
+            className="size-8 animate-spin rounded-full border-4 border-primer-60 border-t-transparent"
+          />
+
+          <p className="text-sm text-muted-foreground">
+            Memuat detail refund...
+          </p>
+        </div>
+      )}
+
+      {/* LOADING END */}
+
       {detail && (
         <>
+          {/* INFORMASI REFUND START */}
+
           <DetailSection
             icon={ReceiptText}
             title="Informasi Refund"
+            variant="blue"
             action={
               <Button
                 type="button"
@@ -192,44 +460,183 @@ export default function RefundDetailPage() {
                 size="lg"
                 className="bg-white/90 shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:shadow-md"
               >
-                <MdWorkHistory size={16} aria-hidden="true" />
+                <MdWorkHistory
+                  size={16}
+                  aria-hidden="true"
+                />
                 Log Aktivitas
               </Button>
             }
           >
-            <TicketAdjustmentDetailFields
+            <RefundDetailFields
               fields={[
-                ["Nomor Refund", refundNumberValue],
-                ["Nominal Refund", refundAmountValue],
+                [
+                  "Nomor Refund",
+                  refundNumberValue,
+                ],
+                [
+                  "Nominal Refund",
+                  refundAmountValue,
+                ],
                 [
                   "Sales Order",
-                  detail.sales_order?.sales_order_number ||
-                    detail.sales_order_id,
+                  salesOrder?.sales_order_number ||
+                  detail.sales_order_id,
                 ],
-                ["Pelanggan", detail.sales_order?.customer_name],
-                ["Status", statusBadge],
+                [
+                  "Pelanggan",
+                  salesOrder?.customer_name,
+                ],
+                [
+                  "Status Refund",
+                  <RefundStatusBadge
+                    status={detail.status}
+                  />,
+                ],
               ]}
             />
           </DetailSection>
+
+          {/* INFORMASI REFUND END */}
+
+          {/* INFORMASI SALES ORDER START */}
+
+          <DetailSection
+            icon={ClipboardList}
+            title="Informasi Sales Order"
+            variant="blue"
+          >
+            {salesOrder ? (
+              <RefundDetailFields
+                fields={[
+                  [
+                    "Nomor Sales Order",
+                    salesOrder.sales_order_number,
+                  ],
+                  [
+                    "Nomor Invoice",
+                    salesOrder.invoice_number,
+                  ],
+                  [
+                    "Pelanggan",
+                    salesOrder.customer_name,
+                  ],
+                  [
+                    "Alamat Pelanggan",
+                    salesOrder.customer_address,
+                  ],
+                  [
+                    "Sales Person",
+                    salesOrder.sales_person_name,
+                  ],
+                  [
+                    "Partner",
+                    salesOrder.partner_name,
+                  ],
+                  [
+                    "Cabang Partner",
+                    salesOrder.partner_branch_name,
+                  ],
+                  [
+                    "Booking Type",
+                    <span className="capitalize">
+                      {salesOrder.booking_type || "-"}
+                    </span>,
+                  ],
+                  [
+                    "Segment",
+                    salesOrder.segment_name,
+                  ],
+                  [
+                    "Tanggal Sales Order",
+                    formatTanggal(
+                      salesOrder.sales_order_date,
+                    ),
+                  ],
+                  [
+                    "Tanggal Kedatangan",
+                    formatTanggal(
+                      salesOrder.arrival_date,
+                    ),
+                  ],
+                  [
+                    "Total Sales Order",
+                    formatRupiah(
+                      salesOrder.total_amount,
+                    ),
+                  ],
+                  [
+                    "Total Pembayaran",
+                    formatRupiah(
+                      salesOrder.paid_amount,
+                    ),
+                  ],
+                  [
+                    "Status Pembayaran",
+                    <RefundStatusBadge
+                      status={salesOrder.payment_status}
+                    />,
+                  ],
+                  [
+                    "Status Sales Order",
+                    <RefundStatusBadge
+                      status={salesOrder.status}
+                      label={salesOrder.status_label}
+                    />,
+                  ],
+                ]}
+              />
+            ) : (
+              <div className="p-5">
+                <RefundEmptyState
+                  message="Informasi sales order tidak tersedia."
+                />
+              </div>
+            )}
+          </DetailSection>
+
+          {/* INFORMASI SALES ORDER END */}
+
+          {/* REKENING PENERIMA START */}
 
           <DetailSection
             icon={Landmark}
             title="Rekening Penerima"
             variant="orange"
           >
-            <TicketAdjustmentDetailFields
+            <RefundDetailFields
               fields={[
-                ["Bank", detail.bank_name],
-                ["Cabang", detail.bank_branch],
-                ["Atas Nama", detail.account_name],
-                ["Nomor Rekening", detail.account_number],
-                ["Nomor Telepon", detail.account_phone],
+                [
+                  "Nama Bank",
+                  detail.bank_name,
+                ],
+                [
+                  "Cabang Bank",
+                  detail.bank_branch,
+                ],
+                [
+                  "Atas Nama",
+                  detail.account_name,
+                ],
+                [
+                  "Nomor Rekening",
+                  detail.account_number,
+                ],
+                [
+                  "Nomor Telepon",
+                  detail.account_phone,
+                ],
               ]}
             />
           </DetailSection>
 
+          {/* REKENING PENERIMA END */}
+
+
+          {/* BUKTI BAYAR START */}
+
           <DetailSection
-            icon={ReceiptText}
+            icon={Image}
             title="Bukti Bayar"
             variant="green"
             action={
@@ -244,35 +651,64 @@ export default function RefundDetailPage() {
                   })
                 }
               >
-                <Upload aria-hidden="true" />
+                <Upload
+                  size={16}
+                  aria-hidden="true"
+                />
                 Upload Bukti Bayar
               </Button>
             }
           >
-            {detail.proof ? (
-              <div className="space-y-3 p-5">
-                <div className="flex items-center justify-center rounded-xl border bg-muted/30 p-4">
-                  {proofFile}
-                </div>
+            {proof ? (
+              <>
 
-                {proofName && (
-                  <p className="break-all text-center text-xs text-muted-foreground">
-                    {proofName}
-                  </p>
-                )}
-              </div>
+                <div className="space-y-3 border-t border-slate-200 p-5 dark:border-slate-700">
+                  <div className="flex items-center justify-center rounded-xl border bg-muted/30 p-4">
+                    {proofFile}
+                  </div>
+
+                  {proofUrl && (
+                    <div className="flex justify-center">
+                      <a
+                        href={proofUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                      >
+                        <ExternalLink size={14} />
+                        Lihat Bukti Bayar
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </>
             ) : (
-              <p className="p-5 text-sm text-muted-foreground">
-                Belum ada bukti bayar.
-              </p>
+              <div className="p-5">
+                <RefundEmptyState
+                  message="Belum ada bukti bayar."
+                />
+              </div>
             )}
           </DetailSection>
+
+          {/* BUKTI BAYAR END */}
+
+
+          <SROHistoryApproval approvals={approvals} />
+
+          {/* RIWAYAT PERSETUJUAN END */}
+
+          {/* ACTIVITY SHEET START */}
 
           <ActivitySheet
             open={openActivity}
             onOpenChange={setOpenActivity}
             data={activityLogs}
           />
+
+          {/* ACTIVITY SHEET END */}
+
+          {/* UPLOAD BUKTI BAYAR MODAL START */}
 
           {activeModal === "upload" && (
             <UploadBuktiBayarModal
@@ -282,17 +718,24 @@ export default function RefundDetailPage() {
             />
           )}
 
+          {/* UPLOAD BUKTI BAYAR MODAL END */}
+
+          {/* UPDATE REFUND MODAL START */}
+
           {(activeModal === "request" ||
-            (activeModal === "edit" && waitingForSalesUpdate)) && (
-            <RefundUpdateModal
-              refund={detail}
-              mode={activeModal}
-              onClose={closeModal}
-              onSaved={refreshDetail}
-            />
-          )}
+            (activeModal === "edit" &&
+              waitingForSalesUpdate)) && (
+              <RefundUpdateModal
+                refund={detail}
+                mode={activeModal}
+                onClose={closeModal}
+                onSaved={refreshDetail}
+              />
+            )}
+
+          {/* UPDATE REFUND MODAL END */}
         </>
       )}
-    </TicketAdjustmentDetailLayout>
+    </DetailPageLayout>
   );
 }
