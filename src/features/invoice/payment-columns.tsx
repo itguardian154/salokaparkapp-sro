@@ -1,4 +1,3 @@
-
 import { Button } from "@/components/ui/button";
 import API_URLS from "@/config/env";
 import { formatRupiah, formatTanggal } from "@/lib/utils";
@@ -33,18 +32,11 @@ const resolveAttachmentUrl = (url: string) => {
 
   const backendUrl = API_URLS.sro.replace(/api\/?$/, "");
 
-  return new URL(
-    url.replace(/^\/+/, ""),
-    backendUrl
-  ).toString();
+  return new URL(url.replace(/^\/+/, ""), backendUrl).toString();
 };
 
 const openAttachment = (url: string) => {
-  window.open(
-    resolveAttachmentUrl(url),
-    "_blank",
-    "noopener,noreferrer"
-  );
+  window.open(resolveAttachmentUrl(url), "_blank", "noopener,noreferrer");
 };
 
 export const getInvoicePaymentColumns = (actions?: {
@@ -56,16 +48,16 @@ export const getInvoicePaymentColumns = (actions?: {
     accessorKey: "paymentDate",
     header: "Tanggal",
     cell: ({ row }) =>
-      row.original.paymentDate
-        ? formatTanggal(row.original.paymentDate)
-        : "-",
+      row.original.paymentDate ? formatTanggal(row.original.paymentDate) : "-",
   },
   {
     accessorKey: "paymentType",
     header: "Tipe Pembayaran",
     cell: ({ row }) => {
       const paymentType = (
-        row.original.paymentTypeValue ?? row.original.paymentType ?? ""
+        row.original.paymentTypeValue ??
+        row.original.paymentType ??
+        ""
       )
         .toLowerCase()
         .replace(/[\s-]+/g, "_");
@@ -84,31 +76,30 @@ export const getInvoicePaymentColumns = (actions?: {
   },
   {
     accessorKey: "accountHolderName",
-    header: "Atas Nama",
+    header: "Pengirim",
     cell: ({ row }) =>
-      row.original.accountHolderName || "-",
+      [row.original.fromBank, row.original.accountHolderName || "-"]
+        .filter(Boolean)
+        .join(" atas nama ") || "-",
   },
   {
     accessorKey: "bank",
-    header: "Rekening",
-    cell: ({ row }) =>
-      [row.original.fromBank, row.original.toBank]
-        .filter(Boolean)
-        .join(" Ke ") || "-",
+    header: "Rekening Saloka",
+    cell: ({ row }) => [
+      row.original.paymentMethodDetails?.account_number?.trim() ||
+          row.original.toBank || "-",
+    ],
   },
   {
     accessorKey: "amount",
     header: "Jumlah",
     cell: ({ row }) =>
-      row.original.amount == null
-        ? "-"
-        : formatRupiah(row.original.amount),
+      row.original.amount == null ? "-" : formatRupiah(row.original.amount),
   },
   {
     accessorKey: "notes",
     header: "Catatan",
-    cell: ({ row }) =>
-      row.original.notes || "-",
+    cell: ({ row }) => row.original.notes || "-",
   },
   {
     accessorKey: "proof",
@@ -128,9 +119,7 @@ export const getInvoicePaymentColumns = (actions?: {
                       type="button"
                       variant="litleSekunder"
                       size="litle"
-                      onClick={() =>
-                        openAttachment(attachment.url)
-                      }
+                      onClick={() => openAttachment(attachment.url)}
                     >
                       <Image />
                     </Button>
@@ -151,17 +140,13 @@ export const getInvoicePaymentColumns = (actions?: {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() =>
-            openAttachment(row.original.proof)
-          }
+          onClick={() => openAttachment(row.original.proof)}
         >
           <ExternalLink className="mr-1 h-4 w-4" />
           Buka
         </Button>
       ) : row.original.proof ? (
-        <span className="text-xs text-slate-600">
-          {row.original.proof}
-        </span>
+        <span className="text-xs text-slate-600">{row.original.proof}</span>
       ) : (
         "-"
       );
@@ -181,9 +166,7 @@ export const getInvoicePaymentColumns = (actions?: {
             size="icon"
             aria-label="Ubah pembayaran"
             disabled={actions?.disabled}
-            onClick={() =>
-              actions?.onEdit?.(row.original)
-            }
+            onClick={() => actions?.onEdit?.(row.original)}
           >
             <FaUserEdit className="h-4 w-4" />
           </Button>
@@ -194,9 +177,7 @@ export const getInvoicePaymentColumns = (actions?: {
             size="icon"
             aria-label="Hapus pembayaran"
             disabled={actions?.disabled}
-            onClick={() =>
-              actions?.onDelete?.(row.original)
-            }
+            onClick={() => actions?.onDelete?.(row.original)}
           >
             <Trash2 className="h-4 w-4 text-red-500" />
           </Button>
