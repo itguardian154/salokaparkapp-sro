@@ -1,6 +1,6 @@
 import type { dataTableFeatures } from "@/components/data-table/table-features";
 import { Badge } from "@/components/ui/badge";
-import { formatDateTime, formatRupiah } from "@/lib/utils";
+import { formatRupiah } from "@/lib/utils";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
 import type { DepositSourceRecord } from "./types/deposit";
