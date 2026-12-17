@@ -27,7 +27,7 @@ export default function RescheduleTiketModal({ salesOrderNumber, ...options }: R
       className="max-w-lg"
       footer={
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="destructive" onClick={close} disabled={submitting}>Cancel</Button>
+          <Button type="button" variant="destructive" onClick={close} disabled={submitting}>Batal</Button>
           <Button type="submit" form={formId} variant="success" disabled={!canSubmit}>
             {submitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
             {submitting ? "Menyimpan..." : "Simpan Reschedule"}

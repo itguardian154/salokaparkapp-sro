@@ -122,7 +122,7 @@ export default function RoleAksesPage() {
   // Kolom tabel
   const firstRowNumber = fromPage ?? 1;
   const columns = useMemo(
-    () => getRoleAksesColumns(handleDetail, handleOpenEdit, true,),
+    () => getRoleAksesColumns(handleDetail, handleOpenEdit, true),
     [handleDetail, handleOpenEdit, firstRowNumber],
   );
 

@@ -132,7 +132,7 @@ const DaftarTiket = ({
             action={selection ? (
                 <div className="flex max-w-[75%] shrink-0 flex-wrap items-center justify-end gap-1.5 sm:max-w-none sm:gap-2 max-sm:[&>button]:px-2 max-sm:[&>button]:text-xs">
                     <Button type="button" size="lg" variant="destructive" onClick={clearSelection} disabled={busy}>
-                        Cancel
+                        Batal
                     </Button>
                     <Button
                         type="button"

@@ -2,7 +2,7 @@ import DetailPageLayout from "@/components/detail-page/detail-page-ayout";
 import DetailSection from "@/components/detail-page/detail-section";
 import SROHistoryApproval from "@/components/detail-page/history-approval";
 import { Badge } from "@/components/ui/badge";
-import { formatTanggal } from "@/lib/utils";
+import {formatTanggal } from "@/lib/utils";
 import { CalendarClock, CalendarDays, Ticket } from "lucide-react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";

@@ -145,7 +145,7 @@ export default function TicketAdjustmentApprovalFooter({
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="destructive" onClick={() => setOpen(false)} disabled={submitting}>
-              Cancel
+              Batal
             </Button>
             <Button type="button" variant="success" onClick={() => void handleApprove()} disabled={submitting}>
               {submitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}

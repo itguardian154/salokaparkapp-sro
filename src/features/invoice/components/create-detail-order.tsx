@@ -163,7 +163,7 @@ export default function CreateDetailInvoice({
       footer={
         <div className="flex justify-end gap-3">
           <Button variant="destructive" onClick={handleClose}>
-            Cancel
+            Batal
           </Button>
           <Button variant="primer" disabled={needsBonusRule && bonusRule === undefined} onClick={handleSave}>
             <FaSave size={14} />

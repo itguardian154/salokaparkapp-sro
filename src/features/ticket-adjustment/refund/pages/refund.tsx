@@ -111,7 +111,7 @@ export default function RefundPage() {
             <FilterBar
               search={search}
               onSearchChange={setSearch}
-              placeholder="Cari refund..."
+              placeholder="Cari data disini..."
               active={hasFilters}
               filterPanelClassName="w-72 max-w-[calc(100vw-2rem)] sm:w-[34rem]"
               onReset={() => {

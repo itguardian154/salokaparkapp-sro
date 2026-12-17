@@ -685,7 +685,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       showCancelButton: true,
       confirmButtonText: "Ya, Hapus",
       confirmButtonColor: "#dc2626",
-      cancelButtonText: "Cancel",
+      cancelButtonText: "Batal",
       cancelButtonColor: "var(--color-red-500)",
       reverseButtons: true,
     });
@@ -817,7 +817,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       showCancelButton: true,
       confirmButtonText: "Ya, Hapus",
       confirmButtonColor: "#dc2626",
-      cancelButtonText: "Cancel",
+      cancelButtonText: "Batal",
       cancelButtonColor: "var(--color-red-500)",
       reverseButtons: true,
     });
@@ -1265,7 +1265,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       showCancelButton: true,
       confirmButtonText: "Ya, Simpan",
       confirmButtonColor: "#107254",
-      cancelButtonText: "Cancel",
+      cancelButtonText: "Batal",
       cancelButtonColor: "var(--color-red-500)",
       reverseButtons: true,
     });
@@ -1589,7 +1589,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       confirmButtonColor: "#107254",
       icon: "question",
       showCancelButton: true,
-      cancelButtonText: "Cancel",
+      cancelButtonText: "Batal",
       cancelButtonColor: "var(--color-red-500)",
       reverseButtons: true,
     });

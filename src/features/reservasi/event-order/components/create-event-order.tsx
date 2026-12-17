@@ -698,7 +698,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
     const footer = (
         <div className="flex justify-end gap-3">
             <Button type="button" variant="destructive" onClick={handleClose} disabled={submitting}>
-                Cancel
+                Batal
             </Button>
             <Button
                 type="button"

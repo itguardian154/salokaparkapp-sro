@@ -76,7 +76,7 @@ export default function RefundUpdateModal({ refund, mode, onClose, onSaved }: Re
       footer={
         <div className="flex flex-wrap justify-end gap-3">
           <Button type="button" variant="destructive" onClick={close} disabled={submitting}>
-            Cancel
+            Batal
           </Button>
           <Button type="submit" form={id} variant="primer" disabled={submitting}>
             {submitting ? (

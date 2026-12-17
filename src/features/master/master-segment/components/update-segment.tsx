@@ -429,7 +429,7 @@ const UpdateMasterSegment = ({
             onClick={onClose}
             disabled={submitting}
           >
-            Cancel
+            Batal
           </Button>
 
           <Button

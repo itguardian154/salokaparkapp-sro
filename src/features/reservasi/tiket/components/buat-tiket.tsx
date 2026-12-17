@@ -44,7 +44,7 @@ const CreateTicketModal = ({
               onClick={handleClose}
               disabled={loading}
             >
-              Cancel
+              Batal
             </Button>
 
             <Button
@@ -108,7 +108,7 @@ const CreateTicketModal = ({
               onClick={() => setShowConfirmation(false)}
               disabled={loading}
             >
-              Cancel
+              Batal
             </Button>
 
             <Button

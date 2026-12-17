@@ -250,7 +250,7 @@ const CreateMasterProduk = ({
         <div className="flex justify-end gap-3">
           {" "}
           <Button variant="destructive" onClick={handleClose}>
-            Cancel{" "}
+            Batal{" "}
           </Button>
           <Button variant="primer" onClick={() => void handleSubmit()}>
             <FaSave size={14} />
