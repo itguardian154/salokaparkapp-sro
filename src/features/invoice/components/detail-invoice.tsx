@@ -93,6 +93,7 @@ const createEmptyPaymentForm = (): InvoicePaymentForm => ({
   proofFiles: [],
 });
 
+// Get Detail Payment data local Start
 const isGuaranteeLetterPayment = (payment: InvoiceDetailPayment) => {
   const method = payment.payment_method;
   const methodType = typeof method === "object" ? method?.type : method;
@@ -146,8 +147,7 @@ const mapInvoicePaymentRows = (
             : [],
     };
   }),
-  ...(attachments.length > 0 &&
-  !payments.some(isGuaranteeLetterPayment)
+  ...(attachments.length > 0 && !payments.some(isGuaranteeLetterPayment)
     ? [
         {
           id: "surat-keterangan",
@@ -171,8 +171,9 @@ const mapInvoicePaymentRows = (
       ]
     : []),
 ];
+// Get Detail Payment End
 
-// Setting Tampilnya Save/Submit
+// Setting Tampilnya Save/Submit Starts
 const createInvoiceDraftSnapshot = (
   data: InvoiceFormData,
   hasPendingPayment: boolean,
@@ -233,7 +234,9 @@ const createInvoiceDraftSnapshot = (
     })),
   });
 };
+  // Setting Tampilnya Save/Submit End
 
+  // Get Detail Invoice Start
 export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -241,12 +244,12 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     invoice: invoiceData,
     loading: invoiceLoading,
     refetch: refetchInvoiceDetail,
-    // error: invoiceError,
   } = useInvoiceDetail(mode === "detail" ? id : undefined);
   const canViewInvoiceActivity = hasPermission("activity-log.view");
   const [openActivity, setOpenActivity] = useState(false);
+// Get Detail Invoice End
 
-  // State data log aktivitas
+  // State data log aktivitas start
   const activityLogs = useMemo<ActivityItemData[]>(
     () =>
       (invoiceData?.activities ?? []).map((activity) => ({
@@ -264,6 +267,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       })),
     [invoiceData?.activities],
   );
+  // State data log aktivitas end
 
   // State formulir dan status popover/modal
   const [openCreateDetailInvoice, setOpenCreateDetailInvoice] = useState(false);
@@ -319,7 +323,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     error: segmentsError,
   } = useSegments({ is_active: true });
 
-  // Turunan segmen untuk pilihan grup dan informasi pelanggan
+  // Turunan segmen untuk pilihan grup dan informasi pelanggan start
   const selectedInvoiceSegment = segments.find(
     (item) => String(item.id) === formData.invoiceSegment,
   );
@@ -372,6 +376,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
   const businessSubDetailOptions = (
     selectedBusinessDetail?.sub_details ?? []
   ).filter((item) => item.is_active && item.name);
+  
   const formatCustomerGroupName = (
     jenjangId: string,
     statusId: string,
@@ -605,7 +610,6 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     InvoicePaymentRow[] | null
   >(null);
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
-  const [suratKeteranganFiles, setSuratKeteranganFiles] = useState<File[]>([]);
   const [paymentForm, setPaymentForm] = useState<InvoicePaymentForm>(
     createEmptyPaymentForm,
   );
@@ -649,7 +653,8 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
             ? payment.paymentDate
             : new Date(payment.paymentDate)
           : undefined,
-        paymentMethod: payment.paymentMethodDetails?.name ?? payment.paymentMethod,
+        paymentMethod:
+          payment.paymentMethodDetails?.name ?? payment.paymentMethod,
         paymentMethodId: payment.paymentMethodId,
         paymentMethodType: payment.isGuaranteeLetter
           ? "guarantee_letter"
@@ -705,9 +710,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     }));
     setEditingOrderId(null);
   };
-  const savePaymentDraft = (
-    payment: InvoicePaymentForm,
-  ) => {
+  const savePaymentDraft = (payment: InvoicePaymentForm) => {
     setPaymentForm(payment);
     const currentRows =
       paymentRowsOverride ??
@@ -767,7 +770,6 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       setEditingPaymentId(null);
       return;
     }
-    setSuratKeteranganFiles(files);
     const rows =
       paymentRowsOverride ??
       mapInvoicePaymentRows(
@@ -789,6 +791,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       amount: null,
       notes: "",
       proof: files.map((file) => file.name).join(", "),
+      proofFiles: files,
       attachments: files.map((file) => ({
         name: file.name,
         url: URL.createObjectURL(file),
@@ -806,7 +809,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     setEditingPaymentId(null);
     setHasPendingPayment(true);
   };
-  const handleDeletePendingPayment = async (payment: InvoicePaymentRow) => {
+  const handleDeletePayment = async (payment: InvoicePaymentRow) => {
     const confirmation = await Swal.fire({
       title: "Hapus pembayaran?",
       text: "Pembayaran ini akan dihapus dari draft invoice.",
@@ -1337,7 +1340,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       payload.append("customer[is_active]", "1");
     }
 
-    // Like invoice items, send the complete current payment list on invoice PUT.
+    // Save the current payment list when its draft has changed.
     if (hasPendingPayment) {
       const rows =
         paymentRowsOverride ??
@@ -1346,10 +1349,19 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
           savedAttachmentsOverride ?? invoiceData?.attachments ?? [],
         );
       const payments = rows.filter(
-        (payment) => !payment.isGuaranteeLetter || payment.paymentMethodId !== undefined,
+        (payment) =>
+          !payment.isGuaranteeLetter ||
+          payment.serverId != null ||
+          payment.paymentMethodId !== undefined,
       );
-      payments.forEach((payment) => {
-        const paymentKey = `payment`;
+      if (payments.length === 0) {
+        payload.append("payments", JSON.stringify([]));
+      }
+      payments.forEach((payment, index) => {
+        const paymentKey = `payments[${index}]`;
+        if (payment.serverId != null) {
+          payload.append(`${paymentKey}[id]`, String(payment.serverId));
+        }
         if (payment.paymentMethodId !== undefined) {
           payload.append(
             `${paymentKey}[payment_method_id]`,
@@ -1393,9 +1405,11 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     payload.append("arrival_date", arrivalDate);
     payload.append("notes", formData.notes);
     payload.append("supporting_document", "");
-    suratKeteranganFiles.forEach((file) => {
-      payload.append("attachments[]", file);
-    });
+    if (hasPendingPayment) {
+      suratKeteranganFiles.forEach((file) => {
+        payload.append("attachments[]", file);
+      });
+    }
 
     // Items
     formData.orderItems.forEach((order, index) => {
@@ -1478,10 +1492,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                   null,
               }),
             );
-          const returnedPayments = updatedInvoice.payments;
-          const savedPayments = returnedPayments?.length
-            ? returnedPayments
-            : fallbackPayments;
+          const savedPayments = updatedInvoice.payments ?? fallbackPayments;
           const savedPaymentRows = mapInvoicePaymentRows(
             savedPayments,
             updatedInvoice.attachments ?? invoiceData?.attachments ?? [],
@@ -1498,9 +1509,8 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
           [],
           hasPendingPayment
             ? mapInvoicePaymentRows(
-                updatedInvoice.payments?.length
-                  ? updatedInvoice.payments
-                  : (paymentRowsOverride ?? []).map((payment) => ({
+                updatedInvoice.payments ??
+                  (paymentRowsOverride ?? []).map((payment) => ({
                       id: payment.serverId,
                       payment_id: payment.serverId,
                       payment_date: payment.paymentDate
@@ -1530,7 +1540,6 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                 updatedInvoice.attachments ?? invoiceData?.attachments ?? [],
               ),
         );
-        setSuratKeteranganFiles([]);
         toast.add({
           title: "Invoice berhasil diperbarui",
           description: "Perubahan invoice berhasil disimpan.",
@@ -1662,6 +1671,9 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       savedPaymentsOverride ?? invoiceData?.payments ?? [],
       savedAttachmentsOverride ?? invoiceData?.attachments ?? [],
     );
+  const suratKeteranganFiles = paymentRows.flatMap((payment) =>
+    payment.isGuaranteeLetter && payment.pending ? (payment.proofFiles ?? []) : [],
+  );
 
   const approvalStatus = invoiceData?.status?.trim().toLowerCase() ?? "";
   const isDraftInvoice = approvalStatus === "draft";
@@ -2946,7 +2958,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                   approvalStatus !== "draft" && mode === "detail"
                 }
                 onEdit={openPaymentEditor}
-                onDelete={handleDeletePendingPayment}
+                onDelete={handleDeletePayment}
               />
             </div>
           </DetailSection>

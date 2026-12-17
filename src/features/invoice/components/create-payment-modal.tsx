@@ -178,11 +178,10 @@ export default function CreatePaymentModal({
     createEmptyPaymentForm,
   );
 
-  const matchingMethod = paymentMethods.find(
-    (method) =>
-      value.paymentMethodId !== undefined
-        ? method.id === value.paymentMethodId
-        : method.name === value.paymentMethod,
+  const matchingMethod = paymentMethods.find((method) =>
+    value.paymentMethodId !== undefined
+      ? method.id === value.paymentMethodId
+      : method.name === value.paymentMethod,
   );
   const savedMethod = value.paymentMethod.trim().toLowerCase();
   const paymentMethodType =
@@ -196,9 +195,10 @@ export default function CreatePaymentModal({
   const destinationAccount = isTransfer
     ? value.toBank || matchingMethod?.account_number || ""
     : "";
+  // Get Payment Method start
 
+  // Handle surat keterangan start
   const [suratKeteranganFiles, setSuratKeteranganFiles] = useState<File[]>([]);
-
   const [validationErrors, setValidationErrors] = useState<
     Record<string, string>
   >({});
@@ -214,7 +214,9 @@ export default function CreatePaymentModal({
       });
     }
   }, [hasPendingPayment, initialValue, open]);
+  // Handle surat keterangan end
 
+  // Save invoice Start
   const updateValue = (updates: Partial<InvoicePaymentForm>) => {
     setValue((current) => ({
       ...current,
@@ -295,6 +297,8 @@ export default function CreatePaymentModal({
     onSave(payment);
     onClose();
   };
+  // Save invoice end
+
   return (
     <AppModal
       open={open}
@@ -350,7 +354,9 @@ export default function CreatePaymentModal({
                 }
                 placeholder="Pilih metode bayar"
                 selectedLabel={value.paymentMethod || null}
-                selectedKey={String(value.paymentMethodId ?? matchingMethod?.id ?? "")}
+                selectedKey={String(
+                  value.paymentMethodId ?? matchingMethod?.id ?? "",
+                )}
                 getKey={(method) => String(method.id)}
                 renderItem={(method) => method.name}
                 onSelect={(method) => {
@@ -358,7 +364,10 @@ export default function CreatePaymentModal({
                     paymentMethod: method.name,
                     paymentMethodId: method.id,
                     paymentMethodType: method.type,
-                    toBank: method.type === "transfer" ? (method.account_number ?? "") : "",
+                    toBank:
+                      method.type === "transfer"
+                        ? (method.account_number ?? "")
+                        : "",
                   });
                   setValidationErrors({});
                   setPaymentMethodPopoverOpen(false);
@@ -479,7 +488,10 @@ export default function CreatePaymentModal({
 
                     {/* KE REKENING */}
                     <Field>
-                      <FieldLabel htmlFor="payment-destination-account" className="text-xs">
+                      <FieldLabel
+                        htmlFor="payment-destination-account"
+                        className="text-xs"
+                      >
                         Ke Rekening Saloka{" "}
                         <span className="text-xs text-red-500">*</span>
                       </FieldLabel>
@@ -505,7 +517,7 @@ export default function CreatePaymentModal({
                     {/* NOMOR SO / GROUP DEPOSIT */}
                     <Field>
                       <FieldLabel className="text-xs">
-                        Nomor SO / Group Deposit{" "}
+                        Nomor Deposit{" "}
                         <span className="text-xs text-red-500">*</span>
                       </FieldLabel>
 

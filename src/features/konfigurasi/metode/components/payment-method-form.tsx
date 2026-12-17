@@ -163,11 +163,13 @@ export default function PaymentMethodForm({
                             ? "Credit"
                             : values.type === "fintech"
                               ? "Fintech"
-                              : values.type === "guarantee_letter"
-                                ? "Surat Keterangan"
-                                : values.type === "other"
-                                  ? "Other"
-                                  : undefined}
+                              : values.type === "deposit"
+                                ? "Deposit"
+                                : values.type === "guarantee_letter"
+                                  ? "Surat Keterangan"
+                                  : values.type === "other"
+                                    ? "Other"
+                                    : undefined}
                   </SelectValue>
                 </SelectTrigger>
 
@@ -177,6 +179,7 @@ export default function PaymentMethodForm({
                   <SelectItem value="debit">Debit</SelectItem>
                   <SelectItem value="credit">Credit</SelectItem>
                   <SelectItem value="fintech">Fintech</SelectItem>
+                  <SelectItem value="deposit">Deposit</SelectItem>
                   <SelectItem value="guarantee_letter">
                     Surat Keterangan
                   </SelectItem>
