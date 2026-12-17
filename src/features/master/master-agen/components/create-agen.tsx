@@ -13,7 +13,10 @@ import { useEffect, useState } from "react";
 import { FaSave, FaPlus, FaTrash } from "react-icons/fa";
 import { Building2, GitBranch } from "lucide-react";
 
-import { createMasterAgentSchema } from "../schemas/master-agen-schema";
+import {
+  createMasterAgentSchema,
+  sanitizeAgentPhoneInput,
+} from "../schemas/master-agen-schema";
 import type {
   CreateMasterAgentPayload,
   CreateMasterAgentBranchPayload,
@@ -521,7 +524,7 @@ const CreateMasterAgen = ({
             onClick={onClose}
             disabled={submitting}
           >
-            Batal
+            Cancel
           </Button>
 
           <Button
@@ -596,9 +599,11 @@ const CreateMasterAgen = ({
             <Field>
               <FieldLabel>WhatsApp <span className="text-xs text-red-500">*</span></FieldLabel>
               <Input
+                type="tel"
                 value={form.phone}
+                aria-invalid={Boolean(getError("phone"))}
                 onChange={(event) =>
-                  handleChange("phone", event.target.value)
+                  handleChange("phone", sanitizeAgentPhoneInput(event.target.value))
                 }
                 placeholder="Contoh: 6281234567890"
               />

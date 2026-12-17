@@ -5,6 +5,7 @@ import type {
   PaginationState,
 } from "@tanstack/react-table";
 import { FaPlus, FaDatabase } from "react-icons/fa6";
+import { isAxiosError } from "axios";
 
 import FilterBar from "@/components/Filter/filter-bar";
 import FilterSelect from "@/components/Filter/filter-select";
@@ -39,6 +40,20 @@ import { hasPermission } from "@/features/auth/utils/auth-storage";
 type MasterSegmentPageProps = {
   canEdit?: boolean;
 };
+
+function getSegmentSaveError(error: unknown, name: string, fallback: string) {
+  if (!isAxiosError<{ error?: unknown }>(error)) return fallback;
+
+  const detail = error.response?.data?.error;
+  if (
+    typeof detail === "string" &&
+    /\b1062 Duplicate entry .*? for key '(?:segments\.)?segments_name_unique'/.test(detail)
+  ) {
+    return `Nama segmen '${name}' sudah terdaftar. Silakan gunakan nama segmen lainnya.`;
+  }
+
+  return fallback;
+}
 
 export default function MasterSegmentPage({
   canEdit = true,
@@ -98,16 +113,16 @@ export default function MasterSegmentPage({
       const response = await getSegmentById(segment.id);
       setSelectedSegment(response);
     } catch (err: unknown) {
-      console.error("Gagal mengambil detail segment:", err);
+      console.error("Gagal mengambil detail segmen:", err);
 
       setIsDetailOpen(false);
 
       toast.add({
-        title: "Gagal memuat detail segment",
+        title: "Gagal memuat detail segmen",
         description:
           err instanceof Error
             ? err.message
-            : "Terjadi kesalahan saat mengambil detail segment.",
+            : "Terjadi kesalahan saat mengambil detail segmen.",
         type: "error",
         timeout: 6000,
       });
@@ -126,16 +141,16 @@ export default function MasterSegmentPage({
       const response = await getSegmentById(segment.id);
       setSelectedEditSegment(response);
     } catch (err: unknown) {
-      console.error("Gagal mengambil data edit segment:", err);
+      console.error("Gagal mengambil data edit segmen:", err);
 
       setIsEditOpen(false);
 
       toast.add({
-        title: "Gagal memuat data segment",
+        title: "Gagal memuat data segmen",
         description:
           err instanceof Error
             ? err.message
-            : "Terjadi kesalahan saat mengambil data segment.",
+            : "Terjadi kesalahan saat mengambil data segmen.",
         type: "error",
         timeout: 6000,
       });
@@ -165,20 +180,21 @@ export default function MasterSegmentPage({
       await fetchSegments();
 
       toast.add({
-        title: "Segment berhasil dibuat",
-        description: "Master segment baru berhasil ditambahkan.",
+        title: "Segmen berhasil dibuat",
+        description: "Master segmen baru berhasil ditambahkan.",
         type: "success",
         timeout: 4000,
       });
     } catch (err: unknown) {
-      console.error("Gagal membuat segment:", err);
+      console.error("Gagal membuat segmen:", err);
 
       toast.add({
-        title: "Segment gagal dibuat",
-        description:
-          err instanceof Error
-            ? err.message
-            : "Terjadi kesalahan saat menyimpan master segment.",
+        title: "Segmen gagal dibuat",
+        description: getSegmentSaveError(
+          err,
+          payload.name,
+          "Terjadi kesalahan saat menyimpan master segmen. Silakan coba lagi.",
+        ),
         type: "error",
         timeout: 6000,
       });
@@ -205,20 +221,21 @@ export default function MasterSegmentPage({
       await fetchSegments();
 
       toast.add({
-        title: "Segment berhasil diperbarui",
-        description: "Perubahan data segment berhasil disimpan.",
+        title: "Segmen berhasil diperbarui",
+        description: "Perubahan data segmen berhasil disimpan.",
         type: "success",
         timeout: 4000,
       });
     } catch (err: unknown) {
-      console.error("Gagal memperbarui segment:", err);
+      console.error("Gagal memperbarui segmen:", err);
 
       toast.add({
-        title: "Segment gagal diperbarui",
-        description:
-          err instanceof Error
-            ? err.message
-            : "Terjadi kesalahan saat memperbarui data segment.",
+        title: "Segmen gagal diperbarui",
+        description: getSegmentSaveError(
+          err,
+          payload.name,
+          "Terjadi kesalahan saat memperbarui data segmen. Silakan coba lagi.",
+        ),
         type: "error",
         timeout: 6000,
       });
@@ -270,6 +287,7 @@ export default function MasterSegmentPage({
 
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: fromPage },
     data: segments,
     columns,
     state: {
@@ -291,12 +309,12 @@ export default function MasterSegmentPage({
                 <FaDatabase className="text-emerald-500" aria-hidden="true" />
 
                 <h1 className="text-lg font-bold text-slate-800 dark:text-white">
-                  Master Segment
+                  Master Segmen
                 </h1>
               </div>
 
               <p className="ml-6 text-xs text-slate-500 dark:text-slate-400">
-                Kelola data segment, detail, dan sub detail
+                Kelola data segmen, detail, dan sub detail
               </p>
             </div>
 
@@ -312,7 +330,7 @@ export default function MasterSegmentPage({
                   <div className="grid w-full grid-cols-1 gap-4">
                     <div className="w-full">
                       <FilterSelect
-                        label="Status Segment"
+                        label="Status Segmen"
                         value={statusFilter ?? ""}
                         onChange={(value) => {
                           setStatusFilter(value === "" ? null : value);
@@ -359,7 +377,7 @@ export default function MasterSegmentPage({
           {/* TABLE */}
           {loading ? (
             <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-              Memuat data segment...
+              Memuat data segmen...
             </div>
           ) : error ? (
             <div className="flex flex-col items-center gap-3 p-8 text-center">
@@ -387,7 +405,7 @@ export default function MasterSegmentPage({
 
               {totalData === 0 && (
                 <div className="p-8 text-center text-sm text-slate-500">
-                  Data segment tidak ditemukan.
+                  Data segmen tidak ditemukan.
                 </div>
               )}
             </>
@@ -406,7 +424,7 @@ export default function MasterSegmentPage({
       {/* FLOATING BUTTON MOBILE */}
       {canCreateSegment && (
         <MobileFloatingActionButton
-          ariaLabel="Tambah Segment"
+          ariaLabel="Tambah Segmen"
           onClick={handleOpenCreate}
         />
       )}

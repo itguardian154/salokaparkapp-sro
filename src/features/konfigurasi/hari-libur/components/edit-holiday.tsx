@@ -39,7 +39,7 @@ const EditHoliday = ({ open, onClose }: EditHolidayProps) => {
         <div className="flex justify-end gap-3">
           {" "}
           <Button variant="destructive" onClick={handleClose}>
-            Batal{" "}
+            Cancel{" "}
           </Button>
           <Button variant="primer" onClick={() => {}}>
             <FaSave size={14} />

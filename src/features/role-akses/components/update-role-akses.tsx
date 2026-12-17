@@ -158,7 +158,7 @@ const UpdateRoleAkses = ({
             onClick={handleClose}
             disabled={submitting}
           >
-            Batal
+            Cancel
           </Button>
 
           <Button

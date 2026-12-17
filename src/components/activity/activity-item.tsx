@@ -88,6 +88,8 @@ function ChangeTable({ changes }: { changes: unknown }) {
   const allKeys = Array.from(
     new Set([...Object.keys(beforeData), ...Object.keys(afterData)])
   ).filter((key) => {
+    if (key === "updated_at") return false;
+
     const valBefore = beforeData[key];
     const valAfter = afterData[key];
 
@@ -103,46 +105,76 @@ function ChangeTable({ changes }: { changes: unknown }) {
 
   if (allKeys.length === 0) return null;
 
+  const hasStatusLabels = [beforeData, afterData].every(
+    ({ status, status_label }) =>
+      status == null || status === "" ||
+      (typeof status_label === "string" && status_label.trim() !== ""),
+  );
+  const useStatusLabels =
+    hasStatusLabels &&
+    allKeys.includes("status_label") &&
+    beforeData.status_label !== afterData.status_label;
+
+  const fields = allKeys.filter((key) => key !== "status" || !useStatusLabels).map((key) => ({
+    key,
+    label: FIELD_LABELS[key] || key.replace(/_/g, " "),
+    beforeVal: formatFieldValue(key, beforeData[key]),
+    afterVal: formatFieldValue(key, afterData[key]),
+  }));
+
   return (
-    <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-      <table className="w-full table-fixed text-left text-xs">
+    <div className="@container w-full overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <ul className="divide-y divide-slate-200/70 text-xs dark:divide-slate-800 @md:hidden">
+        {fields.map(({ key, label, beforeVal, afterVal }) => (
+          <li key={key} className="space-y-1.5 px-3 py-2.5">
+            <p className="font-semibold capitalize wrap-anywhere text-slate-700 dark:text-slate-300">
+              {label}
+            </p>
+            <dl className="grid gap-1.5 @min-[15rem]:grid-cols-2">
+              <div className="min-w-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-800/60">
+                <dt className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Sebelum</dt>
+                <dd className="mt-0.5 wrap-anywhere text-slate-700 dark:text-slate-300">{beforeVal}</dd>
+              </div>
+              <div className="min-w-0 rounded-md border border-emerald-100 bg-emerald-50/60 px-2 py-1.5 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                <dt className="text-[10px] font-medium">Sesudah</dt>
+                <dd className="mt-0.5 font-medium wrap-anywhere">{afterVal}</dd>
+              </div>
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <table className="hidden w-full table-fixed text-left text-xs @md:table">
         <thead className="border-b border-slate-100 bg-slate-50 font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
           <tr>
-            <th className="w-1/3 px-3 py-2">Field</th>
-            <th className="w-1/3 px-3 py-2 text-center">Sebelum</th>
-            <th className="w-1/3 px-3 py-2 text-center">Sesudah</th>
+            <th className="w-1/4 px-2 py-2">Field</th>
+            <th className="px-2 py-2 text-center">Sebelum</th>
+            <th className="px-2 py-2 text-center">Sesudah</th>
           </tr>
         </thead>
 
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-          {allKeys.map((key) => {
-            const label = FIELD_LABELS[key] || key.replace(/_/g, " ");
-            const beforeVal = formatFieldValue(key, beforeData[key]);
-            const afterVal = formatFieldValue(key, afterData[key]);
+          {fields.map(({ key, label, beforeVal, afterVal }) => (
+            <tr key={key}>
+              {/* Field Label */}
+              <td className="break-words px-2 py-2 font-medium capitalize text-slate-700 dark:text-slate-300">
+                {label}
+              </td>
 
-            return (
-              <tr key={key}>
-                {/* Field Label */}
-                <td className="break-words px-3 py-2 font-medium capitalize text-slate-700 dark:text-slate-300">
-                  {label}
-                </td>
+              {/* Sebelum */}
+              <td className="px-2 py-1.5 align-top">
+                <span className="block w-full whitespace-normal break-words rounded-md bg-rose-50 px-2 py-1 text-center font-medium text-rose-500 dark:bg-rose-950/40 dark:text-rose-400">
+                  {beforeVal}
+                </span>
+              </td>
 
-                {/* Sebelum */}
-                <td className="px-2 py-1.5 align-top">
-                  <span className="block w-full whitespace-normal break-words rounded-md bg-rose-50 px-2 py-1 text-center font-medium text-rose-500 dark:bg-rose-950/40 dark:text-rose-400">
-                    {beforeVal}
-                  </span>
-                </td>
-
-                {/* Sesudah */}
-                <td className="px-2 py-1.5 align-top">
-                  <span className="block w-full whitespace-normal break-words rounded-md bg-emerald-50 px-2 py-1 text-center font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
-                    {afterVal}
-                  </span>
-                </td>
-              </tr>
-            );
-          })}
+              {/* Sesudah */}
+              <td className="px-2 py-1.5 align-top">
+                <span className="block w-full whitespace-normal break-words rounded-md bg-emerald-50 px-2 py-1 text-center font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+                  {afterVal}
+                </span>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
@@ -151,17 +183,17 @@ function ChangeTable({ changes }: { changes: unknown }) {
 
 export default function ActivityItem({ item }: ActivityItemProps) {
   return (
-    <li className="mb-10 ms-6">
+    <li className="mb-6 ms-8 sm:mb-8">
       {/* Icon */}
       <span className="absolute -inset-s-3 flex h-6 w-6 items-center justify-center rounded-full bg-brand-softer ring-8 ring-blue-300">
         <CalendarDays className="h-3 w-3 text-fg-brand-strong" />
       </span>
 
       {/* Judul aktivitas */}
-      <div className="flex flex-col gap-0 lg:flex-row lg:gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-2">
         <div className="min-w-0">
           <p
-            className="truncate text-sm font-semibold text-heading"
+            className="text-sm font-semibold wrap-anywhere text-heading"
             title={item.primaryText}
           >
             {item.primaryText}
@@ -170,7 +202,7 @@ export default function ActivityItem({ item }: ActivityItemProps) {
 
         <div className="min-w-0">
           <p
-            className="truncate text-sm italic text-slate-600 capitalize dark:text-slate-300"
+            className="text-sm italic text-slate-600 capitalize wrap-anywhere dark:text-slate-300"
             title={item.secondaryText}
           >
             {item.secondaryText}
@@ -179,7 +211,7 @@ export default function ActivityItem({ item }: ActivityItemProps) {
       </div>
 
       {/* Tanggal dan label waktu */}
-      <div className="mb-2 flex flex-col gap-0 lg:flex-row lg:gap-2">
+      <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <div className="min-w-0">
           <time
             dateTime={String(item.occurredAt)}
@@ -207,7 +239,7 @@ export default function ActivityItem({ item }: ActivityItemProps) {
             className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400"
           />
 
-          <p className="text-xs leading-relaxed text-emerald-800 dark:text-emerald-300">
+          <p className="min-w-0 text-xs leading-relaxed wrap-anywhere text-emerald-800 dark:text-emerald-300">
             {item.detailText}
           </p>
         </div>

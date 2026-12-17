@@ -8,12 +8,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { FaUserEdit } from "react-icons/fa";
-import type { PaymentMethodRecord } from "./types/holiday";
+import type { PaymentMethodRecord } from "./types/payment-method";
 
 export function getMethodColumns(
-  setIsEditMethodOpen: (open: boolean) => void,
+  onSelect: (id: number, mode: "detail" | "edit") => void,
+  firstRowNumber = 1,
 ): ColumnDef<
   typeof dataTableFeatures,
   PaymentMethodRecord,
@@ -23,50 +23,45 @@ export function getMethodColumns(
     {
       id: "number",
       header: () => <div className="text-center">#</div>,
-      cell: ({ row }) => <div className="text-center">{row.index + 1}</div>,
+      cell: ({ row }) => <div className="text-center">{firstRowNumber + row.index}</div>,
       enableHiding: false,
     },
     {
       accessorKey: "name",
       header: "Nama",
+      cell: ({ row }) => {
+        return (
+          <div className="uppercase">
+           {row.original.name}
+          </div>
+        );
+      },
     },
     {
-      accessorKey: "tipe",
+      accessorKey: "type",
       header: "Tipe",
+       cell: ({ row }) => {
+        return (
+          <div className="capitalize">
+           {row.original.type == "guarantee_letter" ? "Surat Keterangan" : row.original.type}
+          </div>
+        );
+      },
     },
     {
-      accessorKey: "pos",
-      header: () => <div className="text-center">PoS</div>,
-      cell: ({ row }) => (
-        <div className="flex justify-center">
-          <Checkbox
-            checked={row.original.pos}
-            readOnly
-            aria-label={`PoS ${row.original.name}`}
-          />
-        </div>
-      ),
+      accessorKey: "account_number",
+      header: "Nomor Rekening",
+      cell: ({ row }) => row.original.account_number ?? "-",
     },
     {
-      accessorKey: "sale_order",
-      header: () => <div className="text-center">Sales Order</div>,
-      cell: ({ row }) => (
-        <div className="flex justify-center">
-          <Checkbox
-            checked={row.original.sale_order}
-            readOnly
-            aria-label={`Sale Order ${row.original.name}`}
-          />
-        </div>
-      ),
-    },
-    {
-      accessorKey: "status",
+      accessorKey: "is_active",
       header: "Status",
       cell: ({ row }) => {
         return (
           <div className="flex justify-center">
-            <Badge variant="success">{row.original.status}</Badge>
+            <Badge variant={row.original.is_active ? "success" : "warning"}>
+              {row.original.is_active ? "Aktif" : "Nonaktif"}
+            </Badge>
           </div>
         );
       },
@@ -74,7 +69,7 @@ export function getMethodColumns(
     {
       id: "aksi",
       header: "Aksi",
-      cell: () => (
+      cell: ({ row }) => (
         <div className="flex justify-center gap-2">
           <TooltipProvider>
             <Tooltip>
@@ -83,7 +78,7 @@ export function getMethodColumns(
                   variant="litleSekunder"
                   size="litle"
                   aria-label="Edit Metode pembayaran"
-                  onClick={() => setIsEditMethodOpen(true)}
+                  onClick={() => onSelect(row.original.id, "edit")}
                 >
                   <FaUserEdit />
                 </Button>

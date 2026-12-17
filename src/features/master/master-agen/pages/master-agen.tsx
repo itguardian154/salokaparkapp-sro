@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback } from "react";
+import { useMemo, useState, useCallback, useEffect } from "react";
 import { useTable } from "@tanstack/react-table";
 import type {
   ColumnVisibilityState,
@@ -27,6 +27,7 @@ import { useMasterAgent } from "../hooks/use-master-agen";
 import { useCreateMasterAgent } from "../hooks/use-create-agen";
 
 import {
+  getMasterAgent,
   getMasterAgentDetail,
   updateMasterAgent,
 } from "../service/master-agen-service";
@@ -52,6 +53,13 @@ export default function MasterAgentPage() {
   const [cityFilter, setCityFilter] = useState<string | null>(null);
   const [citySearch, setCitySearch] = useState("");
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
+  const [filterOptions, setFilterOptions] = useState<{
+    cities: string[];
+    associations: string[];
+  }>({ cities: [], associations: [] });
+  const [filterOptionsMessage, setFilterOptionsMessage] =
+    useState("Memuat pilihan...");
+  const [filterOptionsRefresh, setFilterOptionsRefresh] = useState(0);
 
   // Filter status seperti Master Produk
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
@@ -106,43 +114,61 @@ export default function MasterAgentPage() {
     pageSize: perPage,
   };
 
-  const cityOptions = useMemo<string[]>(
-    () => [
-      ...new Set(
-        agents
-          .map((agent) => agent.city_name ?? "")
-          .filter((city) => city.trim() !== ""),
-      ),
-    ],
-    [agents],
-  );
+  useEffect(() => {
+    const controller = new AbortController();
+    const loadFilterOptions = async () => {
+      const cities = new Set<string>();
+      const associations = new Set<string>();
+      let lastPage = 1;
+
+      setFilterOptionsMessage("Memuat pilihan...");
+      try {
+        for (let page = 1; page <= lastPage; page += 1) {
+          const response = await getMasterAgent(
+            { page, per_page: 100 },
+            controller.signal,
+          );
+          if (controller.signal.aborted) return;
+
+          lastPage = response.meta.last_page;
+          for (const agent of response.data) {
+            if (agent.city_name?.trim()) cities.add(agent.city_name);
+            if (agent.association_name?.trim()) {
+              associations.add(agent.association_name);
+            }
+          }
+        }
+
+        setFilterOptions({
+          cities: [...cities],
+          associations: [...associations],
+        });
+        setFilterOptionsMessage("Tidak ditemukan");
+      } catch {
+        if (!controller.signal.aborted) {
+          setFilterOptionsMessage("Gagal memuat pilihan");
+        }
+      }
+    };
+
+    void loadFilterOptions();
+    return () => controller.abort();
+  }, [filterOptionsRefresh]);
 
   const filteredCityOptions = useMemo(
     () =>
-      cityOptions.filter((city) =>
+      filterOptions.cities.filter((city) =>
         city.toLowerCase().includes(citySearch.trim().toLowerCase()),
       ),
-    [cityOptions, citySearch],
-  );
-
-  // Opsi asosiasi
-  const associationOptions = useMemo(
-    () => [
-      ...new Set(
-        agents
-          .map((agent) => agent.association_name)
-          .filter((name): name is string => Boolean(name)),
-      ),
-    ],
-    [agents],
+    [filterOptions.cities, citySearch],
   );
 
   const filteredAssociationOptions = useMemo(
     () =>
-      associationOptions.filter((name) =>
+      filterOptions.associations.filter((name) =>
         name.toLowerCase().includes(associationSearch.trim().toLowerCase()),
       ),
-    [associationOptions, associationSearch],
+    [filterOptions.associations, associationSearch],
   );
 
   // Ambil detail agen
@@ -222,6 +248,7 @@ export default function MasterAgentPage() {
       setPage(1);
 
       await refetch();
+      setFilterOptionsRefresh((previous) => previous + 1);
 
       toast.add({
         title: "Agen berhasil dibuat",
@@ -263,6 +290,7 @@ export default function MasterAgentPage() {
       setSelectedEditAgent(null);
 
       await refetch();
+      setFilterOptionsRefresh((previous) => previous + 1);
 
       toast.add({
         title: "Agen berhasil diperbarui",
@@ -339,8 +367,10 @@ export default function MasterAgentPage() {
   );
 
   // Tabel
+  const firstRowNumber = (page - 1) * perPage + 1;
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber },
     data: agents,
     columns,
     state: {
@@ -364,7 +394,7 @@ export default function MasterAgentPage() {
   });
 
   const rows = table.getRowModel().rows;
-  const from = rows.length === 0 ? 0 : (page - 1) * perPage + 1;
+  const from = rows.length === 0 ? 0 : firstRowNumber;
   const to = rows.length === 0 ? 0 : from + rows.length - 1;
 
   return (
@@ -397,15 +427,19 @@ export default function MasterAgentPage() {
                     {/* FILTER KOTA */}
                     <div className="w-full">
                       <FilterSearchable<string>
+                        key={cityFilter}
                         label="Kota"
                         open={cityPickerOpen}
                         onOpenChange={setCityPickerOpen}
                         search={citySearch}
-                        onSearchChange={setCitySearch}
+                        onSearchChange={(value) => {
+                          if (cityPickerOpen) setCitySearch(value);
+                        }}
                         placeholder="Semua kota"
                         selectedLabel={cityFilter}
                         selectedKey={cityFilter}
                         items={filteredCityOptions}
+                        emptyText={filterOptionsMessage}
                         getKey={(city) => city}
                         renderItem={(city) => city}
                         onSelect={(city) => {
@@ -420,15 +454,19 @@ export default function MasterAgentPage() {
                     {/* FILTER ASOSIASI */}
                     <div className="w-full">
                       <FilterSearchable<string>
+                        key={associationFilter}
                         label="Asosiasi"
                         open={associationPickerOpen}
                         onOpenChange={setAssociationPickerOpen}
                         search={associationSearch}
-                        onSearchChange={setAssociationSearch}
+                        onSearchChange={(value) => {
+                          if (associationPickerOpen) setAssociationSearch(value);
+                        }}
                         placeholder="Semua asosiasi"
                         selectedLabel={associationFilter}
                         selectedKey={associationFilter}
                         items={filteredAssociationOptions}
+                        emptyText={filterOptionsMessage}
                         getKey={(name) => name}
                         renderItem={(name) => name}
                         onSelect={(name) => {

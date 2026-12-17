@@ -29,8 +29,8 @@ const useConfirmationRequest = (onSuccess: () => void) => {
         showCancelButton: true,
         confirmButtonText: "Ya, Konfirmasi",
         confirmButtonColor: "#107254",
-        cancelButtonText: "Batal",
-        cancelButtonColor: "#64748b",
+        cancelButtonText: "Cancel",
+        cancelButtonColor: "var(--color-red-500)",
         reverseButtons: true,
       });
       if (!result.isConfirmed) return;

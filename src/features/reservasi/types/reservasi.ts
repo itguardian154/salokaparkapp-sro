@@ -2,6 +2,25 @@ import type { TicketAdditionTransaction } from "../tiket/types/ticket-additions"
 
 export type ReservasiStatus = string;
 
+export type ArrivalDaySettlementPayload = {
+    payment_date: string;
+    payment_type: "bukti_bayar" | "surat_keterangan";
+    amount: number;
+    payment_method_id: number;
+    deposit_number: string | null;
+    account_holder_name: string | null;
+    from_bank: string | null;
+    notes: string | null;
+};
+
+export type ReservasiSettlementPaymentMethod = {
+    id: number;
+    name: string;
+    type?: string | null;
+    account_number?: string | null;
+    is_active?: boolean;
+};
+
 // ==============================
 // RESERVASI LIST
 // ==============================

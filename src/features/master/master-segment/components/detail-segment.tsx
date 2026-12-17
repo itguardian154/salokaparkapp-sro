@@ -60,7 +60,7 @@ const DetailMasterSegment = ({
                 action: activity.event,
                 detailText:
                     activity.event?.toLowerCase() === "created"
-                        ? "Data segment berhasil ditambahkan."
+                        ? "Data segmen berhasil ditambahkan."
                         : undefined,
             })),
         [segment?.activities],
@@ -74,14 +74,14 @@ const DetailMasterSegment = ({
     return (
         <DetailPageLayout
             icon={FaDatabase}
-            title="Detail Master Segment"
-            subtitle="Detail informasi master segment"
+            title="Detail Master Segmen"
+            subtitle="Detail informasi master segmen"
             onClose={onClose}
         >
             {/* SECTION 1: INFORMASI MASTER SEGMENT */}
             <DetailSection
                 icon={Layers}
-                title="Informasi Master Segment"
+                title="Informasi Master Segmen"
                 variant="blue"
                 action={
                     <Button
@@ -99,7 +99,7 @@ const DetailMasterSegment = ({
                     {/* Nama Segment */}
                     <div className="min-w-0 space-y-1">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                            Nama Segment
+                            Nama Segmen
                         </p>
 
                         <p className="break-words text-sm font-semibold text-slate-700 dark:text-slate-200">
@@ -110,7 +110,7 @@ const DetailMasterSegment = ({
                     {/* Status Segment */}
                     <div className="min-w-0 space-y-1">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                            Status Segment
+                            Status Segmen
                         </p>
 
                         <StatusBadge active={segment.is_active} />
@@ -121,7 +121,7 @@ const DetailMasterSegment = ({
             {/* SECTION 2: DETAIL & SUB SEGMENT DETAIL */}
             <DetailSection
                 icon={ListTree}
-                title="Detail & Sub Segment Detail"
+                title="Detail & Sub Segmen Detail"
                 variant="blue"
             >
                 <div className="space-y-5 p-5">
@@ -136,11 +136,11 @@ const DetailMasterSegment = ({
                             />
 
                             <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                Belum Ada Detail Segment
+                                Belum Ada Detail Segmen
                             </h3>
 
                             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                                Segment ini belum memiliki detail segment.
+                                Segmen ini belum memiliki detail segmen.
                             </p>
                         </div>
                     ) : (
@@ -159,7 +159,7 @@ const DetailMasterSegment = ({
 
                                             <div className="min-w-0">
                                                 <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                                    Detail Segment {index + 1}
+                                                    Detail Segmen {index + 1}
                                                 </p>
 
                                                 <p className="break-words text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -182,14 +182,14 @@ const DetailMasterSegment = ({
                                             />
 
                                             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                                Sub Segment Detail
+                                                Sub Segmen Detail
                                             </p>
                                         </div>
 
                                         {!detail.sub_details?.length ? (
                                             <div className="rounded-lg border border-dashed border-slate-200 px-4 py-5 text-center dark:border-slate-700">
                                                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                                                    Belum ada sub segment detail.
+                                                    Belum ada sub segmen detail.
                                                 </p>
                                             </div>
                                         ) : (

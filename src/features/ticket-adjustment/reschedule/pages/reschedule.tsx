@@ -55,6 +55,7 @@ export default function ReschedulePage() {
 
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber },
     data,
     columns,
     getRowId: (row) => String(row.id),
@@ -116,7 +117,6 @@ export default function ReschedulePage() {
         <DataTable
           table={table}
           loading={loading}
-          emptyState={error ? null : undefined}
           cellClassName="px-3 py-2"
           containerClassName="max-md:min-w-max"
         />

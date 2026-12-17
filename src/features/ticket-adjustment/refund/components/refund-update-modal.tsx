@@ -16,7 +16,7 @@ type RefundUpdateModalProps = {
   refund: RefundDetail;
   mode: "request" | "edit";
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (detail?: RefundDetail) => void;
 };
 
 const accountFields = [
@@ -62,7 +62,7 @@ export default function RefundUpdateModal({ refund, mode, onClose, onSaved }: Re
         title: editing ? "Perubahan refund berhasil disimpan" : "Permintaan update refund dikirim ke Sales",
         type: "success",
       });
-      onSaved();
+      onSaved(saved.detail);
     }
   }
 
@@ -76,7 +76,7 @@ export default function RefundUpdateModal({ refund, mode, onClose, onSaved }: Re
       footer={
         <div className="flex flex-wrap justify-end gap-3">
           <Button type="button" variant="destructive" onClick={close} disabled={submitting}>
-            Batal
+            Cancel
           </Button>
           <Button type="submit" form={id} variant="primer" disabled={submitting}>
             {submitting ? (

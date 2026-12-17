@@ -13,7 +13,7 @@ export default function ActivityLog({
 }: ActivityLogProps) {
   return (
      
-      <div className="overflow-y-auto px-10 py-2 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
+      <div className="overflow-y-auto py-2 ps-7 lg:ps-8 pe-3scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
         {loading ? (
           <div className="space-y-5">
             {[1, 2, 3].map((item) => (

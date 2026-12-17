@@ -139,6 +139,7 @@ export default function MasterProdukPage() {
   );
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: fromPage },
     data: dataMasterProduk,
     columns,
     state: {
@@ -272,8 +273,8 @@ export default function MasterProdukPage() {
       ...confirmation,
       icon: "question",
       showCancelButton: true,
-      cancelButtonText: "Batal",
-      cancelButtonColor: "#64748b",
+      cancelButtonText: "Cancel",
+      cancelButtonColor: "var(--color-red-500)",
       reverseButtons: true,
     });
 

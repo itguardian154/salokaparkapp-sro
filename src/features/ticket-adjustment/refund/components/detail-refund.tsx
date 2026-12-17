@@ -1,5 +1,4 @@
 import ActivitySheet from "@/components/activity/activity-sheet";
-import DetailActionFooter from "@/components/detail-page/detail-action-footer";
 import DetailPageLayout from "@/components/detail-page/detail-page-ayout";
 import DetailSection from "@/components/detail-page/detail-section";
 import SROHistoryApproval from "@/components/detail-page/history-approval";
@@ -26,8 +25,10 @@ import { useMemo, useState, type ReactNode } from "react";
 import { MdWorkHistory } from "react-icons/md";
 import { RiRefund2Line } from "react-icons/ri";
 import { useLocation, useNavigate } from "react-router-dom";
+import TicketAdjustmentApprovalFooter from "../../components/ticket-adjustment-approval-footer";
 import { useTicketAdjustmentDetail } from "../../hooks/use-ticket-adjustment-detail";
 import { getRefundDetail } from "../service/refund-service";
+import type { RefundDetail } from "../types/refund";
 import { getRefundActivityItems } from "../utils/refund-activity";
 import RefundUpdateModal from "./refund-update-modal";
 import UploadBuktiBayarModal from "./upload-bukti-bayar";
@@ -216,7 +217,7 @@ export default function RefundDetailPage() {
   const [modal, setModal] = useState<RefundModal>();
   const [openActivity, setOpenActivity] = useState(false);
 
-  const { detail, error, canRetry, retry } =
+  const { detail, error, canRetry, retry, replaceDetail } =
     useTicketAdjustmentDetail(
       getRefundDetail,
       "Refund tidak ditemukan.",
@@ -320,6 +321,15 @@ export default function RefundDetailPage() {
     retry();
   }
 
+  function handleRefundSaved(savedDetail?: RefundDetail) {
+    if (detail && savedDetail?.id === detail.id && savedDetail.status && savedDetail.status !== detail.status) {
+      closeModal();
+      replaceDetail({ ...detail, ...savedDetail });
+      return;
+    }
+    refreshDetail();
+  }
+
   // ==============================
   // PROOF PREVIEW
   // ==============================
@@ -365,7 +375,13 @@ export default function RefundDetailPage() {
       }
       footer={
         detail && (
-          <DetailActionFooter
+          <TicketAdjustmentApprovalFooter
+            key={`${detail.id}:${detail.status}`}
+            document="Refund"
+            id={detail.id}
+            referenceNumber={refundNumber ?? `#${detail.id}`}
+            checkApproval={!waitingForSalesUpdate}
+            onRefresh={refreshDetail}
             actions={[
               {
                 id: "update-refund",
@@ -729,7 +745,7 @@ export default function RefundDetailPage() {
                 refund={detail}
                 mode={activeModal}
                 onClose={closeModal}
-                onSaved={refreshDetail}
+                onSaved={handleRefundSaved}
               />
             )}
 

@@ -28,7 +28,7 @@ import useUpdateInvoice from "../hooks/use-update-invoice";
 import { downloadInvoicePdf } from "../service/invoice-service";
 import type {
   InvoiceAttachment,
-  InvoicePayment,
+  InvoiceDetailPayment,
   InvoicePaymentForm,
   InvoicePaymentRow,
 } from "../types/invoice";
@@ -70,10 +70,10 @@ import {
   toDate,
   type InvoiceFormData,
 } from "../utils/invoice-form-utils";
-import { formatTanggal } from "@/lib/utils";
+import { formatTanggal, onlyDigits } from "@/lib/utils";
 import { invoiceFormSchema } from "../schemas/invoice-form-schema";
 import { isEligibleInvoiceSales } from "../utils/invoice-sales";
-import { mapInvoicePaymentAccountFields } from "../utils/invoice-payment";
+import { mapInvoicePaymentMethod } from "../utils/invoice-payment-method";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
 import ActivitySheet from "@/components/activity/activity-sheet";
 import type { ActivityItemData } from "@/components/activity/activity-item";
@@ -83,7 +83,6 @@ type InvoiceFormPageProps = { mode: "create" | "detail" };
 
 const createEmptyPaymentForm = (): InvoicePaymentForm => ({
   paymentDate: undefined,
-  paymentType: "dp",
   paymentMethod: "",
   accountHolderName: "",
   depositNumber: "",
@@ -94,28 +93,37 @@ const createEmptyPaymentForm = (): InvoicePaymentForm => ({
   proofFiles: [],
 });
 
+const isGuaranteeLetterPayment = (payment: InvoiceDetailPayment) => {
+  const method = payment.payment_method;
+  const methodType = typeof method === "object" ? method?.type : method;
+  return (
+    methodType === "guarantee_letter" ||
+    payment.payment_type?.toLowerCase().replace(/[\s-]+/g, "_") ===
+      "surat_keterangan"
+  );
+};
+
 const mapInvoicePaymentRows = (
-  payments: InvoicePayment[] = [],
+  payments: InvoiceDetailPayment[] = [],
   attachments: InvoiceAttachment[] = [],
 ): InvoicePaymentRow[] => [
   ...payments.map((payment, index) => {
-    const normalizedPaymentType = payment.payment_type
-      ?.toLowerCase()
-      .replace(/[\s-]+/g, "_");
-    const isSuratKeterangan = normalizedPaymentType === "surat_keterangan";
+    const isSuratKeterangan = isGuaranteeLetterPayment(payment);
     return {
       id: `saved-payment-${payment.id ?? payment.payment_id ?? index}`,
       serverId: payment.id ?? payment.payment_id,
       paymentDate: payment.payment_date ?? null,
-      paymentType: payment.payment_type ?? "dp",
-      paymentTypeValue: isSuratKeterangan
-        ? "surat_keterangan"
-        : (payment.payment_type ?? "dp"),
-      uploadType: isSuratKeterangan
-        ? ("surat_keterangan" as const)
-        : ("bukti_bayar" as const),
-      ...mapInvoicePaymentAccountFields(payment),
+      isGuaranteeLetter: isSuratKeterangan,
+      ...mapInvoicePaymentMethod(payment.payment_method),
+      paymentMethodId:
+        payment.payment_method_id ??
+        (typeof payment.payment_method === "object"
+          ? payment.payment_method?.id
+          : undefined),
+      accountHolderName: payment.account_holder_name ?? "",
       depositNumber: payment.deposit_number ?? "",
+      fromBank: payment.from_bank ?? "",
+      toBank: payment.to_bank ?? "",
       amount: payment.amount ?? null,
       notes: payment.notes ?? "",
       proof: payment.proof_of_payment?.split(/[\\/]/).pop() ?? "",
@@ -139,16 +147,12 @@ const mapInvoicePaymentRows = (
     };
   }),
   ...(attachments.length > 0 &&
-  !payments.some(
-    (payment) => payment.payment_type?.toLowerCase() === "surat_keterangan",
-  )
+  !payments.some(isGuaranteeLetterPayment)
     ? [
         {
           id: "surat-keterangan",
           paymentDate: null,
-          paymentType: "surat_keterangan",
-          paymentTypeValue: "surat_keterangan",
-          uploadType: "surat_keterangan" as const,
+          isGuaranteeLetter: true,
           paymentMethod: "",
           accountHolderName: "",
           depositNumber: "",
@@ -210,8 +214,9 @@ const createInvoiceDraftSnapshot = (
         row.paymentDate instanceof Date
           ? row.paymentDate.toISOString()
           : row.paymentDate,
-      uploadType: row.uploadType,
+      isGuaranteeLetter: row.isGuaranteeLetter,
       paymentMethod: row.paymentMethod,
+      paymentMethodId: row.paymentMethodId,
       accountHolderName: row.accountHolderName,
       depositNumber: row.depositNumber,
       fromBank: row.fromBank,
@@ -238,7 +243,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     refetch: refetchInvoiceDetail,
     // error: invoiceError,
   } = useInvoiceDetail(mode === "detail" ? id : undefined);
-  const canViewInvoiceActivity = hasPermission("invoice.activity");
+  const canViewInvoiceActivity = hasPermission("activity-log.view");
   const [openActivity, setOpenActivity] = useState(false);
 
   // State data log aktivitas
@@ -600,15 +605,12 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     InvoicePaymentRow[] | null
   >(null);
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
-  const [paymentUploadType, setPaymentUploadType] = useState<
-    "bukti_bayar" | "surat_keterangan" | ""
-  >("");
   const [suratKeteranganFiles, setSuratKeteranganFiles] = useState<File[]>([]);
   const [paymentForm, setPaymentForm] = useState<InvoicePaymentForm>(
     createEmptyPaymentForm,
   );
   const [savedPaymentsOverride, setSavedPaymentsOverride] = useState<
-    InvoicePayment[] | null
+    InvoiceDetailPayment[] | null
   >(null);
   const [savedAttachmentsOverride, setSavedAttachmentsOverride] = useState<
     InvoiceAttachment[] | null
@@ -640,7 +642,6 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
   const openPaymentEditor = (payment?: InvoicePaymentRow) => {
     if (payment) {
       setEditingPaymentId(payment.id);
-      setPaymentUploadType(payment.uploadType);
       setPaymentForm((current) => ({
         ...current,
         paymentDate: payment.paymentDate
@@ -648,8 +649,11 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
             ? payment.paymentDate
             : new Date(payment.paymentDate)
           : undefined,
-        paymentType: payment.paymentTypeValue ?? "dp",
-        paymentMethod: payment.paymentMethod,
+        paymentMethod: payment.paymentMethodDetails?.name ?? payment.paymentMethod,
+        paymentMethodId: payment.paymentMethodId,
+        paymentMethodType: payment.isGuaranteeLetter
+          ? "guarantee_letter"
+          : payment.paymentMethodDetails?.type,
         accountHolderName: payment.accountHolderName,
         depositNumber: payment.depositNumber,
         fromBank: payment.fromBank,
@@ -660,7 +664,6 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       }));
     } else {
       setEditingPaymentId(null);
-      setPaymentUploadType("");
       setPaymentForm(createEmptyPaymentForm());
     }
     setOpenPaymentModal(true);
@@ -677,8 +680,8 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       showCancelButton: true,
       confirmButtonText: "Ya, Hapus",
       confirmButtonColor: "#dc2626",
-      cancelButtonText: "Batal",
-      cancelButtonColor: "#64748b",
+      cancelButtonText: "Cancel",
+      cancelButtonColor: "var(--color-red-500)",
       reverseButtons: true,
     });
     if (!confirmation.isConfirmed) return;
@@ -704,7 +707,6 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
   };
   const savePaymentDraft = (
     payment: InvoicePaymentForm,
-    uploadType: "bukti_bayar" | "surat_keterangan" | "",
   ) => {
     setPaymentForm(payment);
     const currentRows =
@@ -718,12 +720,9 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       serverId: currentRows.find((row) => row.id === editingPaymentId)
         ?.serverId,
       paymentDate: payment.paymentDate ?? null,
-      paymentType:
-        uploadType === "surat_keterangan" ? "surat_keterangan" : "bukti_bayar",
-      paymentTypeValue:
-        uploadType === "surat_keterangan" ? "surat_keterangan" : "bukti_bayar",
-      uploadType: uploadType || "bukti_bayar",
+      isGuaranteeLetter: false,
       paymentMethod: payment.paymentMethod,
+      paymentMethodId: payment.paymentMethodId,
       accountHolderName: payment.accountHolderName,
       depositNumber: payment.depositNumber,
       fromBank: payment.fromBank,
@@ -758,13 +757,14 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     );
     setEditingPaymentId(null);
     //setEditingPaymentServerId(null);
-    setPaymentUploadType("");
     setHasPendingPayment(true);
   };
-  const saveSuratKeteranganDraft = (files: File[]) => {
+  const saveSuratKeteranganDraft = (
+    files: File[],
+    method: Pick<InvoicePaymentForm, "paymentMethod" | "paymentMethodId">,
+  ) => {
     if (files.length === 0 && editingPaymentId) {
       setEditingPaymentId(null);
-      setPaymentUploadType("");
       return;
     }
     setSuratKeteranganFiles(files);
@@ -779,10 +779,9 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       serverId: rows.find((current) => current.id === editingPaymentId)
         ?.serverId,
       paymentDate: null,
-      paymentType: "surat_keterangan",
-      paymentTypeValue: "surat_keterangan",
-      uploadType: "surat_keterangan",
-      paymentMethod: "",
+      isGuaranteeLetter: true,
+      paymentMethod: method.paymentMethod,
+      paymentMethodId: method.paymentMethodId,
       accountHolderName: "",
       depositNumber: "",
       fromBank: "",
@@ -805,7 +804,6 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
         : [...rows, row],
     );
     setEditingPaymentId(null);
-    setPaymentUploadType("");
     setHasPendingPayment(true);
   };
   const handleDeletePendingPayment = async (payment: InvoicePaymentRow) => {
@@ -816,8 +814,8 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       showCancelButton: true,
       confirmButtonText: "Ya, Hapus",
       confirmButtonColor: "#dc2626",
-      cancelButtonText: "Batal",
-      cancelButtonColor: "#64748b",
+      cancelButtonText: "Cancel",
+      cancelButtonColor: "var(--color-red-500)",
       reverseButtons: true,
     });
     if (!confirmation.isConfirmed) return;
@@ -1264,8 +1262,8 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       showCancelButton: true,
       confirmButtonText: "Ya, Simpan",
       confirmButtonColor: "#107254",
-      cancelButtonText: "Batal",
-      cancelButtonColor: "#64748b",
+      cancelButtonText: "Cancel",
+      cancelButtonColor: "var(--color-red-500)",
       reverseButtons: true,
     });
     if (!confirmation.isConfirmed) return;
@@ -1347,10 +1345,18 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
           savedPaymentsOverride ?? invoiceData?.payments ?? [],
           savedAttachmentsOverride ?? invoiceData?.attachments ?? [],
         );
-      rows.forEach((payment) => {
+      const payments = rows.filter(
+        (payment) => !payment.isGuaranteeLetter || payment.paymentMethodId !== undefined,
+      );
+      payments.forEach((payment) => {
         const paymentKey = `payment`;
-        payload.append(`${paymentKey}[payment_type]`, payment.uploadType);
-        if (payment.uploadType !== "bukti_bayar") return;
+        if (payment.paymentMethodId !== undefined) {
+          payload.append(
+            `${paymentKey}[payment_method_id]`,
+            String(payment.paymentMethodId),
+          );
+        }
+        if (payment.isGuaranteeLetter) return;
 
         if (payment.paymentDate) {
           payload.append(
@@ -1361,7 +1367,6 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
             ).toISOString(),
           );
         }
-        payload.append(`${paymentKey}[payment_method]`, payment.paymentMethod);
         payload.append(
           `${paymentKey}[account_holder_name]`,
           payment.accountHolderName,
@@ -1446,7 +1451,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
           )
             .filter((payment) => payment.serverId != null || payment.pending)
             .map(
-              (payment): InvoicePayment => ({
+              (payment): InvoiceDetailPayment => ({
                 id: payment.serverId,
                 payment_id: payment.serverId,
                 payment_date: payment.paymentDate
@@ -1455,8 +1460,12 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                       : new Date(payment.paymentDate)
                     ).toISOString()
                   : null,
-                payment_type: payment.uploadType,
-                payment_method: payment.paymentMethod,
+                payment_method_id: payment.paymentMethodId,
+                payment_method:
+                  payment.paymentMethodDetails ??
+                  (payment.isGuaranteeLetter
+                    ? "guarantee_letter"
+                    : payment.paymentMethod),
                 account_holder_name: payment.accountHolderName,
                 deposit_number: payment.depositNumber,
                 from_bank: payment.fromBank,
@@ -1500,8 +1509,12 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                             : new Date(payment.paymentDate)
                           ).toISOString()
                         : null,
-                      payment_type: payment.uploadType,
-                      payment_method: payment.paymentMethod,
+                      payment_method_id: payment.paymentMethodId,
+                      payment_method:
+                        payment.paymentMethodDetails ??
+                        (payment.isGuaranteeLetter
+                          ? "guarantee_letter"
+                          : payment.paymentMethod),
                       account_holder_name: payment.accountHolderName,
                       deposit_number: payment.depositNumber,
                       from_bank: payment.fromBank,
@@ -1567,8 +1580,8 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       confirmButtonColor: "#107254",
       icon: "question",
       showCancelButton: true,
-      cancelButtonText: "Batal",
-      cancelButtonColor: "#64748b",
+      cancelButtonText: "Cancel",
+      cancelButtonColor: "var(--color-red-500)",
       reverseButtons: true,
     });
     if (!result.isConfirmed) return;
@@ -2823,12 +2836,14 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                     <Input
                       className="h-10"
                       placeholder="Masukkan nomor kontak pelanggan"
+                      type="tel"
+                      inputMode="numeric"
                       value={formData.customerContact}
                       disabled={Boolean(formData.customerId)}
                       onChange={(event) =>
                         setFormData((current) => ({
                           ...current,
-                          customerContact: event.target.value,
+                          customerContact: onlyDigits(event.target.value),
                         }))
                       }
                     />
@@ -2925,6 +2940,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
             </div>
             <div className="px-5 pb-5">
               <DetailPaymentTable
+                hidePaymentType
                 data={paymentRows}
                 actionsDisabled={
                   approvalStatus !== "draft" && mode === "detail"
@@ -2943,15 +2959,17 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
           onSave={savePaymentDraft}
           onSaveSuratKeterangan={saveSuratKeteranganDraft}
           initialValue={paymentForm}
-          initialUploadType={paymentUploadType}
           isEditing={editingPaymentId !== null}
+          hasExistingProof={paymentRows.some(
+            (row) =>
+              row.id === editingPaymentId &&
+              !row.isGuaranteeLetter &&
+              Boolean(row.attachments?.length),
+          )}
           initialAttachmentNames={
-            paymentRows.find((row) => row.id === editingPaymentId)
-              ?.uploadType === paymentUploadType
-              ? (paymentRows
-                  .find((row) => row.id === editingPaymentId)
-                  ?.attachments?.map((attachment) => attachment.name) ?? [])
-              : []
+            paymentRows
+              .find((row) => row.id === editingPaymentId)
+              ?.attachments?.map((attachment) => attachment.name) ?? []
           }
           hasPendingPayment={hasPendingPayment}
           totalAmount={

@@ -21,6 +21,7 @@ const paymentMethodLabel = (method: string) => {
     tunai: "Tunai",
     transfer: "Transfer",
     deposit: "Deposit",
+    guarantee_letter: "Surat Keterangan",
     other: "Lainnya",
   };
 
@@ -64,7 +65,7 @@ export const getInvoicePaymentColumns = (actions?: {
     header: "Tipe Pembayaran",
     cell: ({ row }) => {
       const paymentType = (
-        row.original.paymentTypeValue ?? row.original.paymentType
+        row.original.paymentTypeValue ?? row.original.paymentType ?? ""
       )
         .toLowerCase()
         .replace(/[\s-]+/g, "_");
@@ -78,6 +79,7 @@ export const getInvoicePaymentColumns = (actions?: {
     accessorKey: "paymentMethod",
     header: "Metode",
     cell: ({ row }) =>
+      row.original.paymentMethodDetails?.name?.trim() ||
       paymentMethodLabel(row.original.paymentMethod),
   },
   {

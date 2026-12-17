@@ -182,7 +182,7 @@ export default function CreateReservasi() {
   const actions: DetailAction[] = [
     {
       id: "save",
-      label: submitting ? "Memproses..." : "Save",
+      label: submitting ? "Memproses..." : "Simpan",
       icon: <FaSave size={15} />,
       variant: "success",
       mobileColor: "bg-green-600",

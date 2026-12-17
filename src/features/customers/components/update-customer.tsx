@@ -1090,7 +1090,7 @@ const UpdateCustomer = ({
             onClick={handleClose}
             disabled={submitting}
           >
-            Batal
+            Cancel
           </Button>
 
           <Button

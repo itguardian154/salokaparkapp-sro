@@ -40,10 +40,10 @@ const BackToDraftReservasiModal = ({
             className="max-w-lg"
             footer={
                 <div className="flex justify-end gap-2">
-                    <Button type="button" variant="outline" onClick={handleClose} disabled={submitting}>
-                        Batal
+                    <Button type="button" variant="destructive" onClick={handleClose} disabled={submitting}>
+                        Cancel
                     </Button>
-                    <Button type="submit" form={formId} variant="back" disabled={submitting}>
+                    <Button type="submit" form={formId} variant="warning" disabled={submitting}>
                         {submitting ? "Memproses..." : "Kembalikan ke Draft"}
                     </Button>
                 </div>

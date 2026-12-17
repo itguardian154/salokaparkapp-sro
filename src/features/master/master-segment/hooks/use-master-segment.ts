@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getSegments } from "../service/master-segment-service";
 import type { Segment, SegmentQueryParams } from "../types/master-segment";
 
-const DEFAULT_ITEM_PER_PAGE = 100;
+const DEFAULT_ITEM_PER_PAGE = 25;
 
 type UseSegmentsOptions = {
   is_active?: boolean | null;
@@ -19,9 +19,7 @@ export const useSegments = (options: UseSegmentsOptions = {}) => {
   const [error, setError] = useState<string | null>(null);
   const [searchData, setSearchData] = useState("");
   const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
-  const [itemPerPage, setItemPerPage] = useState(
-    options.itemPerPage ?? DEFAULT_ITEM_PER_PAGE,
-  );
+  const [itemPerPage, setItemPerPage] = useState(DEFAULT_ITEM_PER_PAGE);
   const [pageData, setPageData] = useState(1);
   const [currentPage, setCurrentPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);

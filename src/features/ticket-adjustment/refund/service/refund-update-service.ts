@@ -1,7 +1,7 @@
 import API_URLS from "@/config/env";
 import { getAuthEmployeeId } from "@/features/auth/utils/auth-storage";
 import axios from "axios";
-import type { RefundDetailResponse, UpdateRefundPayload } from "../types/refund";
+import type { RefundDetail, RefundDetailResponse, UpdateRefundPayload } from "../types/refund";
 import { getRefundAuthHeaders } from "./refund-service";
 
 type RequestSalesRefundUpdateResponse = {
@@ -22,7 +22,7 @@ export async function requestSalesRefundUpdate(refundId: number, notes: string |
   }
 }
 
-export async function updateRefund(refundId: number, payload: UpdateRefundPayload): Promise<void> {
+export async function updateRefund(refundId: number, payload: UpdateRefundPayload): Promise<RefundDetail> {
   const { data } = await axios.put<RefundDetailResponse>(
     `${API_URLS.sro}refunds/${refundId}`,
     payload,
@@ -32,4 +32,5 @@ export async function updateRefund(refundId: number, payload: UpdateRefundPayloa
   if (data?.data?.id !== refundId) {
     throw new Error("Format respons update refund tidak sesuai.");
   }
+  return data.data;
 }

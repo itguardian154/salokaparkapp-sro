@@ -128,6 +128,7 @@ export default function RoleAksesPage() {
 
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: fromPage },
     data: roles,
     columns,
     manualPagination: true,

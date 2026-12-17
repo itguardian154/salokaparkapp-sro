@@ -1,5 +1,14 @@
-import type { InvoiceOrder } from "../types/invoice-order";
+import type { InvoiceOrder, InvoiceOrderBonusRule } from "../types/invoice-order";
 import type { Karyawan } from "@/features/karyawan/types/karyawan";
+
+export function calculateComplimentaryLimit(
+  quantity: number,
+  bonusRule: InvoiceOrderBonusRule | null,
+): number {
+  if (!bonusRule || !Number.isSafeInteger(quantity) || quantity <= 0) return 0;
+
+  return Math.floor(quantity / bonusRule.buyQuantity) * bonusRule.getQuantity;
+}
 
 export type InvoiceFormData = {
   orderItems: InvoiceOrder[];

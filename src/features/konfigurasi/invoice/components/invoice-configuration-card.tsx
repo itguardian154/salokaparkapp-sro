@@ -2,12 +2,12 @@ import { lazy, Suspense, useState } from "react";
 import { FaFileInvoice } from "react-icons/fa6";
 import DetailSection from "@/components/detail-page/detail-section";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { onlyDigits } from "@/lib/utils";
 import useInvoiceConfigurations from "../hooks/use-invoice-configurations";
 import { INVOICE_CONFIGURATION_KEYS, type InvoiceConfigurationKey } from "../types/configuration";
 import { FaSave, FaUserEdit } from "react-icons/fa";
 
-const InvoiceRichText = lazy(() => import("@/components/rich-text-editor"));
+const RichTextEditor = lazy(() => import("@/components/rich-text-editor"));
 
 type InvoiceConfigurationCardProps = {
   configurationKey: InvoiceConfigurationKey;
@@ -46,11 +46,12 @@ export default function InvoiceConfigurationCard({
     >
        
       <div className="space-y-3 p-4 md:p-5">
-        <Button variant="sekunder" size="lg" className="w-full shrink-0 lg:hidden" onClick={() => setEditing(true)}>
-          <FaUserEdit className="size-4" aria-hidden="true" />
-          
-          <span className="text-xs">Update</span>
-        </Button>
+        {!loading && !error && !isEditing && (
+          <Button variant="sekunder" size="lg" className="w-full shrink-0 lg:hidden" onClick={() => setEditing(true)}>
+            <FaUserEdit className="size-4" aria-hidden="true" />
+            <span className="text-xs">Update</span>
+          </Button>
+        )}
         {loading ? (
           <p role="status" className="text-sm text-slate-500">Memuat konfigurasi...</p>
         ) : error ? (
@@ -61,17 +62,33 @@ export default function InvoiceConfigurationCard({
         ) : (
           <>
             {isRecipient ? (
-              <Input
-                aria-label={title}
-                type="tel"
-                value={value}
-                className="mt-3"
-                disabled={!isEditing || saving}
-                onChange={(event) => update(configurationKey, event.target.value)}
-              />
+              <label className="block min-h-24 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 transition-all duration-200 focus-within:border-primer-40 focus-within:ring-4 focus-within:ring-primer-40/10 has-[:read-only:enabled]:bg-slate-50 has-disabled:cursor-not-allowed has-disabled:bg-slate-50 has-disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:has-[:read-only:enabled]:bg-slate-950 dark:has-disabled:bg-slate-950 dark:has-disabled:text-slate-500">
+                <input
+                  aria-label={title}
+                  type="tel"
+                  inputMode="numeric"
+                  value={value}
+                  className="block w-full bg-transparent leading-relaxed outline-none disabled:cursor-not-allowed"
+                  readOnly={!isEditing}
+                  disabled={saving || !isEditing}
+                  onChange={(event) => {
+                    const input = event.currentTarget;
+                    const { value, selectionStart } = input;
+                    const digits = onlyDigits(value);
+
+                    if (digits !== value) {
+                      const caret = onlyDigits(value.slice(15, selectionStart ?? value.length)).length;
+                      input.value = digits;
+                      input.setSelectionRange(caret, caret);
+                    }
+
+                    update(configurationKey, digits);
+                  }}
+                />
+              </label>
             ) : (
               <Suspense fallback={<p role="status" className="text-sm text-slate-500">Memuat editor...</p>}>
-                <InvoiceRichText
+                <RichTextEditor
                   key={isEditing ? "edit" : `view:${value}`}
                   value={value}
                   editable={isEditing}
@@ -91,7 +108,7 @@ export default function InvoiceConfigurationCard({
                     cancel();
                     setEditing(false);
                   }}>
-                    Batal
+                    Cancel
                   </Button>
                 )}
                 <Button variant="primer" disabled={saving} onClick={async () => {

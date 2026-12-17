@@ -67,11 +67,10 @@ const EditMasterAkunBank = ({
       }}
       title="Edit Master Bank"
       icon={<FaUserEdit />}
-      className="max-w-lg max-h-[70vh]"
       footer={
         <div className="flex justify-end gap-3">
           <Button variant="destructive" onClick={onClose} disabled={submitting}>
-            Batal
+            Cancel
           </Button>
           <Button type="submit" form={formId} variant="primer" disabled={submitting}>
             <FaSave size={14} />

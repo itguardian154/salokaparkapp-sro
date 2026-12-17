@@ -5,8 +5,10 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import useMasterProduk from "@/features/master/master-produk/hooks/use-master-produk";
+import useDetailProduk from "@/features/master/master-produk/hooks/use-detail-produk";
 import type { ProdukRecord } from "@/features/master/master-produk/types/master-produk";
-import type { InvoiceOrder } from "../types/invoice-order";
+import type { InvoiceOrder, InvoiceOrderBonusRule } from "../types/invoice-order";
+import { calculateComplimentaryLimit } from "../utils/invoice-form-utils";
 import { formatRupiah } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { FaSave } from "react-icons/fa";
@@ -22,7 +24,21 @@ type CreateDetailInvoiceProps = {
 type SelectedProduct = Pick<
   ProdukRecord,
   "id" | "name" | "description"
-> & { isTicket: boolean };
+> & { isTicket: boolean; bonusRule?: InvoiceOrderBonusRule | null };
+
+function getBonusRule(
+  product: Pick<ProdukRecord, "has_bonus" | "bonus_buy_qty" | "bonus_get_qty">,
+): InvoiceOrderBonusRule | null {
+  const buyQuantity = Number(product.bonus_buy_qty);
+  const getQuantity = Number(product.bonus_get_qty);
+  if (
+    product.has_bonus === false ||
+    !Number.isSafeInteger(buyQuantity) || buyQuantity <= 0 ||
+    !Number.isSafeInteger(getQuantity) || getQuantity <= 0
+  ) return null;
+
+  return { buyQuantity, getQuantity };
+}
 
 export default function CreateDetailInvoice({
   open,
@@ -42,8 +58,22 @@ export default function CreateDetailInvoice({
   const [selectedProduk, setSelectedProduk] = useState<SelectedProduct | null>(
     null,
   );
+  const needsBonusRule = selectedProduk !== null && selectedProduk.bonusRule === undefined;
+  const { produk: productDetail, error: bonusLimitError, refetch: retryBonusLimit } =
+    useDetailProduk(needsBonusRule ? selectedProduk.id : null, open);
+  const bonusRule = needsBonusRule && productDetail && productDetail.id === selectedProduk.id
+    ? getBonusRule(productDetail)
+    : selectedProduk?.bonusRule;
   const [quantity, setQuantity] = useState("");
-  const [complimentary, setComplimentary] = useState("0");
+  const [complimentary, setComplimentary] = useState<string | null>(null);
+  const quantityAmount = Number(quantity) || 0;
+  const bonusLimit = bonusRule === undefined
+    ? undefined
+    : calculateComplimentaryLimit(quantityAmount, bonusRule);
+  const complimentaryValue = complimentary === null ||
+    (bonusLimit !== undefined && Number(complimentary) > bonusLimit)
+    ? String(bonusLimit ?? 0)
+    : complimentary;
   const [errors, setErrors] = useState<{
     product?: string;
     quantity?: string;
@@ -51,7 +81,6 @@ export default function CreateDetailInvoice({
   }>({});
   const [unitPrice, setUnitPrice] = useState("");
   const unitPriceAmount = Number(unitPrice);
-  const quantityAmount = Number(quantity) || 0;
 
   const subtotal = Math.max(
     0,
@@ -68,13 +97,12 @@ export default function CreateDetailInvoice({
             name: initialValue.product,
             description: initialValue.description,
             isTicket: initialValue.isTicket,
+            bonusRule: initialValue.bonusRule,
           }
         : null,
     );
     setQuantity(initialValue ? String(initialValue.quantity) : "");
-    setComplimentary(
-      initialValue ? String(initialValue.compliment ?? 0) : "0",
-    );
+    setComplimentary(initialValue ? String(initialValue.compliment ?? 0) : null);
     setUnitPrice(initialValue ? String(initialValue.unitPrice) : "");
     setErrors({});
   }, [initialValue, open]);
@@ -83,7 +111,7 @@ export default function CreateDetailInvoice({
     setOpenProduk(false);
     setSelectedProduk(null);
     setQuantity("");
-    setComplimentary("0");
+    setComplimentary(null);
     setUnitPrice("");
     setSearchProduk("");
     setErrors({});
@@ -97,23 +125,27 @@ export default function CreateDetailInvoice({
   const handleSave = () => {
     const nextErrors: typeof errors = {};
     if (!selectedProduk) nextErrors.product = "Pilih produk terlebih dahulu.";
-    if (!Number.isInteger(Number(quantity)) || Number(quantity) <= 0) {
+    if (!Number.isSafeInteger(quantityAmount) || quantityAmount <= 0) {
       nextErrors.quantity = "Quantity harus berupa bilangan bulat positif.";
     }
-    if (!Number.isInteger(Number(complimentary)) || Number(complimentary) < 0) {
+    const bonusQuantity = Number(complimentaryValue);
+    if (!Number.isSafeInteger(bonusQuantity) || bonusQuantity < 0) {
       nextErrors.complimentary =
         "Complimentary harus berupa bilangan bulat nol atau lebih.";
+    } else if (bonusLimit !== undefined && bonusQuantity > bonusLimit) {
+      nextErrors.complimentary = `Complimentary maksimal ${bonusLimit}.`;
     }
 
     setErrors(nextErrors);
-    if (!selectedProduk || Object.keys(nextErrors).length > 0) return;
+    if (!selectedProduk || bonusRule === undefined || Object.keys(nextErrors).length > 0) return;
 
     onSave({
       productId: selectedProduk.id,
       product: selectedProduk.name,
       description: selectedProduk.description ?? "",
       quantity: quantityAmount,
-      compliment: Number(complimentary),
+      compliment: bonusQuantity,
+      bonusRule,
       unitPrice: unitPriceAmount,
       isTicket: selectedProduk.isTicket,
       subtotal,
@@ -131,9 +163,9 @@ export default function CreateDetailInvoice({
       footer={
         <div className="flex justify-end gap-3">
           <Button variant="destructive" onClick={handleClose}>
-            Batal
+            Cancel
           </Button>
-          <Button variant="primer" onClick={handleSave}>
+          <Button variant="primer" disabled={needsBonusRule && bonusRule === undefined} onClick={handleSave}>
             <FaSave size={14} />
             Simpan
           </Button>
@@ -163,13 +195,19 @@ export default function CreateDetailInvoice({
                   name: produk.name,
                   description: produk.description,
                   isTicket: produk.category?.is_ticket ?? produk.is_ticket ?? false,
+                  bonusRule: produk.has_bonus === false ||
+                    (produk.bonus_buy_qty != null && produk.bonus_get_qty != null)
+                    ? getBonusRule(produk)
+                    : undefined,
                 });
+                setComplimentary(null);
                 setUnitPrice(String(Number(produk.price)));
                 setOpenProduk(false);
                 setSearchProduk("");
                 setErrors((current) => ({
                   ...current,
                   product: undefined,
+                  complimentary: undefined,
                 }));
               }}
               emptyText={
@@ -220,14 +258,21 @@ export default function CreateDetailInvoice({
           </Field>
 
           <Field>
-            <FieldLabel>Complimentary</FieldLabel>
+            <FieldLabel>Bonus Tiket</FieldLabel>
             <Input
               type="number"
               min={0}
+              max={bonusLimit}
               step={1}
-              value={complimentary}
+              value={complimentaryValue}
+              disabled={bonusLimit === undefined}
               onChange={(event) => {
-                setComplimentary(event.target.value);
+                const value = event.target.value;
+                setComplimentary(
+                  bonusLimit !== undefined && Number(value) > bonusLimit
+                    ? String(bonusLimit)
+                    : value,
+                );
                 setErrors((current) => ({
                   ...current,
                   complimentary: undefined,
@@ -235,6 +280,22 @@ export default function CreateDetailInvoice({
               }}
               placeholder="0"
             />
+            {needsBonusRule && bonusRule === undefined && (
+              bonusLimitError ? (
+                <div className="flex items-center gap-2">
+                  <p role="alert" className="text-sm text-red-500">
+                    Gagal memuat batas Complimentary.
+                  </p>
+                  <Button type="button" variant="outline" size="sm" onClick={retryBonusLimit}>
+                    Coba lagi
+                  </Button>
+                </div>
+              ) : (
+                <p role="status" className="text-sm text-slate-500">
+                  Memuat batas Complimentary...
+                </p>
+              )
+            )}
             {errors.complimentary && (
               <p role="alert" className="text-sm text-red-500">
                 {errors.complimentary}

@@ -1,7 +1,7 @@
 import axios from "axios";
 import { useRef, useState } from "react";
 import { requestSalesRefundUpdate, updateRefund } from "../service/refund-update-service";
-import type { UpdateRefundPayload } from "../types/refund";
+import type { RefundDetail, UpdateRefundPayload } from "../types/refund";
 
 type RefundUpdateErrorResponse = {
   message?: string;
@@ -13,23 +13,22 @@ export function useRefundUpdate(refundId: number) {
   const [error, setError] = useState<string>();
   const submitLock = useRef(false);
 
-  async function submit(action: () => Promise<void>, fallbackMessage: string) {
-    if (submitLock.current) return false;
+  async function submit(action: () => Promise<RefundDetail | void>, fallbackMessage: string) {
+    if (submitLock.current) return;
 
     submitLock.current = true;
     setSubmitting(true);
     setError(undefined);
 
     try {
-      await action();
-      return true;
+      const detail = await action();
+      return { detail: detail || undefined };
     } catch (error) {
       const response = axios.isAxiosError<RefundUpdateErrorResponse>(error) ? error.response?.data : undefined;
       const validationError = Object.values(response?.errors ?? {}).flat()[0];
       const message = validationError || response?.message ||
         (error instanceof Error ? error.message : undefined);
       setError(message || fallbackMessage);
-      return false;
     } finally {
       submitLock.current = false;
       setSubmitting(false);

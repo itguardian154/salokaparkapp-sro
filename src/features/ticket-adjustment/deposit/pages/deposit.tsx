@@ -25,6 +25,7 @@ export default function DepositPage() {
 
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: meta?.from ?? 1 },
     data,
     columns,
     getRowId: (row) => String(row.id),
@@ -96,7 +97,6 @@ export default function DepositPage() {
         <DataTable
           table={table}
           loading={loading}
-          emptyState={error ? null : emptyTitle}
           cellClassName="px-3 py-2"
           containerClassName="max-md:min-w-max"
         />

@@ -5,6 +5,8 @@ export { cn } from "cn";
 export type DateInput = string | number | Date | null | undefined;
 export type CurrencyInput = string | number | null | undefined;
 
+export const onlyDigits = (value: string): string => value.replace(/\D/g, "");
+
 export const formatTanggal = (
   date: DateInput,
   format = "DD-MM-YYYY",

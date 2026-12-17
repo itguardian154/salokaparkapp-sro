@@ -1,28 +1,24 @@
 import { type RowData, type ReactTable } from "@tanstack/react-table";
 import { dataTableFeatures } from "./table-features";
 
-const columnAlignmentClasses = {
-  left: "text-left",
-  center: "text-center",
-  right: "text-right",
-};
-
 interface DataTableProps<TData extends RowData> {
   table: ReactTable<typeof dataTableFeatures, TData>;
   loading?: boolean;
   header?: React.ReactNode;
-  emptyState?: React.ReactNode;
   cellClassName?: string;
   containerClassName?: string;
+  stickyColumnId?: string;
+  getBodyCellClassName?: (columnId: string) => string;
 }
 
 const DataTable = <TData extends RowData>({
   table,
   loading = false,
   header,
-  emptyState = "Saat ini data kosong",
   cellClassName = "",
   containerClassName = "",
+  stickyColumnId,
+  getBodyCellClassName,
 }: DataTableProps<TData>) => {
   const rows = table.getRowModel().rows;
   const columnCount = table.getVisibleLeafColumns().length;
@@ -58,7 +54,6 @@ const DataTable = <TData extends RowData>({
                       contentHeader = contentHeader.subHeaders[0];
                       rowSpan += 1;
                     }
-                    const alignment = contentHeader.column.columnDef.meta?.alignment ?? "center";
 
                     return (
                       <th
@@ -67,11 +62,11 @@ const DataTable = <TData extends RowData>({
                         rowSpan={rowSpan}
                         scope={contentHeader.subHeaders.length ? "colgroup" : "col"}
                         className={`
-                          p-3 align-middle text-xs font-semibold
+                          p-3 text-center align-middle text-xs font-semibold
                           border-x border-gray-200 dark:border-gray-600
                           whitespace-pre-line leading-tight
-                          ${columnAlignmentClasses[alignment]}
                           ${hasGroupedHeaders ? "border-b" : "first:border-l-0 last:border-r-0"}
+                          ${contentHeader.column.id === stickyColumnId ? "sticky left-0 z-10 bg-gray-100 dark:bg-gray-700" : ""}
                         `}
                       >
                         <table.FlexRender header={contentHeader} />
@@ -87,15 +82,15 @@ const DataTable = <TData extends RowData>({
             {loading && (
               <tr>
                 <td colSpan={columnCount} className="p-4 text-center">
-                  <span role="status">Sedang memuat data...</span>
+                  Sedang memuat data...
                 </td>
               </tr>
             )}
 
-            {!loading && rows.length === 0 && emptyState != null && (
+            {!loading && rows.length === 0 && (
               <tr>
                 <td colSpan={columnCount} className="p-4 text-center">
-                  {emptyState}
+                  Saat ini data kosong
                 </td>
               </tr>
             )}
@@ -103,23 +98,20 @@ const DataTable = <TData extends RowData>({
             {!loading &&
               rows.map((row, index) => (
                 <tr key={`${row.id}-${index}`}>
-                  {row.getVisibleCells().map((cell) => {
-                    const { alignment, numeric } = cell.column.columnDef.meta ?? {};
-                    return (
-                      <td
-                        key={cell.id}
-                        className={`
-                          text-sm border border-gray-300 dark:border-gray-600
-                          first:border-l-0 last:border-r-0
-                          ${alignment ? columnAlignmentClasses[alignment] : ""}
-                          ${numeric ? "tabular-nums" : ""}
-                          ${cellClassName}
-                        `}
-                      >
-                        <table.FlexRender cell={cell} />
-                      </td>
-                    );
-                  })}
+                  {row.getVisibleCells().map((cell) => (
+                    <td
+                      key={cell.id}
+                      className={`
+                      text-sm border border-gray-300 dark:border-gray-600
+                      first:border-l-0 last:border-r-0
+                      ${cellClassName}
+                      ${getBodyCellClassName?.(cell.column.parent?.id ?? cell.column.id) ?? ""}
+                      ${cell.column.id === stickyColumnId ? "sticky left-0 z-1 whitespace-nowrap bg-white dark:bg-slate-800" : ""}
+                    `}
+                    >
+                      <table.FlexRender cell={cell} />
+                    </td>
+                  ))}
                 </tr>
               ))}
           </tbody>

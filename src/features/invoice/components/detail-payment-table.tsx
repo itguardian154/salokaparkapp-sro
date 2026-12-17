@@ -12,6 +12,7 @@ type DetailPaymentTableProps = {
   data: InvoicePaymentRow[];
   actionsDisabled?: boolean;
   hideActions?: boolean;
+  hidePaymentType?: boolean;
   onEdit?: (payment: InvoicePaymentRow) => void;
   onDelete?: (payment: InvoicePaymentRow) => void;
 };
@@ -20,6 +21,7 @@ export default function DetailPaymentTable({
   data,
   actionsDisabled = false,
   hideActions = false,
+  hidePaymentType = false,
   onEdit,
   onDelete,
 }: DetailPaymentTableProps) {
@@ -30,16 +32,13 @@ export default function DetailPaymentTable({
       onDelete: onDelete ?? (() => {}),
     });
 
-    return hideActions
-      ? paymentColumns.filter(
-          (column) =>
-            !(
-              "accessorKey" in column &&
-              column.accessorKey === "actions"
-            )
-        )
-      : paymentColumns;
-  }, [actionsDisabled, hideActions, onEdit, onDelete]);
+    return paymentColumns.filter(
+      (column) =>
+        !("accessorKey" in column) ||
+        (!(hideActions && column.accessorKey === "actions") &&
+          !(hidePaymentType && column.accessorKey === "paymentType")),
+    );
+  }, [actionsDisabled, hideActions, hidePaymentType, onEdit, onDelete]);
 
   const table = useTable({
     features: dataTableFeatures,

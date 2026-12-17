@@ -1,8 +1,10 @@
 import DetailSection from "@/components/detail-page/detail-section";
 import { Button } from "@/components/ui/button";
+import { getActivePaymentMethods, getPaymentMethodErrorMessage } from "@/features/konfigurasi/metode/service/payment-method";
+import type { PaymentMethodRecord } from "@/features/konfigurasi/metode/types/payment-method";
 import { formatDateTime } from "@/lib/utils";
 import { Ticket, TicketPlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReservasiItem } from "../../types/reservasi";
 import { useCreateTicketAddition } from "../hooks/use-create-ticket-addition";
 import type { TicketAdditionTransaction } from "../types/ticket-additions";
@@ -26,6 +28,8 @@ export default function TambahTiketOts({
   onSuccess,
 }: TambahTiketOtsProps) {
   const [modalOpen, setModalOpen] = useState(false);
+  const [paymentMethodsResult, setPaymentMethodsResult] = useState<{ methods: PaymentMethodRecord[]; error?: string }>();
+  const [paymentMethodsAttempt, setPaymentMethodsAttempt] = useState(0);
   const { preview, previewing, submitting, requestPreview, clearPreview, submit } =
     useCreateTicketAddition(salesOrderId, async (signal) => {
       setModalOpen(false);
@@ -35,6 +39,38 @@ export default function TambahTiketOts({
   const hasNoTicketItems = items?.every((item) => item.is_ticket === false) === true;
   const rows = Array.isArray(transactions) ? transactions : [];
   const historyAvailable = Array.isArray(transactions) || (ticketAdditionTotal != null && Number(ticketAdditionTotal) === 0);
+
+  useEffect(() => {
+    if (!modalOpen || hasNoTicketItems) return;
+    const controller = new AbortController();
+
+    async function loadMethods() {
+      try {
+        const methods = await getActivePaymentMethods(controller.signal);
+        if (!controller.signal.aborted) setPaymentMethodsResult({ methods });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setPaymentMethodsResult({
+            methods: [],
+            error: getPaymentMethodErrorMessage(error, "Gagal memuat metode pembayaran."),
+          });
+        }
+      }
+    }
+
+    void loadMethods();
+    return () => controller.abort();
+  }, [modalOpen, hasNoTicketItems, paymentMethodsAttempt]);
+
+  function openModal() {
+    setPaymentMethodsResult(undefined);
+    setModalOpen(true);
+  }
+
+  function reloadPaymentMethods() {
+    setPaymentMethodsResult(undefined);
+    setPaymentMethodsAttempt((attempt) => attempt + 1);
+  }
 
   function closeModal() {
     clearPreview();
@@ -53,7 +89,7 @@ export default function TambahTiketOts({
           variant="success"
           size="lg"
           className="gap-2 max-sm:text-xs"
-          onClick={() => setModalOpen(true)}
+          onClick={openModal}
           disabled={hasNoTicketItems || previewing || submitting}
         >
           <TicketPlus size={16} aria-hidden="true" />
@@ -97,6 +133,11 @@ export default function TambahTiketOts({
 
       {modalOpen && !hasNoTicketItems && (
         <TambahTiketOtsModal
+          salesOrderId={salesOrderId}
+          paymentMethods={paymentMethodsResult?.methods ?? []}
+          paymentMethodsLoading={!paymentMethodsResult}
+          paymentMethodsError={paymentMethodsResult?.error}
+          onReloadPaymentMethods={reloadPaymentMethods}
           product={product}
           showPrice={showPrice}
           preview={preview}

@@ -21,7 +21,11 @@ export function getMasterAkunBankColumns(
     {
       id: "number",
       header: () => <div className="text-center">#</div>,
-      cell: ({ row }) => <div className="lg:text-center">{row.index + 1}</div>,
+      cell: ({ row, table }) => (
+        <div className="lg:text-center">
+          {row.index + (table.options.meta?.firstRowNumber || 1)}
+        </div>
+      ),
       enableHiding: false,
     },
     {

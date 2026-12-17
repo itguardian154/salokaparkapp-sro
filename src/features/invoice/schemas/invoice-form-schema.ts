@@ -103,9 +103,13 @@ export type InvoiceFormValidationField = keyof z.infer<
 export const invoicePaymentFormSchema = z
   .object({
     proofFiles: z.array(z.instanceof(File)),
+    hasExistingProof: z.boolean(),
+    paymentMethodType: z.string(),
+    depositNumber: z.string(),
     accountHolderName: z.string(),
     paymentDate: z.date({ required_error: "Tanggal bayar wajib diisi" }),
     paymentMethod: z.string().trim().min(1, "Metode bayar wajib dipilih"),
+    paymentMethodId: z.number().int().positive().optional(),
     fromBank: z.string(),
     toBank: z.string(),
     amount: z
@@ -116,13 +120,25 @@ export const invoicePaymentFormSchema = z
       ),
   })
   .superRefine((payment, context) => {
-    const isCash = ["tunai", "cash"].includes(
-      payment.paymentMethod.trim().toLowerCase(),
-    );
+    if (payment.paymentMethodId === undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["paymentMethod"],
+        message: "Silakan pilih metode bayar dari daftar.",
+      });
+    }
 
-    if (isCash) return;
+    if (payment.paymentMethodType === "deposit" && !payment.depositNumber.trim()) {
+      context.addIssue({
+        code: "custom",
+        path: ["depositNumber"],
+        message: "Nomor SO / Group Deposit wajib diisi",
+      });
+    }
 
-    if (payment.proofFiles.length === 0) {
+    if (payment.paymentMethodType !== "transfer") return;
+
+    if (payment.proofFiles.length === 0 && !payment.hasExistingProof) {
       context.addIssue({
         code: "custom",
         path: ["proofFiles"],

@@ -13,7 +13,6 @@ import {
     FaUndo,
 } from "react-icons/fa";
 import { MdWorkHistory } from "react-icons/md";
-import { FaCheck } from "react-icons/fa6";
 
 import {
     Building2Icon,
@@ -21,7 +20,9 @@ import {
     ClipboardList,
     HandCoins,
     Printer,
+    RefreshCw,
     Send,
+    Signature,
     Ticket,
     TicketPlus,
     TriangleAlertIcon,
@@ -303,7 +304,7 @@ const DetailReservasi = () => {
             if (!controller.signal.aborted) {
                 setSettlementRefresh({ reservationId, loading: false });
                 toast.add({
-                    title: "Pembayaran tersimpan, tetapi detail belum berhasil dimuat ulang.",
+                    title: "Detail pembayaran belum berhasil dimuat ulang.",
                     type: "warning",
                 });
             }
@@ -329,6 +330,19 @@ const DetailReservasi = () => {
 
     const actions: DetailAction[] = [];
 
+    if (canBackToDraft) {
+        actions.push({
+            id: "back-to-draft",
+            label: processingApproval === "back-to-draft" ? "Memproses..." : "Back to Draft",
+            icon: <FaUndo size={15} />,
+            variant: "warning",
+            mobileColor: "bg-amber-500",
+            position: "left",
+            disabled: processingApproval !== null,
+            onClick: () => setOpenBackToDraft(true),
+        });
+    }
+
     if (canSubmit) {
         actions.push({
             id: "submit",
@@ -336,32 +350,10 @@ const DetailReservasi = () => {
             icon: <Send size={15} />,
             variant: "blue",
             mobileColor: "bg-blue-600",
+            position: canApprove ? "left" : "right",
             disabled: processingApproval !== null,
             onClick: () => void handleApprovalAction("submit"),
         });
-    }
-
-    if (canApprove) {
-        actions.push(
-            {
-                id: "approve",
-                label: processingApproval === "approve" ? "Memproses..." : "Approve",
-                icon: <FaCheck size={15} />,
-                variant: "success",
-                mobileColor: "bg-emerald-600",
-                disabled: processingApproval !== null,
-                onClick: () => void handleApprovalAction("approve"),
-            },
-            {
-                id: "reject",
-                label: processingApproval === "reject" ? "Memproses..." : "Reject",
-                icon: <FaTimes size={15} />,
-                variant: "destructive",
-                mobileColor: "bg-red-600",
-                disabled: processingApproval !== null,
-                onClick: () => void handleApprovalAction("reject"),
-            },
-        );
     }
 
     if (canAccept) {
@@ -371,22 +363,9 @@ const DetailReservasi = () => {
             icon: <FaCheckCircle size={15} />,
             variant: "accept",
             mobileColor: "bg-teal-600",
-            position: "right",
+            position: canApprove ? "left" : "right",
             disabled: processingApproval !== null,
             onClick: () => void handleApprovalAction("accept"),
-        });
-    }
-
-    if (canBackToDraft) {
-        actions.push({
-            id: "back-to-draft",
-            label: processingApproval === "back-to-draft" ? "Memproses..." : "Back to Draft",
-            icon: <FaUndo size={15} />,
-            variant: "back",
-            mobileColor: "bg-gray-500",
-            position: "right",
-            disabled: processingApproval !== null,
-            onClick: () => setOpenBackToDraft(true),
         });
     }
 
@@ -401,6 +380,34 @@ const DetailReservasi = () => {
             // TODO: Download
         },
     });
+
+    if (canApprove) {
+        // The mobile footer shows the first four actions, from left to right.
+        actions.splice(
+            2,
+            0,
+            {
+                id: "reject",
+                label: processingApproval === "reject" ? "Memproses..." : "Reject",
+                icon: <FaTimes size={15} />,
+                variant: "destructive",
+                mobileColor: "bg-red-500",
+                position: "right",
+                disabled: processingApproval !== null,
+                onClick: () => void handleApprovalAction("reject"),
+            },
+            {
+                id: "approve",
+                label: processingApproval === "approve" ? "Memproses..." : "Approve",
+                icon: <Signature size={15} aria-hidden="true" />,
+                variant: "success",
+                mobileColor: "bg-emerald-600",
+                position: "right",
+                disabled: processingApproval !== null,
+                onClick: () => void handleApprovalAction("approve"),
+            },
+        );
+    }
 
     // ==============================
     // LOADING
@@ -618,6 +625,7 @@ const DetailReservasi = () => {
                                             else setSettlementReservationId(reservationId);
                                         }}
                                     >
+                                        {paymentRefresh ? <RefreshCw aria-hidden="true" /> : <HandCoins aria-hidden="true" />}
                                         {paymentRefresh ? "Muat Ulang Pembayaran" : "Pelunasan"}
                                     </Button>
                                 )}

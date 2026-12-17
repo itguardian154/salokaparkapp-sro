@@ -153,7 +153,7 @@ const CreateRoleAkses = ({
             onClick={handleClose}
             disabled={submitting}
           >
-            Batal
+            Cancel
           </Button>
 
           <Button

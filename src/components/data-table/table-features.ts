@@ -7,10 +7,7 @@ import {
 } from "@tanstack/react-table";
 
 export const dataTableFeatures = tableFeatures({
-  columnMeta: metaHelper<{
-    alignment?: "left" | "center" | "right";
-    numeric?: boolean;
-  }>(),
+  tableMeta: metaHelper<{ firstRowNumber?: number | null }>(),
   columnVisibilityFeature,
   rowPaginationFeature,
   paginatedRowModel: createPaginatedRowModel(),

@@ -8,11 +8,10 @@ export type TicketAdditionTransaction = {
 
 export type TicketAdditionPayment = {
   payment_date: string;
-  payment_type: string;
+  payment_method_id: number;
   payment_method: string;
   amount: number;
 };
-
 
 export type CreateTicketAdditionPayload = {
   quantity: number;

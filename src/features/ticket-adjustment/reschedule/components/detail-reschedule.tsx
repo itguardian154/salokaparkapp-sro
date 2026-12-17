@@ -6,9 +6,9 @@ import { formatDateTime, formatTanggal } from "@/lib/utils";
 import { CalendarClock, CalendarDays, Ticket } from "lucide-react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import TicketAdjustmentApprovalFooter from "../../components/ticket-adjustment-approval-footer";
 import { useErrorToast } from "../../hooks/use-error-toast";
 import { useTicketAdjustmentDetail } from "../../hooks/use-ticket-adjustment-detail";
-import ApproveReschedule from "./approve-reschedule";
 import { getRescheduleDetail } from "../service/reschedule-service";
 
 const statusLabels: Record<string, string> = {
@@ -156,8 +156,9 @@ export default function RescheduleDetailPage() {
       }
       footer={
         detail?.status === "waiting_for_reschedule" && (
-          <ApproveReschedule
+          <TicketAdjustmentApprovalFooter
             key={detail.id}
+            document="TicketRescheduleRequest"
             id={detail.id}
             referenceNumber={detail.reschedule_number}
             onRefresh={retry}

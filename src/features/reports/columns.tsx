@@ -2,50 +2,16 @@ import type { dataTableFeatures } from "@/components/data-table/table-features";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { ReportsRecord } from "./types/reports";
 import { Badge } from "@/components/ui/badge";
-import { formatRupiah } from "@/lib/utils";
-import { FaBox } from "react-icons/fa6";
+import { formatRupiah, formatTanggal } from "@/lib/utils";
+import ProductDetails from "./components/product-details";
+import { formatPaymentField, paymentFields } from "./payment-details";
+import { MdCategory, MdFlight, MdGroups, MdPayments } from "react-icons/md";
 
-function renderProductDetails(report: ReportsRecord) {
-  const hasProduct = report.nama_produk != null || report.qty != null
-    || report.harga != null || report.total_harga != null;
-  const products = report.products ?? (hasProduct ? [report] : []);
-
-  if (products.length === 0) return "-";
-
-  return (
-    <ol className="grid gap-1.5 whitespace-normal md:min-w-56">
-      {products.map((product, index) => (
-        <li key={index} className="rounded-md border border-slate-200 px-2 py-1.5 dark:border-slate-700">
-          <div className="flex items-start gap-1.5 text-xs">
-            <FaBox className="mt-0.5 size-3 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
-            <span className="min-w-0 flex-1 font-semibold wrap-break-word">
-              {product.nama_produk ?? "-"}
-            </span>
-            <span className="shrink-0 rounded-full bg-slate-100 px-1.5 text-[10px] text-slate-600 dark:bg-slate-700 dark:text-slate-200">
-              Item {index + 1}
-            </span>
-          </div>
-          <dl className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1 text-[10px] leading-tight">
-            <div className="grow">
-              <dt className="text-slate-500 dark:text-slate-400">Qty</dt>
-              <dd className="font-semibold">{product.qty ?? "-"}</dd>
-            </div>
-            <div className="grow">
-              <dt className="text-slate-500 dark:text-slate-400">Harga Satuan</dt>
-              <dd className="whitespace-nowrap font-semibold">{product.harga == null ? "-" : formatRupiah(product.harga)}</dd>
-            </div>
-            <div className="grow">
-              <dt className="text-slate-500 dark:text-slate-400">Subtotal</dt>
-              <dd className="whitespace-nowrap font-semibold">{product.total_harga == null ? "-" : formatRupiah(product.total_harga)}</dd>
-            </div>
-          </dl>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-export function getReportColumns(): ColumnDef<typeof dataTableFeatures, ReportsRecord, unknown>[] {
+export function getReportColumns(): ColumnDef<
+  typeof dataTableFeatures,
+  ReportsRecord,
+  unknown
+>[] {
   return [
     {
       id: "no",
@@ -56,14 +22,34 @@ export function getReportColumns(): ColumnDef<typeof dataTableFeatures, ReportsR
       accessorKey: "invoice_id",
       header: "Nomor",
       cell: ({ row }) => (
-        <div
-          className="font-mono text-md font-semibold tracking-tight text-blue-600 dark:text-blue-500 hover:underline cursor-pointer"
-        >
+        <div className="font-mono text-md font-semibold tracking-tight text-blue-600 dark:text-blue-500 hover:underline">
           {row.original.invoice_id}
         </div>
       ),
     },
-     {
+    {
+      accessorKey: "tanggal_invoice",
+      header: "Tanggal Invoice",
+      cell: ({ row }) => {
+        return (
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            {formatTanggal(row.original.tanggal_invoice ?? "-")}
+          </span>
+        );
+      },
+    },
+    {
+      accessorKey: "tanggal_kedatangan",
+      header: "Tanggal Kedatangan",
+      cell: ({ row }) => {
+        return (
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            {formatTanggal(row.original.tanggal_kedatangan ?? "-")}
+          </span>
+        );
+      },
+    },
+    {
       accessorKey: "sales_name",
       header: "Sales",
       cell: ({ row }) => {
@@ -74,22 +60,30 @@ export function getReportColumns(): ColumnDef<typeof dataTableFeatures, ReportsR
         );
       },
     },
-   {
-  accessorKey: "segment_name",
-  header: "Segment",
-  cell: ({ row }) => {
-    return (
-      <div className="flex items-center gap-2 whitespace-nowrap">
-        <FaBox className="h-3 w-3 text-slate-400" />
-          {row.original.segment_name ?? "-"}
-      </div>
-    );
-  },
-},
+    {
+      accessorKey: "segment_name",
+      header: "Segmen",
+      cell: ({ row }) => {
+        return (
+          <Badge variant="success" className="gap-1">
+            <MdCategory />
+            {row.original.segment_name ?? "-"}
+          </Badge>
+        );
+      },
+    },
     {
       id: "travel",
-      header: "Travel",
-       columns: [
+      header: () => (
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <MdFlight
+            aria-hidden="true"
+            className="size-4 shrink-0"
+          />
+          Travel
+        </span>
+      ),
+      columns: [
         {
           accessorKey: "travel_name",
           header: "Nama Travel ",
@@ -102,15 +96,25 @@ export function getReportColumns(): ColumnDef<typeof dataTableFeatures, ReportsR
         {
           accessorKey: "travel_location",
           header: "Provinsi/Kota",
-          cell: ({ row }) =>  (
-            <div className="whitespace-nowrap">{row.original.travel_location ?? "-"}</div>
+          cell: ({ row }) => (
+            <div className="whitespace-nowrap">
+              {row.original.travel_location ?? "-"}
+            </div>
           ),
         },
       ],
     },
     {
       id: "customer",
-      header: "Group",
+      header: () => (
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <MdGroups
+            aria-hidden="true"
+            className="size-4 shrink-0"
+          />
+          Group
+        </span>
+      ),
       columns: [
         {
           accessorKey: "customer_name",
@@ -121,27 +125,33 @@ export function getReportColumns(): ColumnDef<typeof dataTableFeatures, ReportsR
             </div>
           ),
         },
-         {
+        {
           accessorKey: "customer_segment",
-          header: "Segment",
+          header: "Segmen",
+
           cell: ({ row }) => (
-            <div className="whitespace-nowrap">
+            <Badge variant="blue" className="gap-1">
+              <MdCategory />
               {row.original.customer_segment ?? "-"}
-            </div>
+            </Badge>
           ),
         },
         {
           accessorKey: "customer_location",
           header: "Provinsi/Kota",
-          cell: ({ row }) =>  (
-            <div className="whitespace-nowrap">{row.original.customer_location ?? "-"}</div>
+          cell: ({ row }) => (
+            <div className="whitespace-nowrap">
+              {row.original.customer_location ?? "-"}
+            </div>
           ),
         },
         {
           accessorKey: "customer_pic",
           header: "Nama PIC",
           cell: ({ row }) => (
-            <div className="whitespace-nowrap">{row.original.customer_pic ?? "-"}</div>
+            <div className="whitespace-nowrap">
+              {row.original.customer_pic ?? "-"}
+            </div>
           ),
         },
         {
@@ -155,16 +165,13 @@ export function getReportColumns(): ColumnDef<typeof dataTableFeatures, ReportsR
         },
       ],
     },
+
     {
-      accessorKey: "tanggal_kedatangan",
-      header: "Tanggal Kedatangan",
-      cell: ({ row }) => {
-        return (
-          <div className="whitespace-nowrap">
-            <span>{row.original.tanggal_kedatangan ?? "-"}</span>
-          </div>
-        );
-      },
+      id: "products",
+      header: "Details Pesanan",
+      cell: ({ row }) => (
+        <ProductDetails key={row.original.id} report={row.original} />
+      ),
     },
     {
       accessorKey: "total_invoice",
@@ -180,24 +187,24 @@ export function getReportColumns(): ColumnDef<typeof dataTableFeatures, ReportsR
     {
       accessorKey: "sudah_bayar",
       header: "Sudah Bayar",
-      cell: ({ row }) => {  
+      cell: ({ row }) => {
         return (
           <div className="whitespace-nowrap">
             <span>{formatRupiah(row.original.sudah_bayar ?? "-")}</span>
           </div>
         );
-      }
+      },
     },
     {
       accessorKey: "sisa_bayar",
       header: "Sisa Bayar",
-      cell: ({ row }) => {  
+      cell: ({ row }) => {
         return (
           <div className="whitespace-nowrap">
             <span>{formatRupiah(row.original.sisa_bayar ?? "-")}</span>
           </div>
         );
-      }
+      },
     },
     {
       accessorKey: "status_pembayaran",
@@ -218,9 +225,34 @@ export function getReportColumns(): ColumnDef<typeof dataTableFeatures, ReportsR
       },
     },
     {
-      id: "products",
-      header: "Items / Product Details",
-      cell: ({ row }) => renderProductDetails(row.original),
+      id: "payment_details",
+      header: () => (
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <MdPayments
+            aria-hidden="true"
+            className="size-4 shrink-0"
+          />
+          Detail Pembayaran
+        </span>
+      ),
+      columns: paymentFields.map(([field, header]) => ({
+        id: `payment_${field}`,
+        header,
+        cell: ({ row }) => {
+          const payments = row.original.payments;
+          if (!payments?.length) return <div className="text-center">-</div>;
+
+          return (
+            <ul className="divide-y divide-slate-200 whitespace-nowrap text-center dark:divide-slate-700">
+              {payments.map((payment, index) => (
+                <li key={index} className="py-1 leading-5">
+                  {formatPaymentField(payment, field)}
+                </li>
+              ))}
+            </ul>
+          );
+        },
+      })),
     },
   ];
 }

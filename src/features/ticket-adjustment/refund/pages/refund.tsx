@@ -79,6 +79,7 @@ export default function RefundPage() {
 
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: response?.meta?.from },
     data,
     columns: refundColumns,
     getRowId: (row) => String(row.id),

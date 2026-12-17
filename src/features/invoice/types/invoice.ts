@@ -70,7 +70,7 @@ export type InvoiceDetailItem = {
   product_name: string;
   product_description: string | null;
   quantity: string | number;
-  bonus_quantity: string | number;
+  bonus_quantity?: string | number | null;
   unit_price: string | number;
   is_ticket?: boolean | null;
   discount_amount: string | number;
@@ -78,12 +78,12 @@ export type InvoiceDetailItem = {
   booking_type: string | null;
 };
 
-type InvoicePaymentAccount = {
-  id: number | string;
-  name?: string | null;
-  type?: string | null;
-  account_number?: string | null;
-  is_active?: boolean;
+export type InvoicePaymentMethod = {
+  id: number;
+  name: string;
+  type: string;
+  account_number: string | null;
+  is_active: boolean;
 };
 
 export type InvoicePayment = {
@@ -91,11 +91,11 @@ export type InvoicePayment = {
   payment_id?: number | string;
   payment_date?: string | null;
   payment_type?: string | null;
-  payment_method?: string | InvoicePaymentAccount | null;
-  account_holder_name?: string | InvoicePaymentAccount | null;
+  payment_method?: string | null;
+  account_holder_name?: string | null;
   deposit_number?: string | null;
-  from_bank?: string | InvoicePaymentAccount | null;
-  to_bank?: string | InvoicePaymentAccount | null;
+  from_bank?: string |  null;
+  to_bank?: string | null;
   amount?: string | number | null;
   notes?: string | null;
   proof_of_payment: string | null;
@@ -104,23 +104,9 @@ export type InvoicePayment = {
   pending?: boolean;
 };
 
-export type ArrivalDaySettlementPayload = {
-  payment_date: string;
-  payment_type: "bukti_bayar" | "surat_keterangan";
-  amount: number;
-  payment_method_id: number;
-  deposit_number: string | null;
-  account_holder_name: string | null;
-  from_bank: string | null;
-  notes: string | null;
-};
-
-export type InvoiceSettlementPaymentMethod = {
-  id: number;
-  name: string;
-  type?: string | null;
-  account_number?: string | null;
-  is_active?: boolean;
+export type InvoiceDetailPayment = Omit<InvoicePayment, "payment_method"> & {
+  payment_method_id?: number | null;
+  payment_method?: InvoicePaymentMethod | string | null;
 };
 
 export type PaymentAttachment = {
@@ -133,10 +119,13 @@ export type InvoicePaymentRow = {
   id: string;
   serverId?: number | string;
   paymentDate: string | Date | null;
-  paymentType: string;
+  isGuaranteeLetter?: boolean;
+  paymentType?: string;
   paymentTypeValue?: string;
-  uploadType: "bukti_bayar" | "surat_keterangan";
+  uploadType?: "bukti_bayar" | "surat_keterangan";
   paymentMethod: string;
+  paymentMethodId?: number;
+  paymentMethodDetails?: InvoicePaymentMethod;
   accountHolderName: string;
   depositNumber: string;
   fromBank: string;
@@ -173,9 +162,10 @@ export type InvoiceApprovalRecord = {
 };
 
 export type InvoicePaymentForm = {
+  paymentMethodType?: string;
   paymentDate: Date | undefined;
-  paymentType: string;
   paymentMethod: string;
+  paymentMethodId?: number;
   accountHolderName: string;
   depositNumber: string;
   fromBank: string;
@@ -265,7 +255,11 @@ export type InvoiceDetail = {
   partner_branch_contact_person?: string | null;
 };
 
-export type InvoiceDetailResponse = { data: InvoiceDetail };
+export type InvoiceDetailData = Omit<InvoiceDetail, "payments"> & {
+  payments?: InvoiceDetailPayment[];
+};
+
+export type InvoiceDetailResponse = { data: InvoiceDetailData };
 
 
 export type ReservasiInvoiceDetail = {

@@ -2,6 +2,7 @@ export type KategoriProdukRecord = {
   id: number;
   name: string;
   is_active: boolean;
+  is_ticket?: boolean;
   is_food_beverage?: boolean;
   is_retail_merchandise?: boolean;
   created_at: string;

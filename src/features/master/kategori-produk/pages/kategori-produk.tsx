@@ -95,6 +95,7 @@ export default function MasterKategoriProdukPage() {
 
   const table = useTable({
     features: dataTableFeatures,
+    meta: { firstRowNumber: fromPage },
     data: dataMasterKategoriProduk,
     columns,
     state: {

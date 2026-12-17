@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import TicketAdjustmentApprovalFooter from "../../components/ticket-adjustment-approval-footer";
 import { useErrorToast } from "../../hooks/use-error-toast";
 import { useTicketAdjustmentDetail } from "../../hooks/use-ticket-adjustment-detail";
 import { getDepositDetail } from "../service/deposit-service";
@@ -299,7 +300,7 @@ function DepositRecordList({
 export default function DepositDetailPage() {
   const navigate = useNavigate();
 
-  const { detail, error } =
+  const { detail, error, retry } =
     useTicketAdjustmentDetail(
       getDepositDetail,
       "Deposit tidak ditemukan.",
@@ -330,6 +331,15 @@ export default function DepositDetailPage() {
       onClose={() =>
         navigate("/ticket-adjustment/deposit")
       }
+      footer={detail && (
+        <TicketAdjustmentApprovalFooter
+          key={detail.id}
+          document="Deposit"
+          id={detail.id}
+          referenceNumber={detail.deposit_number}
+          onRefresh={retry}
+        />
+      )}
     >
       {/* LOADING START */}
       {!detail && !error && (

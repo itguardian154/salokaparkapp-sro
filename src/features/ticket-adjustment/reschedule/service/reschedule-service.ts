@@ -1,5 +1,4 @@
 import API_URLS from "@/config/env";
-import { getAuthEmployeeId } from "@/features/auth/utils/auth-storage";
 import axios from "axios";
 import type {
   RescheduleDetail,
@@ -59,51 +58,4 @@ export async function getRescheduleDetail(id: string, signal: AbortSignal): Prom
   }
 
   return { ...detail, tickets: Array.isArray(detail.tickets) ? detail.tickets : [] };
-}
-
-type RescheduleApprovalResponse = {
-  success: boolean;
-  can_approve?: boolean;
-  message?: string;
-};
-
-async function postRescheduleApproval(
-  endpoint: "can-approve" | "approve",
-  id: RescheduleDetail["id"],
-  signal?: AbortSignal,
-): Promise<RescheduleApprovalResponse> {
-  const requestId = Number(id);
-  if (!Number.isSafeInteger(requestId) || requestId <= 0) {
-    throw new Error("ID pengajuan reschedule tidak valid.");
-  }
-
-  const headers = getAuthHeaders();
-  try {
-    const { data } = await axios.post<RescheduleApprovalResponse>(
-      `${API_URLS.sro}approval/${endpoint}`,
-      {
-        model: "TicketRescheduleRequest",
-        form: "TicketRescheduleRequest",
-        id: requestId,
-        uid: getAuthEmployeeId(),
-      },
-      { headers, signal },
-    );
-    if (!data?.success) throw new Error(data?.message || "Proses approval reschedule gagal.");
-    return data;
-  } catch (error) {
-    if (axios.isAxiosError<RescheduleApprovalResponse>(error) && error.response?.data?.message) {
-      throw new Error(error.response.data.message);
-    }
-    throw error;
-  }
-}
-
-export async function canApproveReschedule(id: RescheduleDetail["id"], signal?: AbortSignal): Promise<boolean> {
-  const result = await postRescheduleApproval("can-approve", id, signal);
-  return result.can_approve === true;
-}
-
-export function approveReschedule(id: RescheduleDetail["id"]) {
-  return postRescheduleApproval("approve", id);
 }

@@ -129,7 +129,7 @@ const MobileDataCard = <TData extends RowData>({
                       String(title)
                     )
                   ) : (
-                    `Data ${titleLabel} ${row.index + 1}`
+                    `Data ${titleLabel} ${row.index + (table.options.meta?.firstRowNumber || 1)}`
                   )}
                 </h3>
               </div>

@@ -9,9 +9,12 @@ import type {
   CreateReservasi,
   FoodServingType,
   ReservasiDetailEO,
+  ArrivalDaySettlementPayload,
 } from "../types/reservasi";
 import { getServingAllocations, IR_DEPARTMENT_ID, isValidServingId } from "../event-order/utils/ir-serving-locations";
 import { formatEventOrderDescription } from "../utils/reservasi";
+
+export { getActivePaymentMethods as getReservasiSettlementPaymentMethods } from "@/features/konfigurasi/metode/service/payment-method";
 
 const reservasiUrl = `${API_URLS.sro}sales-orders`;
 
@@ -27,6 +30,20 @@ const getAuthHeaders = () => {
     Accept: "application/json",
   };
 };
+
+export async function createArrivalDaySettlement(
+  invoiceId: number,
+  payload: ArrivalDaySettlementPayload,
+): Promise<void> {
+  const { data } = await axios.post<{ success?: boolean; message?: string }>(
+    `${API_URLS.sro}invoices/${invoiceId}/arrival-day-settlements`,
+    payload,
+    { headers: getAuthHeaders() },
+  );
+  if (data?.success === false) {
+    throw new Error(data.message || "Pelunasan gagal disimpan.");
+  }
+}
 
 export async function getFoodServingTypes(signal?: AbortSignal): Promise<FoodServingType[]> {
   const options: FoodServingType[] = [];

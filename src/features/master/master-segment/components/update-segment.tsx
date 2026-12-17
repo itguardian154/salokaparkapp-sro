@@ -429,7 +429,7 @@ const UpdateMasterSegment = ({
             onClick={onClose}
             disabled={submitting}
           >
-            Batal
+            Cancel
           </Button>
 
           <Button
@@ -446,7 +446,7 @@ const UpdateMasterSegment = ({
     >
       <div className="max-h-[70vh] space-y-6 overflow-y-auto pr-1">
         {/* INFORMASI SEGMENT */}
-        <AppModal.Section title="Informasi Segment" icon={<Layers size={18} />}>
+        <AppModal.Section title="Informasi Segmen" icon={<Layers size={18} />}>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
             <Field>
               <FieldLabel>Nama Segmen <span className="text-xs text-red-500">*</span></FieldLabel>

@@ -54,5 +54,7 @@ export function useTicketAdjustmentDetail<T>(
     error: validId ? failure?.error : notFoundMessage,
     canRetry: Boolean(failure && !failure.notFound),
     retry: () => setAttempt((current) => current + 1),
+    replaceDetail: (detail: T) => setResult((current) =>
+      current?.request === request ? { request, detail } : current),
   };
 }
