@@ -17,20 +17,20 @@ import { FaSave } from "react-icons/fa";
 import { FaPlus, FaUpload } from "react-icons/fa6";
 import type { InvoicePaymentForm } from "../types/invoice";
 import SearchablePopover from "@/components/searchable-popover";
-import useMasterAkunBank from "@/features/master/master-bank/hooks/use-akun-bank";
 import PaymentInformation from "./payment-information";
 import { invoicePaymentFormSchema } from "../schemas/invoice-form-schema";
 import usePaymentMethods from "@/features/konfigurasi/metode/hooks/use-payment-methods";
 
-type UploadType = "surat_keterangan" | "bukti_bayar" | "";
-
 type CreatePaymentModalProps = {
   open: boolean;
   onClose: () => void;
-  onSave: (payment: InvoicePaymentForm, uploadType: UploadType) => void;
-  onSaveSuratKeterangan?: (files: File[]) => void;
+  onSave: (payment: InvoicePaymentForm) => void;
+  onSaveSuratKeterangan?: (
+    files: File[],
+    method: Pick<InvoicePaymentForm, "paymentMethod" | "paymentMethodId">,
+  ) => void;
   initialValue: InvoicePaymentForm;
-  initialUploadType: UploadType;
+  hasExistingProof: boolean;
   initialAttachmentNames?: string[];
   isEditing?: boolean;
   hasPendingPayment: boolean;
@@ -138,7 +138,6 @@ function UploadField({
 
 const createEmptyPaymentForm = (): InvoicePaymentForm => ({
   paymentDate: undefined,
-  paymentType: "",
   paymentMethod: "",
   accountHolderName: "",
   depositNumber: "",
@@ -155,7 +154,7 @@ export default function CreatePaymentModal({
   onSave,
   onSaveSuratKeterangan,
   initialValue,
-  initialUploadType,
+  hasExistingProof,
   initialAttachmentNames = [],
   isEditing = false,
   hasPendingPayment,
@@ -163,7 +162,7 @@ export default function CreatePaymentModal({
   paidAmount,
   remainingAmount,
 }: CreatePaymentModalProps) {
-  // Get Payment Method
+  // Get Payment Method start
   const [paymentMethodPopoverOpen, setPaymentMethodPopoverOpen] =
     useState(false);
 
@@ -175,30 +174,28 @@ export default function CreatePaymentModal({
     changeFilters: changePaymentMethodFilters,
   } = usePaymentMethods();
 
-  const [bankAccountPopoverOpen, setBankAccountPopoverOpen] = useState(false);
-
   const [value, setValue] = useState<InvoicePaymentForm>(
     createEmptyPaymentForm,
   );
 
-  const [uploadType, setUploadType] = useState<UploadType>("bukti_bayar");
-
-  const { dataMasterAkunBank, loadingData, error, searchData, setSearchData } =
-    useMasterAkunBank({
-      enabled:
-        open &&
-        uploadType === "bukti_bayar" &&
-        value.paymentMethod === "transfer",
-      allPages: true,
-    });
-  const bankAccountOptions = Array.from(
-    new Set(
-      dataMasterAkunBank.map(
-        ({ bank_name, account_number, account_name }) =>
-          `${bank_name} - ${account_number} - ${account_name}`,
-      ),
-    ),
+  const matchingMethod = paymentMethods.find(
+    (method) =>
+      value.paymentMethodId !== undefined
+        ? method.id === value.paymentMethodId
+        : method.name === value.paymentMethod,
   );
+  const savedMethod = value.paymentMethod.trim().toLowerCase();
+  const paymentMethodType =
+    value.paymentMethodType ??
+    matchingMethod?.type ??
+    (/^transfer\b/.test(savedMethod) ? "transfer" : savedMethod);
+  const isGuaranteeLetter = paymentMethodType === "guarantee_letter";
+  const isTransfer = paymentMethodType === "transfer";
+  const isDeposit = paymentMethodType === "deposit";
+
+  const destinationAccount = isTransfer
+    ? value.toBank || matchingMethod?.account_number || ""
+    : "";
 
   const [suratKeteranganFiles, setSuratKeteranganFiles] = useState<File[]>([]);
 
@@ -208,7 +205,6 @@ export default function CreatePaymentModal({
 
   useEffect(() => {
     if (open) {
-      setUploadType(initialUploadType || "bukti_bayar");
       setSuratKeteranganFiles([]);
       setValidationErrors({});
 
@@ -217,7 +213,7 @@ export default function CreatePaymentModal({
         paymentMethod: initialValue.paymentMethod,
       });
     }
-  }, [hasPendingPayment, initialUploadType, initialValue, open]);
+  }, [hasPendingPayment, initialValue, open]);
 
   const updateValue = (updates: Partial<InvoicePaymentForm>) => {
     setValue((current) => ({
@@ -226,27 +222,17 @@ export default function CreatePaymentModal({
     }));
   };
 
-  const handleUploadTypeChange = (type: string | null) => {
-    if (type === null) return;
-
-    setUploadType(type as UploadType);
-    setValidationErrors({});
-  };
-
   const handleSave = () => {
-    // Validasi pilihan upload
-    if (!uploadType) {
-      setValidationErrors({
-        uploadType: "Silakan pilih tipe pembayaran terlebih dahulu.",
-      });
-      return;
-    }
-
-    // Jika memilih Surat Keterangan
-    if (uploadType === "surat_keterangan") {
+    const payment = {
+      ...value,
+      paymentMethodId: value.paymentMethodId ?? matchingMethod?.id,
+      paymentMethodType,
+      toBank: destinationAccount,
+    };
+    if (isGuaranteeLetter) {
       if (suratKeteranganFiles.length === 0) {
         if (initialAttachmentNames.length > 0 && onSaveSuratKeterangan) {
-          onSaveSuratKeterangan([]);
+          onSaveSuratKeterangan([], payment);
           onClose();
           return;
         }
@@ -262,13 +248,13 @@ export default function CreatePaymentModal({
           const extension = file.name.split(".").pop()?.toLowerCase();
           return (
             file.size > 10 * 1024 * 1024 ||
-            !["jpg", "jpeg", "png", "webp", "pdf"].includes(extension ?? "")
+            !["jpg", "jpeg", "png", "pdf"].includes(extension ?? "")
           );
         })
       ) {
         setValidationErrors({
           suratKeteranganFiles:
-            "Maksimal 20 file berformat JPG, JPEG, PNG, WEBP, atau PDF dengan ukuran maksimal 10 MB per file.",
+            "Maksimal 20 file berformat JPG, JPEG, PNG, atau PDF dengan ukuran maksimal 10 MB per file.",
         });
         return;
       }
@@ -281,14 +267,17 @@ export default function CreatePaymentModal({
         return;
       }
 
-      onSaveSuratKeterangan(suratKeteranganFiles);
+      onSaveSuratKeterangan(suratKeteranganFiles, payment);
       setValidationErrors({});
       onClose();
       return;
     }
 
     // Jika memilih Bukti Bayar
-    const validation = invoicePaymentFormSchema.safeParse(value);
+    const validation = invoicePaymentFormSchema.safeParse({
+      ...payment,
+      hasExistingProof,
+    });
 
     if (!validation.success) {
       const nextErrors: Record<string, string> = {};
@@ -303,10 +292,9 @@ export default function CreatePaymentModal({
     }
 
     setValidationErrors({});
-    onSave(value, uploadType);
+    onSave(payment);
     onClose();
   };
-
   return (
     <AppModal
       open={open}
@@ -333,111 +321,82 @@ export default function CreatePaymentModal({
             paidAmount={paidAmount}
             remainingAmount={remainingAmount}
           />
-          {/* PILIHAN tipe pembayaran  */}
-          <Field>
-            <FieldLabel className="text-xs">
-              Tipe Pembayaran <span className="text-xs text-red-500">*</span>
-            </FieldLabel>
-            <Select value={uploadType} onValueChange={handleUploadTypeChange}>
-              <SelectTrigger className="h-10">
-                <SelectValue placeholder="Pilih tipe pembayaran">
-                  {uploadType === "surat_keterangan"
-                    ? "Surat Keterangan"
-                    : uploadType === "bukti_bayar"
-                      ? "Bukti Bayar"
-                      : "Pilih tipe pembayaran"}
-                </SelectValue>
-              </SelectTrigger>
 
-              <SelectContent align="start" alignItemWithTrigger={false}>
-                <SelectItem value="surat_keterangan">
-                  Surat Keterangan
-                </SelectItem>
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* METODE BAYAR */}
+            <Field>
+              <FieldLabel className="text-xs">
+                Metode Bayar <span className="text-xs text-red-500">*</span>
+              </FieldLabel>
 
-                <SelectItem value="bukti_bayar">Bukti Bayar</SelectItem>
-              </SelectContent>
-            </Select>
-            {validationErrors.uploadType && (
-              <p className="text-sm text-red-500" role="alert">
-                {validationErrors.uploadType}
-              </p>
-            )}
-          </Field>
-
-          {/* UPLOAD SURAT KETERANGAN */}
-          {uploadType === "surat_keterangan" && (
-            <div className="space-y-3">
-              <UploadField
-                label="Upload Surat Keterangan"
-                multiple
-                maxFiles={20}
-                maxFileSize={10 * 1024 * 1024}
-                accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-                formatHint="Format JPG, JPEG, PNG, WEBP, PDF (maks. 20 file, 10 MB per file)"
-                files={suratKeteranganFiles}
-                existingFileNames={initialAttachmentNames}
-                onFilesChange={setSuratKeteranganFiles}
+              <SearchablePopover
+                open={paymentMethodPopoverOpen}
+                onOpenChange={setPaymentMethodPopoverOpen}
+                search={paymentMethodFilters.search}
+                onSearchChange={(search) =>
+                  changePaymentMethodFilters({ search })
+                }
+                items={
+                  loadingPaymentMethods || paymentMethodError
+                    ? []
+                    : paymentMethods
+                }
+                emptyText={
+                  loadingPaymentMethods
+                    ? "Memuat metode pembayaran..."
+                    : paymentMethodError
+                      ? "Gagal memuat metode pembayaran."
+                      : "Metode pembayaran tidak ditemukan."
+                }
+                placeholder="Pilih metode bayar"
+                selectedLabel={value.paymentMethod || null}
+                selectedKey={String(value.paymentMethodId ?? matchingMethod?.id ?? "")}
+                getKey={(method) => String(method.id)}
+                renderItem={(method) => method.name}
+                onSelect={(method) => {
+                  updateValue({
+                    paymentMethod: method.name,
+                    paymentMethodId: method.id,
+                    paymentMethodType: method.type,
+                    toBank: method.type === "transfer" ? (method.account_number ?? "") : "",
+                  });
+                  setValidationErrors({});
+                  setPaymentMethodPopoverOpen(false);
+                }}
               />
-              <p className="text-xs text-slate-500">
-                File akan diunggah saat invoice disimpan.
-              </p>
 
-              {validationErrors.suratKeteranganFiles && (
+              {validationErrors.paymentMethod && (
                 <p className="text-sm text-red-500" role="alert">
-                  {validationErrors.suratKeteranganFiles}
+                  {validationErrors.paymentMethod}
                 </p>
               )}
-            </div>
-          )}
+            </Field>
 
-          {/* FORM BUKTI BAYAR */}
-          {uploadType === "bukti_bayar" && (
-            <>
-              <div className="grid gap-4 md:grid-cols-2">
-                {/* METODE BAYAR */}
-                <Field>
-                  <FieldLabel className="text-xs">
-                    Metode Bayar <span className="text-xs text-red-500">*</span>
-                  </FieldLabel>
+            {/* UPLOAD SURAT KETERANGAN */}
+            {isGuaranteeLetter && (
+              <div className="space-y-3">
+                <UploadField
+                  label="Upload Surat Keterangan"
+                  multiple
+                  maxFiles={20}
+                  maxFileSize={10 * 1024 * 1024}
+                  accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                  formatHint="Format JPG, JPEG, PNG, WEBP, PDF (maks. 20 file, 10 MB per file)"
+                  files={suratKeteranganFiles}
+                  existingFileNames={initialAttachmentNames}
+                  onFilesChange={setSuratKeteranganFiles}
+                />
+                {validationErrors.suratKeteranganFiles && (
+                  <p className="text-sm text-red-500" role="alert">
+                    {validationErrors.suratKeteranganFiles}
+                  </p>
+                )}
+              </div>
+            )}
 
-                  <SearchablePopover
-                    open={paymentMethodPopoverOpen}
-                    onOpenChange={setPaymentMethodPopoverOpen}
-                    search={paymentMethodFilters.search}
-                    onSearchChange={(search) =>
-                      changePaymentMethodFilters({ search })
-                    }
-                    items={
-                      loadingPaymentMethods || paymentMethodError
-                        ? []
-                        : paymentMethods
-                    }
-                    emptyText={
-                      loadingPaymentMethods
-                        ? "Memuat metode pembayaran..."
-                        : paymentMethodError
-                          ? "Gagal memuat metode pembayaran."
-                          : "Metode pembayaran tidak ditemukan."
-                    }
-                    placeholder="Pilih metode bayar"
-                    selectedLabel={value.paymentMethod || null}
-                    selectedKey={value.paymentMethod}
-                    getKey={(method) => method.name}
-                    renderItem={(method) => method.name}
-                    onSelect={(method) => {
-                      updateValue({ paymentMethod: method.name });
-                      setPaymentMethodPopoverOpen(false);
-                    }}
-                  />
-
-                  {validationErrors.paymentMethod && (
-                    <p className="text-sm text-red-500" role="alert">
-                      {validationErrors.paymentMethod}
-                    </p>
-                  )}
-                </Field>
-
-                {value.paymentMethod == "transfer" && (
+            {!isGuaranteeLetter && (
+              <>
+                {isTransfer && (
                   <>
                     {/* BUKTI BAYAR */}
                     <div>
@@ -482,11 +441,7 @@ export default function CreatePaymentModal({
                         </p>
                       )}
                     </Field>
-                  </>
-                )}
 
-                {value.paymentMethod == "transfer" && (
-                  <>
                     {/* DARI REKENING */}
                     <Field>
                       <FieldLabel className="text-xs">
@@ -524,34 +479,16 @@ export default function CreatePaymentModal({
 
                     {/* KE REKENING */}
                     <Field>
-                      <FieldLabel className="text-xs">
+                      <FieldLabel htmlFor="payment-destination-account" className="text-xs">
                         Ke Rekening Saloka{" "}
                         <span className="text-xs text-red-500">*</span>
                       </FieldLabel>
-                      <SearchablePopover<string>
-                        open={bankAccountPopoverOpen}
-                        onOpenChange={setBankAccountPopoverOpen}
-                        search={searchData}
-                        onSearchChange={setSearchData}
-                        items={loadingData || error ? [] : bankAccountOptions}
-                        emptyText={
-                          loadingData
-                            ? "Memuat rekening..."
-                            : error
-                              ? "Gagal memuat rekening."
-                              : "Rekening tidak ditemukan."
-                        }
-                        placeholder="Pilih rekening tujuan"
-                        selectedLabel={
-                          value.toBank.replace(/\s*\n\s*/g, " - ") || null
-                        }
-                        selectedKey={value.toBank}
-                        getKey={(bankAccount) => bankAccount}
-                        renderItem={(bankAccount) => bankAccount}
-                        onSelect={(bankAccount) => {
-                          updateValue({ toBank: bankAccount });
-                          setBankAccountPopoverOpen(false);
-                        }}
+                      <Input
+                        id="payment-destination-account"
+                        className="h-10"
+                        value={destinationAccount}
+                        placeholder="Nomor rekening metode bayar"
+                        readOnly
                       />
 
                       {validationErrors.toBank && (
@@ -563,7 +500,7 @@ export default function CreatePaymentModal({
                   </>
                 )}
 
-                {value.paymentMethod == "deposit" && (
+                {isDeposit && (
                   <>
                     {/* NOMOR SO / GROUP DEPOSIT */}
                     <Field>
@@ -580,6 +517,11 @@ export default function CreatePaymentModal({
                         }
                         placeholder="Isi jika menggunakan deposit"
                       />
+                      {validationErrors.depositNumber && (
+                        <p className="text-sm text-red-500" role="alert">
+                          {validationErrors.depositNumber}
+                        </p>
+                      )}
                     </Field>
                   </>
                 )}
@@ -645,9 +587,9 @@ export default function CreatePaymentModal({
                     }
                   />
                 </Field>
-              </div>
-            </>
-          )}
+              </>
+            )}
+          </div>
         </div>
       </AppModal.Section>
     </AppModal>

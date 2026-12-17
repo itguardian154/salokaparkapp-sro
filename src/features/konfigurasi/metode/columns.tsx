@@ -43,7 +43,7 @@ export function getMethodColumns(
        cell: ({ row }) => {
         return (
           <div className="capitalize">
-           {row.original.type}
+           {row.original.type == "guarantee_letter" ? "Surat Keterangan" : row.original.type}
           </div>
         );
       },

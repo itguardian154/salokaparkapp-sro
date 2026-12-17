@@ -119,10 +119,12 @@ export type InvoicePaymentRow = {
   id: string;
   serverId?: number | string;
   paymentDate: string | Date | null;
-  paymentType: string;
+  isGuaranteeLetter?: boolean;
+  paymentType?: string;
   paymentTypeValue?: string;
-  uploadType: "bukti_bayar" | "surat_keterangan";
+  uploadType?: "bukti_bayar" | "surat_keterangan";
   paymentMethod: string;
+  paymentMethodId?: number;
   paymentMethodDetails?: InvoicePaymentMethod;
   accountHolderName: string;
   depositNumber: string;
@@ -160,9 +162,10 @@ export type InvoiceApprovalRecord = {
 };
 
 export type InvoicePaymentForm = {
+  paymentMethodType?: string;
   paymentDate: Date | undefined;
-  paymentType: string;
   paymentMethod: string;
+  paymentMethodId?: number;
   accountHolderName: string;
   depositNumber: string;
   fromBank: string;
