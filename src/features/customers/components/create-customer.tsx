@@ -1006,7 +1006,7 @@ const CreateCustomer = ({
             onClick={handleClose}
             disabled={submitting}
           >
-            Cancel
+            Batal
           </Button>
 
           <Button

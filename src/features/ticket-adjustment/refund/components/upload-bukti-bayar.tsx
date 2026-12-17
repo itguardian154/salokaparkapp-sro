@@ -41,7 +41,7 @@ export default function UploadBuktiBayarModal({ refundId, onClose, onUploaded }:
       footer={
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="destructive" onClick={handleClose} disabled={submitting}>
-            Cancel
+            Batal
           </Button>
           <Button type="submit" form={formId} variant="success" disabled={!canSubmit}>
             {submitting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}

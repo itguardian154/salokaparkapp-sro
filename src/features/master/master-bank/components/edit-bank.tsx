@@ -70,7 +70,7 @@ const EditMasterAkunBank = ({
       footer={
         <div className="flex justify-end gap-3">
           <Button variant="destructive" onClick={onClose} disabled={submitting}>
-            Cancel
+            Batal
           </Button>
           <Button type="submit" form={formId} variant="primer" disabled={submitting}>
             <FaSave size={14} />

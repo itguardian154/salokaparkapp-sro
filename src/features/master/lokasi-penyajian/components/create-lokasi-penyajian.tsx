@@ -98,7 +98,7 @@ const CreateMasterLokasiPenyajian = ({
       footer={
         <div className="flex justify-end gap-3">
           <Button variant="destructive" onClick={handleClose}>
-            Cancel
+            Batal
           </Button>
 
           <Button

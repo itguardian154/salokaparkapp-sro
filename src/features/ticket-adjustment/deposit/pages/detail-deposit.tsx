@@ -15,7 +15,6 @@ import TicketAdjustmentApprovalFooter from "../../components/ticket-adjustment-a
 import { useErrorToast } from "../../hooks/use-error-toast";
 import { useTicketAdjustmentDetail } from "../../hooks/use-ticket-adjustment-detail";
 import { getDepositDetail } from "../service/deposit-service";
-import { depositSourceTypeLabels } from "../types/deposit";
 
 type DepositDetailFieldsProps = {
   fields: readonly (readonly [string, ReactNode])[];

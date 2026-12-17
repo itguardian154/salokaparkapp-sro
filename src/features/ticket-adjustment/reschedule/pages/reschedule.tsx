@@ -80,7 +80,7 @@ export default function ReschedulePage() {
           <FilterBar
             search={search}
             onSearchChange={setSearch}
-            placeholder="Cari reschedule..."
+            placeholder="Cari data disini..."
             active={Boolean(status)}
             filterPanelClassName="w-72 max-w-[calc(100vw-2rem)]"
             onReset={() => setStatus("")}

@@ -60,7 +60,7 @@ export default function DepositPage() {
           <FilterBar
             search={search}
             onSearchChange={setSearch}
-            placeholder="Cari ID atau nomor deposit / sales order..."
+            placeholder="Cari data disini..."
             active={hasQuery}
             filterPanelClassName="w-64 max-w-[calc(100vw-2rem)]"
             onReset={resetFilters}

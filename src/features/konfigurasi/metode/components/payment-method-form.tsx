@@ -111,7 +111,7 @@ export default function PaymentMethodForm({
       footer={
         <div className="flex justify-end gap-3">
           <Button variant="destructive" disabled={submitting} onClick={onClose}>
-            Cancel
+            Batal
           </Button>
           <Button
             type="submit"

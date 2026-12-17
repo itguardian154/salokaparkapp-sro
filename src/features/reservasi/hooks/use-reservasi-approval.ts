@@ -101,7 +101,7 @@ const useReservasiApproval = ({
                     confirmButtonText: `Ya, ${label}`,
                     confirmButtonColor: "#107254",
                     showCancelButton: true,
-                    cancelButtonText: "Cancel",
+                    cancelButtonText: "Batal",
                     cancelButtonColor: "var(--color-red-500)",
                     reverseButtons: true,
                 });

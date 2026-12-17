@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import API_URLS from "@/config/env";
 import {
-  formatDateTime,
   formatTanggal,
   formatRupiah,
 } from "@/lib/utils";
@@ -18,7 +17,6 @@ import {
   Upload,
   ClipboardList,
   Image,
-  Building2,
   ExternalLink,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
@@ -186,25 +184,6 @@ function resolveProofUrl(url?: string | null) {
   }
 }
 
-function formatFileSize(size?: number | null) {
-  if (
-    size == null ||
-    !Number.isFinite(size) ||
-    size < 0
-  ) {
-    return "-";
-  }
-
-  if (size < 1024) {
-    return `${size} B`;
-  }
-
-  if (size < 1024 * 1024) {
-    return `${(size / 1024).toFixed(2)} KB`;
-  }
-
-  return `${(size / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 // ==============================
 // MAIN COMPONENT
@@ -260,7 +239,6 @@ export default function RefundDetailPage() {
   );
 
   const salesOrder = detail?.sales_order;
-  const eventOrder = detail?.event_order;
   const proof = detail?.proof;
   const uploadedByUser = detail?.uploaded_by_user;
 

@@ -549,7 +549,7 @@ export default function TambahTiketOtsModal({
             onClick={preview ? onBack : handleClose}
             disabled={busy}
           >
-            {preview ? "Kembali" : "Cancel"}
+            {preview ? "Kembali" : "Batal"}
           </Button>
 
           <Button

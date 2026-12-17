@@ -273,7 +273,7 @@ export default function MasterProdukPage() {
       ...confirmation,
       icon: "question",
       showCancelButton: true,
-      cancelButtonText: "Cancel",
+      cancelButtonText: "Batal",
       cancelButtonColor: "var(--color-red-500)",
       reverseButtons: true,
     });

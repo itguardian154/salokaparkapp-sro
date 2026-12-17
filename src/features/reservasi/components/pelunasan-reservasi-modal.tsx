@@ -260,7 +260,7 @@ export default function PelunasanReservasiModal({ invoiceId, remainingAmount, on
                         onClick={handleClose}
                         disabled={submitting}
                     >
-                        {hasSavedPayments || refreshRequired ? "Tutup" : "Cancel"}
+                        {hasSavedPayments || refreshRequired ? "Tutup" : "Batal"}
                     </Button>
                     <Button type="submit" form={formId} variant="primer" disabled={submitting}>
                         {submitting && <Loader2 className="animate-spin" aria-hidden="true" />}

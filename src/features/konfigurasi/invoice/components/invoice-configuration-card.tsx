@@ -108,7 +108,7 @@ export default function InvoiceConfigurationCard({
                     cancel();
                     setEditing(false);
                   }}>
-                    Cancel
+                    Batal
                   </Button>
                 )}
                 <Button variant="primer" disabled={saving} onClick={async () => {

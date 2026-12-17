@@ -1,6 +1,19 @@
-import type { InvoicePayment, InvoicePaymentRow } from "../types/invoice";
+import type { InvoicePaymentRow } from "../types/invoice";
 
-function formatBankAccount(account: InvoicePayment["from_bank"]): string {
+type PaymentAccountValue = string | {
+  name?: string | null;
+  type?: string | null;
+  account_number?: string | null;
+} | null;
+
+type InvoicePaymentAccountFields = {
+  payment_method?: PaymentAccountValue;
+  account_holder_name?: PaymentAccountValue;
+  from_bank?: PaymentAccountValue;
+  to_bank?: PaymentAccountValue;
+};
+
+function formatBankAccount(account?: PaymentAccountValue): string {
   if (typeof account === "string") return account;
   return [account?.name, account?.account_number].filter(Boolean).join(" - ");
 }
@@ -10,7 +23,7 @@ export function mapInvoicePaymentAccountFields({
   account_holder_name: holder,
   from_bank: fromBank,
   to_bank: toBank,
-}: InvoicePayment): Pick<InvoicePaymentRow, "paymentMethod" | "accountHolderName" | "fromBank" | "toBank"> {
+}: InvoicePaymentAccountFields): Pick<InvoicePaymentRow, "paymentMethod" | "accountHolderName" | "fromBank" | "toBank"> {
   return {
     paymentMethod: typeof method === "string" ? method : (method?.type || method?.name || ""),
     accountHolderName: typeof holder === "string" ? holder : (holder?.name ?? ""),
