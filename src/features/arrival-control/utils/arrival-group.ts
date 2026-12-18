@@ -1,4 +1,7 @@
-import type { ArrivalControlData, ArrivalGroup } from "../types/arrival-control";
+import type {
+  ArrivalControlData,
+  ArrivalGroup,
+} from "../types/arrival-control";
 
 export const toArrivalGroup = (
   detail: ArrivalControlData["details"][number],
@@ -13,7 +16,7 @@ export const toArrivalGroup = (
     contactPerson: detail.customer.contact_person,
     totalTickets: detail.ticket_summary.total,
     enteredTickets: detail.ticket_summary.checked_in,
-    arrivalStatus: arrival.status,
+    arrivalStatus: arrival?.status ?? "not_arrived",
     cateringStatus: food?.status ?? null,
   };
 };

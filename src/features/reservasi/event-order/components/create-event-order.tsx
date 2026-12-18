@@ -1113,7 +1113,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                             <ShoppingVoucherPanel
                                 className="md:col-span-2"
                                 action={
-                                    <Button type="button" variant="outline" size="sm" onClick={handleAddKuponBelanja}>
+                                    <Button type="button" variant="success" size="sm" onClick={handleAddKuponBelanja}>
                                         <Plus size={16} aria-hidden="true" />
                                         Tambah Kupon
                                     </Button>

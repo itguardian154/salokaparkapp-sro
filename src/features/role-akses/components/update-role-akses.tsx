@@ -168,7 +168,7 @@ const UpdateRoleAkses = ({
             disabled={submitting || loadingPermission}
           >
             <FaSave size={14} />
-            {submitting ? "Menyimpan..." : "Simpan Perubahan"}
+            {submitting ? "Menyimpan..." : "Simpan"}
           </Button>
         </div>
       }

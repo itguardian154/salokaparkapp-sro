@@ -12,6 +12,7 @@ import { HandCoins, Loader2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { createArrivalDaySettlement, getReservasiSettlementPaymentMethods } from "../service/reservasi-service";
 import type { ArrivalDaySettlementPayload, ReservasiSettlementPaymentMethod } from "../types/reservasi";
+import { FaSave } from "react-icons/fa";
 
 
 type Props = {
@@ -264,9 +265,10 @@ export default function PelunasanReservasiModal({ invoiceId, remainingAmount, on
                     </Button>
                     <Button type="submit" form={formId} variant="primer" disabled={submitting}>
                         {submitting && <Loader2 className="animate-spin" aria-hidden="true" />}
+                         <FaSave size={14} />
                         {refreshRequired
                             ? submitting ? "Memuat Ulang..." : "Muat Ulang Pembayaran"
-                            : submitting ? "Menyimpan..." : "Simpan Pembayaran"}
+                            : submitting ? "Menyimpan..." : "Simpan"}
                     </Button>
                 </div>
             }

@@ -86,7 +86,7 @@ export default function IrServingLocationsFields({
                                 onClick={() => removeAllocation(index)}
                             >
                                 <Trash2 aria-hidden="true" />
-                                Hapus Lokasi
+                           
                             </Button>
                         </div>
                         <Field className="min-w-0">

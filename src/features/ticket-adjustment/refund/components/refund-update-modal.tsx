@@ -87,8 +87,8 @@ export default function RefundUpdateModal({ refund, mode, onClose, onSaved }: Re
               <Send size={14} aria-hidden="true" />
             )}
             {editing
-              ? (submitting ? "Menyimpan..." : "Simpan Perubahan")
-              : (submitting ? "Mengirim..." : "Kirim Permintaan")}
+              ? (submitting ? "Menyimpan..." : "Simpan")
+              : (submitting ? "Mengirim..." : "submit")}
           </Button>
         </div>
       }
