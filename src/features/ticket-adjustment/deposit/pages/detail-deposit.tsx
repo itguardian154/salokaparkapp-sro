@@ -333,7 +333,7 @@ export default function DepositDetailPage() {
       footer={detail && (
         <TicketAdjustmentApprovalFooter
           key={detail.id}
-          document="Deposit"
+          document="DepositSourceTicket"
           id={detail.id}
           referenceNumber={detail.deposit_number}
           onRefresh={retry}
