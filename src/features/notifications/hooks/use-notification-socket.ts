@@ -89,6 +89,7 @@ export default function useNotificationSocket(
         console.log("Reverb connection:", states.current);
 
         if (states.current === "connected") {
+          console.log("berhasil bos")
           setConnectionStatus("authorizing");
         } else if (states.current === "connecting") {
           setConnectionStatus("connecting");
