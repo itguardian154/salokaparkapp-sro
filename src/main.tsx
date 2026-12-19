@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import "./index.css";
 
@@ -37,15 +37,16 @@ import ReportPage from "./features/reports/pages/reports";
 import DepositPage from "./features/ticket-adjustment/deposit/pages/deposit";
 import DepositDetailPage from "./features/ticket-adjustment/deposit/pages/detail-deposit";
 import MasterAkunBankPage from "./features/master/master-bank/pages/akun-bank";
+import NotificationEntryRedirect from "./features/notifications/components/notification-entry-redirect";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider defaultTheme="light" storageKey="theme">
       <Toaster>
-        <BrowserRouter>
-          <AuthBootstrap>
+        <AuthBootstrap>
+          <BrowserRouter>
             <Routes>
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/" element={<NotificationEntryRedirect />} />
               <Route element={<Layout />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
 
@@ -129,8 +130,8 @@ createRoot(document.getElementById("root")!).render(
       
               </Route>
             </Routes>
-          </AuthBootstrap>
-        </BrowserRouter>
+          </BrowserRouter>
+        </AuthBootstrap>
       </Toaster>
     </ThemeProvider>
   </StrictMode>,

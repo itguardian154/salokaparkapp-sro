@@ -14,6 +14,7 @@ export type RescheduleRecord = RescheduleSummary & {
   tickets_count?: number | null;
   requested_date: string;
   sales_order: (NonNullable<RescheduleSummary["sales_order"]> & {
+    customer_id?: number | string | null;
     arrival_date?: string | null;
   }) | null;
 };

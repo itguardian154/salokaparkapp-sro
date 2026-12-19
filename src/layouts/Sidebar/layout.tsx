@@ -8,6 +8,7 @@ import { AppSidebar } from "./app-sidebar";
 import { Separator } from "@/components/ui/separator";
 import { Outlet } from "react-router-dom";
 import { ModeToggle } from "@/components/mode-toggle";
+import NotificationBell from "@/features/notifications/components/notification-bell";
 
 export default function Layout() {
 
@@ -26,13 +27,19 @@ export default function Layout() {
             <ModeToggle />
           </div>
 
-          <strong className="text-xl uppercase tracking-wider">
-            SRO
-          </strong>
+          <div className="flex items-center gap-3">
+            <NotificationBell />
+
+
+            <strong className="text-xl uppercase tracking-wider">
+              SRO
+            </strong>
+          </div>
+
         </header>
 
         <main
-          className="flex flex-1 flex-col gap-4 p-4 min-h-0 min-w-0 overflow-hidden" 
+          className="flex flex-1 flex-col gap-4 p-4 min-h-0 min-w-0 overflow-hidden"
         >
           <Outlet />
         </main>

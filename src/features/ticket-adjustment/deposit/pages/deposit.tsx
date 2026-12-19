@@ -99,6 +99,7 @@ export default function DepositPage() {
           loading={loading}
           cellClassName="px-3 py-2"
           containerClassName="max-md:min-w-max"
+          getBodyCellClassName={(columnId) => columnId === "status" ? "min-w-72 text-center" : ""}
         />
       </div>
       {showMobileCards && (
@@ -107,6 +108,7 @@ export default function DepositPage() {
             table={table}
             titleKey="deposit_number"
             titleLabel={depositNumberHeader}
+            fullWidthColumns={["status"]}
             emptyTitle={emptyTitle}
             emptyDescription={emptyDescription}
           />

@@ -1,16 +1,18 @@
 import FilterBar from "@/components/Filter/filter-bar";
+import FilterSearchable from "@/components/Filter/filter-searchable";
 import FilterSelect from "@/components/Filter/filter-select";
+import DateRangePicker from "@/components/date-range-picker";
 import ColumnVisibility from "@/components/data-table/column-visibility";
 import DataTable from "@/components/data-table/data-table";
 import MobileDataCard from "@/components/data-table/mobile-data-card";
 import { dataTableFeatures } from "@/components/data-table/table-features";
 import TablePagination from "@/components/data-table/table-pagination";
+import useCustomer from "@/features/customers/hooks/use-customer";
 import { useTable, type ColumnVisibilityState } from "@tanstack/react-table";
 import { CalendarClock } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useErrorToast } from "../../hooks/use-error-toast";
 import { getRescheduleColumns, rescheduleNumberHeader, type RescheduleRow } from "../columns";
-import { useRescheduleArrivalDates } from "../hooks/use-reschedule-arrival-dates";
 import { useReschedules } from "../hooks/use-reschedules";
 
 const statusOptions = [
@@ -22,20 +24,36 @@ const statusOptions = [
 
 export default function ReschedulePage() {
   const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
+  const [openGroupFilter, setOpenGroupFilter] = useState(false);
+  const {
+    dataCustomer,
+    searchData: groupSearch,
+    setSearchData: setGroupSearch,
+    loadingData: groupLoading,
+    error: groupError,
+  } = useCustomer({ enabled: openGroupFilter });
   const {
     response,
+    arrivalDates,
     error,
     loading,
     pageSize,
     search,
     status,
+    group,
+    arrivalDateRange,
+    rescheduleDateRange,
+    hasFilters,
     setPage,
     setPageSize,
     setSearch,
     setStatus,
+    setGroup,
+    setArrivalDateRange,
+    setRescheduleDateRange,
+    resetFilters,
   } = useReschedules();
   useErrorToast(error);
-  const arrivalDates = useRescheduleArrivalDates(response?.data);
   const data = useMemo<RescheduleRow[]>(
     () =>
       (response?.data ?? []).map((reschedule) => ({
@@ -64,7 +82,7 @@ export default function ReschedulePage() {
     onColumnVisibilityChange: setColumnVisibility,
   });
 
-  const hasQuery = Boolean(search.trim() || status);
+  const hasQuery = Boolean(search.trim() || hasFilters);
   const emptyTitle = hasQuery ? "Tidak ada reschedule yang cocok" : "Belum ada pengajuan reschedule";
   const emptyDescription = hasQuery ? "Coba ubah pencarian atau filter." : "";
   const showMobileCards = !loading && !error;
@@ -81,17 +99,61 @@ export default function ReschedulePage() {
             search={search}
             onSearchChange={setSearch}
             placeholder="Cari data disini..."
-            active={Boolean(status)}
-            filterPanelClassName="w-72 max-w-[calc(100vw-2rem)]"
-            onReset={() => setStatus("")}
+            active={hasFilters}
+            filterPanelClassName="w-80 max-w-[calc(100vw-2rem)] sm:w-[34rem]"
+            onReset={() => {
+              resetFilters();
+              setGroupSearch("");
+            }}
           >
-            <FilterSelect
-              label="Status"
-              value={status}
-              onChange={setStatus}
-              placeholder="Semua"
-              options={statusOptions}
-            />
+            <div className="grid gap-4 pb-3 sm:grid-cols-2">
+              <FilterSearchable
+                label="Grup"
+                open={openGroupFilter}
+                onOpenChange={setOpenGroupFilter}
+                search={groupSearch}
+                onSearchChange={setGroupSearch}
+                placeholder="Semua"
+                selectedLabel={group?.name}
+                selectedKey={group?.id}
+                emptyText={groupLoading ? "Memuat grup..." : (groupError ?? "Grup tidak ditemukan.")}
+                items={dataCustomer}
+                getKey={(item) => String(item.id)}
+                renderItem={(item) => item.name}
+                onSelect={(item) => {
+                  setGroup(item ? { id: String(item.id), name: item.name } : null);
+                  setGroupSearch("");
+                  setOpenGroupFilter(false);
+                }}
+              />
+              <FilterSelect
+                label="Status"
+                value={status}
+                onChange={setStatus}
+                placeholder="Semua"
+                options={statusOptions}
+              />
+              <div className="space-y-2">
+                <label htmlFor="reschedule-date-range-filter" className="text-xs font-medium text-slate-500 dark:text-slate-200">
+                  Tanggal Reschedule
+                </label>
+                <DateRangePicker
+                  id="reschedule-date-range-filter"
+                  value={rescheduleDateRange}
+                  onChange={setRescheduleDateRange}
+                />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="reschedule-arrival-date-range-filter" className="text-xs font-medium text-slate-500 dark:text-slate-200">
+                  Tanggal Kedatangan
+                </label>
+                <DateRangePicker
+                  id="reschedule-arrival-date-range-filter"
+                  value={arrivalDateRange}
+                  onChange={setArrivalDateRange}
+                />
+              </div>
+            </div>
           </FilterBar>
         </div>
       </div>
