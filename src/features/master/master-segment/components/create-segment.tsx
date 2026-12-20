@@ -195,11 +195,11 @@ const CreateMasterSegment = ({
     setForm((previous) => ({
       ...previous,
       details: [
-        ...previous.details,
         {
           name: "",
           sub_details: [{ ...initialSubDetail }],
         },
+        ...previous.details,
       ],
     }));
 
@@ -227,8 +227,8 @@ const CreateMasterSegment = ({
           ? {
               ...detail,
               sub_details: [
-                ...detail.sub_details,
                 { ...initialSubDetail },
+                ...detail.sub_details,
               ],
             }
           : detail,
@@ -272,13 +272,14 @@ const CreateMasterSegment = ({
                 indexSub === subIndex
                   ? {
                       ...subDetail,
-                      options: [...subDetail.options, { name: "", is_active: true }],
+                      options: [{ name: "", is_active: true }, ...subDetail.options],
                     }
                   : subDetail,
               ),
             },
       ),
     }));
+    setValidationErrors({});
   };
 
   const handleRemoveOption = (

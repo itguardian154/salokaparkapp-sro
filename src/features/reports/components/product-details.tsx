@@ -4,15 +4,12 @@ import { useState } from "react";
 import { FaBox } from "react-icons/fa6";
 import type { ReportsRecord } from "../types/reports";
 
-export default function ProductDetails({ report }: { report: ReportsRecord }) {
+export default function ProductDetails({ report, categories }: {
+  report: ReportsRecord;
+  categories: Record<number, string>;
+}) {
   const [expanded, setExpanded] = useState(false);
-  const hasProduct =
-    report.nama_produk != null ||
-    report.kategori != null ||
-    report.qty != null ||
-    report.harga != null ||
-    report.total_harga != null;
-  const products = report.products ?? (hasProduct ? [report] : []);
+  const products = report.items ?? [];
   const previewCount = 2;
   const remainingCount = products.length - previewCount;
   const visibleProducts = expanded ? products : products.slice(0, previewCount);
@@ -33,31 +30,31 @@ export default function ProductDetails({ report }: { report: ReportsRecord }) {
                 aria-hidden="true"
               />
               <span className="min-w-0 flex-1 font-semibold wrap-break-word">
-                {product.nama_produk ?? "-"}
+                {product.product_name ?? "-"}
               </span>
               <span className="max-w-1/2 wrap-break-word rounded-md bg-sky-100 px-1.5 text-[10px] text-sky-600 dark:bg-slate-700 dark:text-slate-200">
-                {product.kategori ?? "-"}
+                {product.category_id == null ? "-" : (categories[product.category_id] ?? String(product.category_id))}
               </span>
             </div>
             <dl className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1 text-[10px] leading-tight">
               <div className="grow">
                 <dt className="text-slate-500 dark:text-slate-400">Qty</dt>
-                <dd className="font-semibold">{product.qty ?? "-"}</dd>
+                <dd className="font-semibold">{product.quantity ?? "-"}</dd>
               </div>
               <div className="grow">
                 <dt className="text-slate-500 dark:text-slate-400">
                   Harga Satuan
                 </dt>
                 <dd className="whitespace-nowrap font-semibold">
-                  {product.harga == null ? "-" : formatRupiah(product.harga)}
+                  {product.unit_price == null ? "-" : formatRupiah(product.unit_price)}
                 </dd>
               </div>
               <div className="grow">
                 <dt className="text-slate-500 dark:text-slate-400">Subtotal</dt>
                 <dd className="whitespace-nowrap font-semibold">
-                  {product.total_harga == null
+                  {product.total_amount == null
                     ? "-"
-                    : formatRupiah(product.total_harga)}
+                    : formatRupiah(product.total_amount)}
                 </dd>
               </div>
             </dl>

@@ -52,7 +52,7 @@ export const navMainItems: {
       {
         title: "Agen",
         url: "/master/agen",
-        permission: "agen.view"
+        permission: "partner.view"
       },
       {
         title: "Kategori Produk",

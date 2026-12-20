@@ -5,6 +5,7 @@ import { formatRupiah, formatTanggal } from "@/lib/utils";
 import { formatPaymentField, paymentFields } from "../payment-details";
 import { getReportBodyCellClassName } from "../report-colors";
 import type { ReportsRecord } from "../types/reports";
+import { getCustomerLocation, getPartnerLocation, getRemainingAmount } from "../utils/report-utils";
 import ProductDetails from "./product-details";
 
 function ReportFields({ fields }: { fields: ReadonlyArray<readonly [string, ReactNode]> }) {
@@ -38,16 +39,16 @@ function ReportSection({ title, groupId, children }: {
   );
 }
 
-function MobileReportCard({ report }: { report: ReportsRecord }) {
-  const status = report.status_pembayaran;
-  const payments = report.payments ?? [];
+function MobileReportCard({ report, categories }: { report: ReportsRecord; categories: Record<number, string> }) {
+  const status = report.payment_status;
+  const payments = report.invoice?.payments ?? [];
 
   return (
     <article className="rounded-xl border border-slate-200 bg-white text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
       <div className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="min-w-0 font-mono text-sm font-semibold wrap-break-word text-blue-700 dark:text-blue-400">
-            {report.invoice_id}
+            {report.invoice_number ?? report.invoice?.invoice_number ?? "-"}
           </h2>
           {status && (
             <Badge variant={status === "paid" ? "success" : status === "partially_paid" ? "amber" : "muted"}>
@@ -56,43 +57,43 @@ function MobileReportCard({ report }: { report: ReportsRecord }) {
           )}
         </div>
         <ReportFields fields={[
-          ["Tanggal Invoice", formatTanggal(report.tanggal_invoice)],
-          ["Tanggal Kedatangan", formatTanggal(report.tanggal_kedatangan)],
-          ["Sales", report.sales_name],
+          ["Tanggal Invoice", formatTanggal(report.invoice?.invoice_date)],
+          ["Tanggal Kedatangan", formatTanggal(report.arrival_date)],
+          ["Sales", report.sales_person_name],
           ["Segmen", report.segment_name],
         ]} />
         <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-900/50">
           <ReportFields fields={[
-            ["Total Invoice", formatRupiah(report.total_invoice)],
-            ["Sudah Bayar", formatRupiah(report.sudah_bayar)],
-            ["Sisa Bayar", formatRupiah(report.sisa_bayar)],
+            ["Total Invoice", formatRupiah(report.invoice?.total_amount ?? report.total_amount)],
+            ["Sudah Bayar", formatRupiah(report.invoice?.paid_amount ?? report.paid_amount)],
+            ["Sisa Bayar", formatRupiah(getRemainingAmount(report))],
           ]} />
         </div>
       </div>
 
       <ReportSection title="Travel" groupId="travel">
         <ReportFields fields={[
-          ["Nama Travel", report.travel_name],
-          ["Provinsi/Kota", report.travel_location],
+          ["Nama Travel", report.partner_name],
+          ["Provinsi/Kota", getPartnerLocation(report)],
         ]} />
       </ReportSection>
       <ReportSection title="Group" groupId="customer">
         <ReportFields fields={[
           ["Nama Group", report.customer_name],
-          ["Segmen", report.customer_segment],
-          ["Provinsi/Kota", report.customer_location],
-          ["Nama PIC", report.customer_pic],
-          ["Kontak Pelanggan", report.customer_contact],
+          ["Segmen", report.segment_name],
+          ["Provinsi/Kota", getCustomerLocation(report)],
+          ["Nama PIC", report.invoice?.customer_contact_person],
+          ["Kontak Pelanggan", report.invoice?.customer_phone],
         ]} />
       </ReportSection>
       <ReportSection title="Detail Pesanan">
-        <ProductDetails report={report} />
+        <ProductDetails report={report} categories={categories} />
       </ReportSection>
       <ReportSection title="Detail Pembayaran" groupId="payment_details">
         {payments.length ? (
           <ol className="grid gap-2">
-            {payments.map((payment, index) => (
-              <li key={index} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+            {payments.map((payment) => (
+              <li key={payment.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
                 <ReportFields fields={paymentFields.map(([field, label]) => [
                   label,
                   formatPaymentField(payment, field),
@@ -108,7 +109,7 @@ function MobileReportCard({ report }: { report: ReportsRecord }) {
   );
 }
 
-export default function MobileReportList({ reports }: { reports: ReportsRecord[] }) {
+export default function MobileReportList({ reports, categories }: { reports: ReportsRecord[]; categories: Record<number, string> }) {
   if (reports.length === 0) {
     return <p className="px-2 py-8 text-center text-sm text-slate-500">Belum ada data invoice.</p>;
   }
@@ -116,7 +117,7 @@ export default function MobileReportList({ reports }: { reports: ReportsRecord[]
   return (
     <ul className="space-y-3">
       {reports.map((report) => (
-        <li key={report.id}><MobileReportCard report={report} /></li>
+        <li key={report.id}><MobileReportCard report={report} categories={categories} /></li>
       ))}
     </ul>
   );

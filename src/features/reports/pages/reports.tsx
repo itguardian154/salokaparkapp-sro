@@ -2,7 +2,9 @@ import { dataTableFeatures } from "@/components/data-table/table-features";
 import { useTable, type ColumnVisibilityState } from "@tanstack/react-table";
 import { getReportColumns } from "../columns";
 import { getReportBodyCellClassName } from "../report-colors";
-import type { ReportsRecord } from "../types/reports";
+import { useReports } from "../hooks/use-reports";
+import { useReportCategories } from "../hooks/use-report-categories";
+import { getReportDate, todayDateRange } from "../utils/report-utils";
 import { useMemo, useState } from "react";
 import FilterBar from "@/components/Filter/filter-bar";
 import FilterSearchable from "@/components/Filter/filter-searchable";
@@ -26,136 +28,16 @@ import DateRangePicker from "@/components/date-range-picker";
 import FilterSelect from "@/components/Filter/filter-select";
 
 export default function ReportPage() {
+  const [defaultDateRange] = useState(todayDateRange);
   const [arrivalDateRange, setArrivalDateRange] = useState<DateRange>();
-  const [invoiceDateRange, setInvoiceDateRange] = useState<DateRange>();
-
-  // dummy reports data
-  const dataReports: ReportsRecord[] = [
-    {
-      id: 1,
-      invoice_id: "INV/PIP/26/11/0035/1708",
-      tanggal_invoice: "2023-11-01",
-      travel_name: "Smailing Tour",
-      travel_location: "DKI Jakarta / Jakarta Selatan",
-      customer_name: "SMP Negeri 1 Jakarta",
-      customer_segment: "Edukasi",
-      customer_location: "DKI Jakarta / Jakarta Selatan",
-      customer_pic: "Antika Lorien",
-      customer_contact: "0800-0000-0001",
-      sales_name: "Sales 1",
-      segment_name: "Travel",
-      tanggal_kedatangan: "2023-11-05",
-      total_invoice: 1000000,
-      sudah_bayar: 500000,
-      sisa_bayar: 500000,
-      status_pembayaran: "paid",
-      nama_produk: "Produk A",
-      kategori: "Tiket",
-      qty: 2,
-      harga: 500000,
-      total_harga: 1000000,
-    },
-    {
-      id: 2,
-      invoice_id: "INV/PIP/26/11/0036/1708",
-      tanggal_invoice: "2023-11-02",
-      travel_name: "-",
-      travel_location: "Jawa Barat / Bandung",
-      customer_name: "TK Nusa Bakti",
-      customer_segment: "Edukasi",
-      customer_location: "Jawa Barat / Bandung",
-      customer_pic: "Citra Aurelia",
-      customer_contact: "0800-0000-0002",
-      sales_name: "Sales 2",
-      segment_name: "Edukasi",
-      tanggal_kedatangan: "2023-11-06",
-      total_invoice: 1500000,
-      sudah_bayar: 750000,
-      sisa_bayar: 750000,
-      status_pembayaran: "paid",
-      nama_produk: "Produk B",
-      kategori: "Tiket",
-      qty: 3,
-      harga: 500000,
-      total_harga: 1500000,
-    },
-    {
-      id: 3,
-      invoice_id: "INV/PIP/26/11/0037/1708",
-      tanggal_invoice: "2023-11-03",
-      travel_name: "-",
-      travel_location: "Jawa Timur / Surabaya",
-      customer_name: "PT Indoeskrim",
-      customer_segment: "Corporate",
-      customer_location: "Jawa Timur / Surabaya",
-      customer_pic: "Valencia Celine",
-      customer_contact: "0800-0000-0003",
-      sales_name: "Sales 3",
-      segment_name: "Corporate",
-      tanggal_kedatangan: "2023-11-07",
-      total_invoice: 2000000,
-      sudah_bayar: 1000000,
-      sisa_bayar: 1000000,
-      status_pembayaran: "paid",
-      products: [
-        {
-          nama_produk: "Produk C",
-          kategori: "Tiket",
-          qty: 2,
-          harga: 500000,
-          total_harga: 1000000,
-        },
-        {
-          nama_produk: "Produk D",
-          kategori: "FnB",
-          qty: 1,
-          harga: 1000000,
-          total_harga: 1000000,
-        },
-        {
-          nama_produk: "Produk E",
-          kategori: "FnB",
-          qty: 1,
-          harga: 1000000,
-          total_harga: 1000000,
-        },
-      ],
-      payments: [
-        {
-          payment_date: "2023-11-03",
-          amount: 400000,
-          bank_name: "BCA",
-          account_number: "0000888",
-          payment_method: "Transfer",
-          payment_type: "DP",
-          pic_name: "Valencia Celine",
-        },
-        {
-          payment_date: "2023-11-06",
-          amount: 600000,
-          payment_method: "Cash",
-          payment_type: "DP",
-          pic_name: "Valencia Celine",
-        },
-      ],
-    },
-  ];
-
-  // Table
-  const columns = useMemo(() => getReportColumns(), []);
-  const [columnVisibility, setColumnVisibility] =
-    useState<ColumnVisibilityState>({});
-
-  const table = useTable({
-    features: dataTableFeatures,
-    data: dataReports,
-    columns,
-    state: {
-      columnVisibility,
-      // pagination: { pageIndex: 0, pageSize: itemPerPage },
-    },
-    onColumnVisibilityChange: setColumnVisibility,
-  });
+  const [invoiceDateRange, setInvoiceDateRange] = useState<DateRange | undefined>(defaultDateRange);
+  const [search, setSearch] = useState("");
+  const [approval_status, setApprovalStatus] = useState("");
+  const [payment_status, setPaymentStatus] = useState("");
+  const [selectedSegment, setSelectedSegment] = useState<Segment | null>(null);
+  const [page, setPage] = useState(1);
+  const [itemPerPage, setItemPerPage] = useState(25);
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
 
   // Get Segmen
   const [openSegment, setOpenSegment] = useState(false);
@@ -205,6 +87,61 @@ export default function ReportPage() {
     setSearch: setSearchAgent,
   } = useOptionAgent({ is_active: true });
 
+  const today = getReportDate(defaultDateRange.from);
+  const date_from = getReportDate(invoiceDateRange?.from) || today;
+  const date_to = getReportDate(invoiceDateRange?.to) || date_from;
+  const filters = useMemo(() => ({
+    search,
+    segment_id: selectedSegment ? String(selectedSegment.id) : "",
+    partner_id: selectedAgent?.partner_id ?? "",
+    sales_person_id: selectedSalesFilter?.id_absen ?? "",
+    customer_id: selectedCustomerFilter ? String(selectedCustomerFilter.id) : "",
+    arrival_date_from: getReportDate(arrivalDateRange?.from),
+    arrival_date_to: getReportDate(arrivalDateRange?.to),
+  }), [search, selectedSegment, selectedAgent, selectedSalesFilter, selectedCustomerFilter, arrivalDateRange]);
+  const { rows, loading, error } = useReports({
+    date_from,
+    date_to,
+    approval_status: approval_status || undefined,
+    payment_status: payment_status || undefined,
+  }, filters);
+  const categories = useReportCategories();
+  const columns = useMemo(() => getReportColumns(categories), [categories]);
+  const totalData = rows.length;
+  const lastPage = Math.max(1, Math.ceil(totalData / itemPerPage));
+  const currentPage = Math.min(page, lastPage);
+  const offset = (currentPage - 1) * itemPerPage;
+  const fromPage = totalData ? offset + 1 : 0;
+  const toPage = Math.min(offset + itemPerPage, totalData);
+  const data = useMemo(() => rows.slice(offset, offset + itemPerPage), [rows, offset, itemPerPage]);
+  const table = useTable({
+    features: dataTableFeatures,
+    meta: { firstRowNumber: fromPage },
+    data,
+    columns,
+    state: { columnVisibility, pagination: { pageIndex: 0, pageSize: itemPerPage } },
+    onColumnVisibilityChange: setColumnVisibility,
+  });
+
+  const hasFilters = Boolean(
+    approval_status || payment_status || selectedSegment || selectedAgent ||
+    selectedSalesFilter || selectedCustomerFilter || arrivalDateRange || search ||
+    date_from !== today || date_to !== today,
+  );
+
+  const resetFilters = () => {
+    setSearch("");
+    setApprovalStatus("");
+    setPaymentStatus("");
+    setSelectedSegment(null);
+    setSelectedAgent(null);
+    setSelectedSalesFilter(null);
+    setSelectedCustomerFilter(null);
+    setInvoiceDateRange(defaultDateRange);
+    setArrivalDateRange(undefined);
+    setPage(1);
+  };
+
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
@@ -224,10 +161,10 @@ export default function ReportPage() {
           <div className="flex w-full items-center gap-3 lg:w-auto">
             <div className="w-full lg:w-96">
               <FilterBar
-                search={""}
-                onSearchChange={() => {}}
-                active={false}
-                onReset={() => {}}
+                search={search}
+                onSearchChange={(value) => { setSearch(value); setPage(1); }}
+                active={hasFilters}
+                onReset={resetFilters}
               >
                 <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
                   <div className="w-full">
@@ -238,7 +175,8 @@ export default function ReportPage() {
                       <DateRangePicker
                         value={invoiceDateRange}
                         onChange={(range) => {
-                          setInvoiceDateRange(range);
+                          setInvoiceDateRange(range ?? defaultDateRange);
+                          setPage(1);
                         }}
                       />
                     </div>
@@ -251,8 +189,8 @@ export default function ReportPage() {
                       search={searchSegment}
                       onSearchChange={setSearchSegment}
                       placeholder="Semua"
-                      selectedLabel={null}
-                      selectedKey={null}
+                      selectedLabel={selectedSegment?.name ?? null}
+                      selectedKey={selectedSegment ? String(selectedSegment.id) : null}
                       emptyText={
                         segmentsLoading
                           ? "Memuat segmen..."
@@ -265,7 +203,9 @@ export default function ReportPage() {
                       )}
                       getKey={(item) => String(item.id)}
                       renderItem={(item) => item.name}
-                      onSelect={() => {
+                      onSelect={(item) => {
+                        setSelectedSegment(item);
+                        setPage(1);
                         setSearchSegment("");
                         setOpenSegment(false);
                       }}
@@ -280,7 +220,7 @@ export default function ReportPage() {
                       onSearchChange={setSearchAgent}
                       placeholder="Semua"
                       selectedLabel={selectedAgent?.label ?? null}
-                      selectedKey={null}
+                      selectedKey={selectedAgent?.partner_id ?? null}
                       emptyText={
                         loadingAgents
                           ? "Memuat data agen..."
@@ -291,6 +231,7 @@ export default function ReportPage() {
                       renderItem={(agent) => agent.label}
                       onSelect={(agent) => {
                         setSelectedAgent(agent);
+                        setPage(1);
                         setSearchAgent("");
                         setOpenAgenFilter(false);
                       }}
@@ -305,7 +246,7 @@ export default function ReportPage() {
                       onSearchChange={setSearchKaryawan}
                       placeholder="Semua"
                       selectedLabel={selectedSalesFilter?.name ?? null}
-                      selectedKey={null}
+                      selectedKey={selectedSalesFilter?.id_absen ?? null}
                       emptyText={
                         karyawanLoading
                           ? "Memuat data sales..."
@@ -316,6 +257,7 @@ export default function ReportPage() {
                       renderItem={(item) => item.name}
                       onSelect={(item) => {
                         setSelectedSalesFilter(item);
+                        setPage(1);
                         setSearchKaryawan("");
                         setOpenSalesFilter(false);
                       }}
@@ -330,7 +272,7 @@ export default function ReportPage() {
                       onSearchChange={setCustomerSearch}
                       placeholder="Semua"
                       selectedLabel={selectedCustomerFilter?.name ?? null}
-                      selectedKey={null}
+                      selectedKey={selectedCustomerFilter ? String(selectedCustomerFilter.id) : null}
                       emptyText={
                         customerLoading
                           ? "Memuat customer..."
@@ -343,6 +285,7 @@ export default function ReportPage() {
                       renderItem={(customer) => customer.name}
                       onSelect={(customer) => {
                         setSelectedCustomerFilter(customer);
+                        setPage(1);
                         setCustomerSearch("");
                         setOpenCustomerFilter(false);
                       }}
@@ -357,26 +300,35 @@ export default function ReportPage() {
                         value={arrivalDateRange}
                         onChange={(range) => {
                           setArrivalDateRange(range);
+                        setPage(1);
                         }}
                       />
                     </div>
                   </div>
                   <div className="w-full">
                     <FilterSelect
-                      label="Status"
-                      value={""}
-                      onChange={() => {}}
+                      label="Status Pembayaran"
+                      value={payment_status}
+                      onChange={(value) => { setPaymentStatus(value); setPage(1); }}
                       placeholder="Semua"
                       options={[
-                        { value: "belum_dibayar", label: "Belum Dibayar" },
-                        {
-                          value: "dibayar_sebagian",
-                          label: "Dibayar Sebagian",
-                        },
-                        {
-                          value: "done",
-                          label: "Done",
-                        },
+                        { value: "unpaid", label: "Belum Dibayar" },
+                        { value: "partially_paid", label: "Dibayar Sebagian" },
+                        { value: "paid", label: "Done" },
+                      ]}
+                    />
+                  </div>
+                  <div className="w-full">
+                    <FilterSelect
+                      label="Status Persetujuan"
+                      value={approval_status}
+                      onChange={(value) => { setApprovalStatus(value); setPage(1); }}
+                      placeholder="Semua"
+                      options={[
+                        { value: "draft", label: "Draft" },
+                        { value: "waiting_sales_spv_or_manager", label: "Menunggu Persetujuan SPV/Manager Sales" },
+                        { value: "waiting_finance", label: "Waiting Finance" },
+                        { value: "done", label: "Done" },
                       ]}
                     />
                   </div>
@@ -395,33 +347,41 @@ export default function ReportPage() {
         <div className="shrink-0 border-b bg-slate-50/50 px-4 py-2 dark:border-slate-700 dark:bg-slate-900/30 sm:px-6">
           <TablePagination
             leftSlot={<ColumnVisibility table={table} />}
-            itemPerPage={25}
-            setItemPerPage={() => {}}
-            currentPage={1}
-            lastPage={1}
-            fromPage={0}
-            toPage={0}
-            totalData={0}
-            onPrev={() => {}}
-            onNext={() => {}}
+            itemPerPage={itemPerPage}
+            setItemPerPage={(value) => { setItemPerPage(value); setPage(1); }}
+            currentPage={currentPage}
+            lastPage={lastPage}
+            fromPage={fromPage}
+            toPage={toPage}
+            totalData={totalData}
+            onPrev={() => setPage(Math.max(1, currentPage - 1))}
+            onNext={() => setPage(Math.min(lastPage, currentPage + 1))}
           />
         </div>
 
+        {error && (
+          <p role="alert" className="shrink-0 bg-red-50 px-4 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>
+        )}
         <>
           <div className="hidden min-h-0 min-w-0 flex-1 flex-col md:flex">
             <DataTable
               table={table}
-              stickyColumnId="invoice_id"
+              stickyColumnId="invoice_number"
               getBodyCellClassName={getReportBodyCellClassName}
-              // loading={loadingData}
+              loading={loading}
               cellClassName="px-3 py-2"
               containerClassName="scrollbar-thumb-transparent"
             />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3 scrollbar-thin scrollbar-thumb-slate-300/60 scrollbar-track-transparent hover:scrollbar-thumb-slate-400 dark:scrollbar-thumb-slate-700 md:hidden">
-            <MobileReportList
-              reports={table.getRowModel().rows.map((row) => row.original)}
-            />
+            {loading ? (
+              <p className="py-8 text-center text-sm text-slate-500">Sedang memuat data...</p>
+            ) : (
+              <MobileReportList
+                reports={table.getRowModel().rows.map((row) => row.original)}
+                categories={categories}
+              />
+            )}
           </div>
         </>
       </div>

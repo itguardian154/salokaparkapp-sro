@@ -254,8 +254,8 @@ const UpdateMasterSegment = ({
     setForm((previous) => ({
       ...previous,
       details: [
-        ...previous.details,
         { ...initialDetail, sub_details: [{ ...initialSubDetail }] },
+        ...previous.details,
       ],
     }));
 
@@ -282,7 +282,7 @@ const UpdateMasterSegment = ({
         index === detailIndex
           ? {
               ...detail,
-              sub_details: [...detail.sub_details, { ...initialSubDetail }],
+              sub_details: [{ ...initialSubDetail }, ...detail.sub_details],
             }
           : detail,
       ),
@@ -323,8 +323,8 @@ const UpdateMasterSegment = ({
                   ? {
                       ...subDetail,
                       options: [
-                        ...subDetail.options,
                         { name: "", is_active: true },
+                        ...subDetail.options,
                       ],
                     }
                   : subDetail,
@@ -332,6 +332,7 @@ const UpdateMasterSegment = ({
             },
       ),
     }));
+    setValidationErrors({});
   };
 
   const handleRemoveOption = (
@@ -663,7 +664,7 @@ const UpdateMasterSegment = ({
                                         option.id ??
                                         `new-${detailIndex}-${subIndex}-${optionIndex}`
                                       }
-                                      className="grid grid-cols-2 grid-cols-1 gap-2"
+                                      className="flex flex-col lg:flex-row gap-2"
                                     >
                                       <Field className="min-w-0">
                                         <FieldLabel>Nama Option</FieldLabel>
