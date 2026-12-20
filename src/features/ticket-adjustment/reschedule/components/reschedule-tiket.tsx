@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { formatTanggal } from "@/lib/utils";
 import { useRescheduleTiket, type UseRescheduleTiketOptions } from "../hooks/use-reschedule-tiket";
 import RescheduleTicketPreview from "./reschedule-ticket-preview";
+import { FaSave } from "react-icons/fa";
 
 interface RescheduleTiketModalProps extends UseRescheduleTiketOptions {
   salesOrderNumber: string;
@@ -29,8 +30,9 @@ export default function RescheduleTiketModal({ salesOrderNumber, ...options }: R
         <div className="flex justify-end gap-2">
           <Button type="button" variant="destructive" onClick={close} disabled={submitting}>Batal</Button>
           <Button type="submit" form={formId} variant="success" disabled={!canSubmit}>
+             <FaSave size={14} />
             {submitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-            {submitting ? "Menyimpan..." : "Simpan Reschedule"}
+            {submitting ? "Menyimpan..." : "Simpan"}
           </Button>
         </div>
       }

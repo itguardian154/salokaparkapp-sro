@@ -47,6 +47,7 @@ import type { InvoiceOrder } from "@/features/invoice/types/invoice-order";
 import type { ActivityItemData } from "@/components/activity/activity-item";
 
 import { useDetailReservasi } from "../hooks/use-detail-reservasi";
+import { useDownloadReservasiPdf } from "../hooks/use-download-reservasi-pdf";
 import useReservasiApproval from "../hooks/use-reservasi-approval";
 import { updateEventOrderServingLocation } from "../service/reservasi-service";
 import { useReservasiTiket } from "../tiket/hooks/use-reservasi-tiket";
@@ -141,12 +142,19 @@ const DetailReservasi = () => {
         refreshDetail,
     } = useDetailReservasi(id);
 
+    const salesOrderId = detail && !loading && Number(id) === Number(detail.id)
+        ? Number(detail.id)
+        : null;
+    const { downloadingPdf, handleDownloadPdf } = useDownloadReservasiPdf(
+        salesOrderId,
+        detail?.sales_order_number,
+    );
+
     const departmentId = localStorage.getItem("idDepartemen");
     const [openBackToDraft, setOpenBackToDraft] = useState(false);
     const [settlementReservationId, setSettlementReservationId] = useState<number | null>(null);
     const [settlementRefresh, setSettlementRefresh] = useState<{ reservationId: number; loading: boolean } | null>(null);
     const settlementRefreshController = useRef<AbortController | null>(null);
-
     useEffect(() => () => settlementRefreshController.current?.abort(), [id]);
     const {
         canSubmit,
@@ -156,9 +164,7 @@ const DetailReservasi = () => {
         processingApproval,
         handleApprovalAction,
     } = useReservasiApproval({
-        salesOrderId: detail && !loading && Number(id) === Number(detail.id)
-            ? Number(detail.id)
-            : null,
+        salesOrderId,
         salesOrderNumber: detail?.sales_order_number,
         status: detail?.status,
         allowBackToDraft: departmentId === "DP013" || departmentId === "DP008",
@@ -324,6 +330,8 @@ const DetailReservasi = () => {
         setOpenPrintTicket(true);
     };
 
+    const downloadDisabled = downloadingPdf || salesOrderId === null;
+
     // ==============================
     // ACTIONS
     // ==============================
@@ -371,14 +379,13 @@ const DetailReservasi = () => {
 
     actions.push({
         id: "download",
-        label: "Download",
+        label: downloadingPdf ? "Mengunduh..." : "Download",
         icon: <FaDownload size={15} />,
         variant: "blue",
         mobileColor: "bg-blue-600",
         position: "left",
-        onClick: () => {
-            // TODO: Download
-        },
+        disabled: downloadDisabled,
+        onClick: handleDownloadPdf,
     });
 
     if (canApprove) {
@@ -408,6 +415,8 @@ const DetailReservasi = () => {
             },
         );
     }
+
+    const downloadHiddenInMobileFooter = actions.findIndex((action) => action.id === "download") >= 4;
 
     // ==============================
     // LOADING
@@ -492,25 +501,35 @@ const DetailReservasi = () => {
                     footer={<DetailActionFooter actions={actions} floatingOnShortScreen={activeTab === "tiket"} />}
                     scrollContent={activeTab !== "tiket"}
                     headerNavigation={
-                        <Tabs.List
-                            aria-label="Detail Reservasi"
-                            className={`mb-2 grid w-full gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1 sm:flex sm:w-fit dark:border-slate-700 dark:bg-slate-800 ${canAddTickets ? "grid-cols-[1fr_1fr_1.45fr]" : "grid-cols-2"}`}
-                        >
-                            <Tabs.Tab value="reservasi" className={detailTabClassName}>
-                                <ClipboardList size={20} className="shrink-0" aria-hidden="true" />
-                                Reservasi
-                            </Tabs.Tab>
-                            <Tabs.Tab value="tiket" className={detailTabClassName}>
-                                <Ticket size={20} className="shrink-0" aria-hidden="true" />
-                                Daftar Tiket
-                            </Tabs.Tab>
-                            {canAddTickets && (
-                                <Tabs.Tab value="add-tiket" className={detailTabClassName}>
-                                    <TicketPlus size={20} className="shrink-0" aria-hidden="true" />
-                                    Tambah Tiket
+                        <>
+                            <Tabs.List
+                                aria-label="Detail Reservasi"
+                                className={`mb-2 grid w-full gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1 sm:flex sm:w-fit dark:border-slate-700 dark:bg-slate-800 ${canAddTickets ? "grid-cols-[1fr_1fr_1.45fr]" : "grid-cols-2"}`}
+                            >
+                                <Tabs.Tab value="reservasi" className={detailTabClassName}>
+                                    <ClipboardList size={20} className="shrink-0" aria-hidden="true" />
+                                    Reservasi
                                 </Tabs.Tab>
+                                <Tabs.Tab value="tiket" className={detailTabClassName}>
+                                    <Ticket size={20} className="shrink-0" aria-hidden="true" />
+                                    Daftar Tiket
+                                </Tabs.Tab>
+                                {canAddTickets && (
+                                    <Tabs.Tab value="add-tiket" className={detailTabClassName}>
+                                        <TicketPlus size={20} className="shrink-0" aria-hidden="true" />
+                                        Tambah Tiket
+                                    </Tabs.Tab>
+                                )}
+                            </Tabs.List>
+                            {downloadHiddenInMobileFooter && (
+                                <div className={`mb-2 flex justify-end md:hidden ${activeTab === "tiket" ? "md:[@media(max-height:30rem)]:flex" : ""}`}>
+                                    <Button variant="blue" size="sm" disabled={downloadDisabled} onClick={() => void handleDownloadPdf()}>
+                                        <FaDownload size={15} />
+                                        {downloadingPdf ? "Mengunduh..." : "Download PDF"}
+                                    </Button>
+                                </div>
                             )}
-                        </Tabs.List>
+                        </>
                     }
                 >
                     <Tabs.Panel value="reservasi" className="space-y-6">

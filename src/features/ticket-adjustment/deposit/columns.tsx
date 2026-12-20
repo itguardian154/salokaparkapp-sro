@@ -74,7 +74,7 @@ export function getDepositColumns(): ColumnDef<typeof dataTableFeatures, Deposit
       cell: ({ row: { original: source } }) => (
         <Badge
           variant={getDepositStatusVariant(source.status)}
-          className="max-w-full whitespace-normal wrap-anywhere capitalize"
+          className="max-w-full whitespace-normal wrap-break-word px-3 capitalize md:min-w-48"
         >
           {source.status_label || source.status?.replaceAll("_", " ") || "-"}
         </Badge>

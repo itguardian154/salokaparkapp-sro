@@ -52,6 +52,7 @@ export const navMainItems: {
       {
         title: "Agen",
         url: "/master/agen",
+        permission: "agen.view"
       },
       {
         title: "Kategori Produk",
@@ -66,10 +67,13 @@ export const navMainItems: {
       {
         title: "Lokasi Penyajian",
         url: "/master/lokasi-penyajian",
+        permission: "location.view"
+        
       },
       {
         title: "Akun Bank",
         url: "/master/akun-bank",
+        permission: "bank-account.view"
       },
     ],
   },
@@ -100,6 +104,7 @@ export const navMainItems: {
     title: "Customers",
     url: "/customers",
     icon: <FaUserGroup />,
+    permission: "customer.view",
   },
   {
     title: "Invoice",
@@ -111,6 +116,7 @@ export const navMainItems: {
     title: "Reservation",
     url: "/reservation",
     icon: <FaCalendarDays />,
+    permission: "sales-order.view"
   },
   {
     title: "Ticket Adjustment",

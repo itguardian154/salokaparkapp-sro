@@ -6,7 +6,7 @@ export type ArrivalGroup = {
   salesOrderNumber?: string;
   totalTickets: number;
   enteredTickets: number;
-  arrivalStatus: ArrivalControlDetail["arrival_control"]["status"];
+ arrivalStatus: NonNullable<ArrivalControlDetail["arrival_control"]>["status"];
   cateringStatus: string | null;
 };
 
@@ -108,7 +108,7 @@ type ArrivalControlDetail = {
     entered_at: string | null;
     departed_at: string | null;
     status: string;
-  };
+  } | null;
   food_serving_status: {
     ready_at: string | null;
     meal_at: string | null;

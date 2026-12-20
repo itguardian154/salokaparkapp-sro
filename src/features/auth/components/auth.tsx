@@ -1,15 +1,21 @@
 import { useEffect, useState, type ReactNode } from "react";
-import Swal from "sweetalert2";
+import { ArrowLeft, ShieldAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useAuthBootstrap } from "../hooks/use-auth";
 
 type AuthBootstrapProps = {
   children: ReactNode;
 };
 
-const LOGIN_LOADING_KEY = "sro_login_loading_shown";
+const IS_OPENED_KEY = "is_opened";
 const MOBILE_BREAKPOINT = "(max-width: 767px)";
 const SPLASH_DURATION_MS = 4000;
 const SPLASH_FADE_MS = 800;
+const LOGIN_ERROR_REDIRECT_MS = 2500;
+
+function returnToSalokaparkApp() {
+  window.location.href = "https://salokapark.app/salokaparkapp";
+}
 
 export default function AuthBootstrap({ children }: AuthBootstrapProps) {
   const { status, errorMessage } = useAuthBootstrap();
@@ -17,9 +23,10 @@ export default function AuthBootstrap({ children }: AuthBootstrapProps) {
     () => window.matchMedia(MOBILE_BREAKPOINT).matches,
   );
   const [showSplash, setShowSplash] = useState(
-    () => !sessionStorage.getItem(LOGIN_LOADING_KEY),
+    () => sessionStorage.getItem(IS_OPENED_KEY) !== "true",
   );
-  const [fadeOut, setFadeOut] = useState(false);
+  const [splashElapsed, setSplashElapsed] = useState(false);
+  const fadeOut = showSplash && splashElapsed && status === "authenticated";
   const loginFailed = status === "error";
   const lockScroll = !loginFailed && (showSplash || status === "loading");
 
@@ -34,18 +41,28 @@ export default function AuthBootstrap({ children }: AuthBootstrapProps) {
   useEffect(() => {
     if (!showSplash || loginFailed) return;
 
-    sessionStorage.setItem(LOGIN_LOADING_KEY, "true");
-    const fadeTimer = setTimeout(() => setFadeOut(true), SPLASH_DURATION_MS);
-    const dismissTimer = setTimeout(
-      () => setShowSplash(false),
-      SPLASH_DURATION_MS + SPLASH_FADE_MS,
+    if (sessionStorage.getItem(IS_OPENED_KEY) !== "true") {
+      sessionStorage.setItem(IS_OPENED_KEY, "false");
+    }
+
+    const splashTimer = setTimeout(
+      () => setSplashElapsed(true),
+      SPLASH_DURATION_MS,
     );
 
-    return () => {
-      clearTimeout(fadeTimer);
-      clearTimeout(dismissTimer);
-    };
+    return () => clearTimeout(splashTimer);
   }, [loginFailed, showSplash]);
+
+  useEffect(() => {
+    if (!fadeOut) return;
+
+    const dismissTimer = setTimeout(() => {
+      sessionStorage.setItem(IS_OPENED_KEY, "true");
+      setShowSplash(false);
+    }, SPLASH_FADE_MS);
+
+    return () => clearTimeout(dismissTimer);
+  }, [fadeOut]);
 
   useEffect(() => {
     if (!lockScroll) return;
@@ -79,21 +96,64 @@ export default function AuthBootstrap({ children }: AuthBootstrapProps) {
   useEffect(() => {
     if (!loginFailed) return;
 
-    Swal.fire({
-      icon: "error",
-      title: "Login gagal",
-      text: errorMessage,
-      allowOutsideClick: false,
-      allowEscapeKey: false,
-      confirmButtonText: "Kembali",
-      timer: 2500,
-      timerProgressBar: true,
-    }).then(() => {
-      window.location.href = "https://salokapark.app/salokaparkapp";
-    });
-  }, [loginFailed, errorMessage]);
+    const redirectTimer = window.setTimeout(
+      returnToSalokaparkApp,
+      LOGIN_ERROR_REDIRECT_MS,
+    );
+    return () => window.clearTimeout(redirectTimer);
+  }, [loginFailed]);
 
-  if (loginFailed) return null;
+  if (loginFailed) {
+    return (
+      <main className="flex min-h-[100dvh] items-center justify-center bg-primer-20/60 px-4 py-8 dark:bg-slate-950">
+        <div className="w-full max-w-sm motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-300">
+          <img
+            src="/img/logo-saloka.png"
+            alt="Saloka Park"
+            className="mx-auto mb-6 h-auto w-32"
+          />
+
+          <section
+            aria-labelledby="login-error-title"
+            className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-8"
+          >
+            <div className="flex size-13 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+              <ShieldAlert aria-hidden="true" className="size-6" />
+            </div>
+
+            <div role="alert" className="mt-4">
+              <h1 id="login-error-title" className="text-xl font-semibold text-slate-900 dark:text-slate-100">
+                Login gagal
+              </h1>
+              <p className="mt-2 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                {errorMessage || "Silakan masuk kembali melalui Salokapark App."}
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              variant="primer"
+              className="mt-6 h-auto min-h-11 w-full bg-primer-80 px-3 py-2.5 text-center leading-snug whitespace-normal shadow-none hover:bg-primer-100"
+              onClick={returnToSalokaparkApp}
+            >
+              <ArrowLeft aria-hidden="true" className="size-4" />
+              Kembali ke Salokapark App
+            </Button>
+
+            <p className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
+              Anda akan kembali secara otomatis.
+            </p>
+            <div aria-hidden="true" className="mt-3 h-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+              <span
+                className="block h-full origin-left rounded-full bg-primer-60 motion-safe:animate-[toast-progress_linear_forwards]"
+                style={{ animationDuration: `${LOGIN_ERROR_REDIRECT_MS}ms` }}
+              />
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
 
   const videoSrc = isMobile ? "/img/logo-sro-potrait.webm" : "/img/logo-sro.webm";
 

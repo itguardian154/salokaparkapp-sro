@@ -11,9 +11,7 @@ import {
 } from "@/lib/utils";
 import {
   Landmark,
-  Pencil,
   ReceiptText,
-  Send,
   Upload,
   ClipboardList,
   Image,
@@ -23,7 +21,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import { MdWorkHistory } from "react-icons/md";
 import { RiRefund2Line } from "react-icons/ri";
 import { useLocation, useNavigate } from "react-router-dom";
-import TicketAdjustmentApprovalFooter from "../../components/ticket-adjustment-approval-footer";
 import { useTicketAdjustmentDetail } from "../../hooks/use-ticket-adjustment-detail";
 import { getRefundDetail } from "../service/refund-service";
 import type { RefundDetail } from "../types/refund";
@@ -63,36 +60,42 @@ function RefundStatusBadge({
 }) {
   if (!status) return label || "-";
 
-  const normalizedStatus = status.toLowerCase();
+  const normalizedStatus = status.trim().toLowerCase().replace(/[\s-]+/g, "_");
 
   const isSuccess = [
     "approved",
     "completed",
     "done",
     "paid",
+    "transferred",
   ].includes(normalizedStatus);
 
   const isPending =
     normalizedStatus.startsWith("waiting") ||
-    normalizedStatus === "pending";
+    normalizedStatus.startsWith("menunggu") ||
+    normalizedStatus === "pending" ||
+    normalizedStatus.startsWith("pending_");
 
   const isRejected = [
     "rejected",
     "cancelled",
+    "canceled",
   ].includes(normalizedStatus);
 
-  const colorClass = isSuccess
-    ? "border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-400"
+  const variant = isSuccess
+    ? "success"
     : isPending
-      ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400"
+      ? "warning"
       : isRejected
-        ? "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400"
-        : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300";
+        ? "rose"
+        : normalizedStatus === "draft"
+          ? "blue"
+          : "muted";
 
   return (
     <Badge
-      variant="muted"
-      className={`h-auto max-w-full whitespace-normal text-left ${colorClass}`}
+      variant={variant}
+      className="h-auto max-w-full whitespace-normal text-left font-semibold"
     >
       {label ||
         refundStatusLabels[normalizedStatus] ||
@@ -350,46 +353,6 @@ export default function RefundDetailPage() {
       subtitle={refundNumberValue}
       onClose={() =>
         navigate("/ticket-adjustment/refund")
-      }
-      footer={
-        detail && (
-          <TicketAdjustmentApprovalFooter
-            key={`${detail.id}:${detail.status}`}
-            document="Refund"
-            id={detail.id}
-            referenceNumber={refundNumber ?? `#${detail.id}`}
-            checkApproval={!waitingForSalesUpdate}
-            onRefresh={refreshDetail}
-            actions={[
-              {
-                id: "update-refund",
-                label: waitingForSalesUpdate
-                  ? "Edit Refund"
-                  : "Minta Update Sales",
-                icon: waitingForSalesUpdate ? (
-                  <Pencil
-                    size={15}
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Send
-                    size={15}
-                    aria-hidden="true"
-                  />
-                ),
-                variant: "primer",
-                mobileColor: "bg-primer-60",
-                onClick: () =>
-                  setModal({
-                    refundId: detail.id,
-                    kind: waitingForSalesUpdate
-                      ? "edit"
-                      : "request",
-                  }),
-              },
-            ]}
-          />
-        )
       }
     >
       {/* ERROR START */}

@@ -10,6 +10,7 @@ interface MobileDataCardProps<TData extends RowData> {
   icon?: ReactNode;
   emptyTitle?: string;
   emptyDescription?: string;
+  fullWidthColumns?: readonly string[];
 }
 
 const MobileDataCard = <TData extends RowData>({
@@ -19,6 +20,7 @@ const MobileDataCard = <TData extends RowData>({
   icon,
   emptyTitle = "Belum ada data agen",
   emptyDescription = "Data agen akan ditampilkan di sini.",
+  fullWidthColumns = [],
 }: MobileDataCardProps<TData>) => {
   const rows = table.getRowModel().rows;
 
@@ -154,7 +156,7 @@ const MobileDataCard = <TData extends RowData>({
                   return (
                     <div
                       key={cell.id}
-                      className="min-w-0 border-b border-slate-100 py-3 last:border-b-0 dark:border-slate-700/80"
+                      className={`min-w-0 border-b border-slate-100 py-3 last:border-b-0 dark:border-slate-700/80 ${fullWidthColumns.includes(column.id) ? "col-span-2" : ""}`}
                     >
                       <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                         {label}

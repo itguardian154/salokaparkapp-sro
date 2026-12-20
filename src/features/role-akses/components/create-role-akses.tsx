@@ -163,7 +163,7 @@ const CreateRoleAkses = ({
             disabled={submitting || loadingPermission}
           >
             <FaSave size={14} />
-            {submitting ? "Menyimpan..." : "Simpan Role"}
+            {submitting ? "Menyimpan..." : "Simpan"}
           </Button>
         </div>
       }

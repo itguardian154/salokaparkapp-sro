@@ -194,6 +194,26 @@ export const getReservasiDetail = async (
   };
 };
 
+export const downloadReservasiPdf = async (
+  id: string,
+  signal?: AbortSignal,
+): Promise<Blob> => {
+  const { data } = await axios.get<Blob>(`${reservasiUrl}/${encodeURIComponent(id)}/pdf`, {
+    responseType: "blob",
+    signal,
+    headers: {
+      ...getAuthHeaders(),
+      Accept: "application/pdf",
+    },
+  });
+
+  if (!data.size || !(await data.slice(0, 1024).text()).includes("%PDF-")) {
+    throw new Error("Server tidak mengembalikan file PDF reservasi yang valid.");
+  }
+
+  return data;
+};
+
 // CREATE RESERVASI
 export const createReservasi = async (
   payload: CreateReservasi,

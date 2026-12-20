@@ -2,7 +2,7 @@ import API_URLS from "@/config/env";
 import { getAuthEmployeeId } from "@/features/auth/utils/auth-storage";
 import axios from "axios";
 
-export type TicketAdjustmentApprovalDocument = "TicketRescheduleRequest" | "Deposit" | "Refund";
+export type TicketAdjustmentApprovalDocument = "TicketRescheduleRequest" | "DepositSourceTicket";
 
 type ApprovalResponse = {
   success: boolean;
