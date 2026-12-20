@@ -20,6 +20,7 @@ import SearchablePopover from "@/components/searchable-popover";
 import PaymentInformation from "./payment-information";
 import { invoicePaymentFormSchema } from "../schemas/invoice-form-schema";
 import usePaymentMethods from "@/features/konfigurasi/metode/hooks/use-payment-methods";
+import { useDepositSources } from "@/features/ticket-adjustment/deposit/hooks/use-deposit";
 
 type CreatePaymentModalProps = {
   open: boolean;
@@ -191,6 +192,15 @@ export default function CreatePaymentModal({
   const isGuaranteeLetter = paymentMethodType === "guarantee_letter";
   const isTransfer = paymentMethodType === "transfer";
   const isDeposit = paymentMethodType === "deposit";
+  const [depositPopoverOpen, setDepositPopoverOpen] = useState(false);
+  const depositSources = useDepositSources({
+    enabled: open && isDeposit,
+    initialStatus: "done",
+    unpaginated: true,
+  });
+  const depositOptions = (depositSources.response?.data ?? []).filter(
+    (deposit) => deposit.status === "done" && Boolean(deposit.deposit_number),
+  );
 
   const destinationAccount = isTransfer
     ? value.toBank || matchingMethod?.account_number || ""
@@ -364,6 +374,9 @@ export default function CreatePaymentModal({
                     paymentMethod: method.name,
                     paymentMethodId: method.id,
                     paymentMethodType: method.type,
+                    ...(isDeposit && method.type !== "deposit"
+                      ? { depositNumber: "", amount: "" }
+                      : {}),
                     toBank:
                       method.type === "transfer"
                         ? (method.account_number ?? "")
@@ -521,13 +534,34 @@ export default function CreatePaymentModal({
                         <span className="text-xs text-red-500">*</span>
                       </FieldLabel>
 
-                      <Input
-                        className="h-10"
-                        value={value.depositNumber}
-                        onChange={(event) =>
-                          updateValue({ depositNumber: event.target.value })
+                      <SearchablePopover
+                        open={depositPopoverOpen}
+                        onOpenChange={setDepositPopoverOpen}
+                        search={depositSources.search}
+                        onSearchChange={depositSources.setSearch}
+                        items={depositOptions}
+                        emptyText={
+                          depositSources.loading
+                            ? "Memuat daftar deposit..."
+                            : (depositSources.error ?? "Deposit tidak ditemukan.")
                         }
-                        placeholder="Isi jika menggunakan deposit"
+                        placeholder="Pilih nomor deposit"
+                        selectedLabel={value.depositNumber || null}
+                        selectedKey={
+                          depositOptions.find(
+                            (deposit) => deposit.deposit_number === value.depositNumber,
+                          )?.id.toString() ?? null
+                        }
+                        getKey={(deposit) => String(deposit.id)}
+                        renderItem={(deposit) => deposit.deposit_number}
+                        onSelect={(deposit) => {
+                          updateValue({
+                            depositNumber: deposit.deposit_number,
+                            amount: deposit.amount,
+                          });
+                          setDepositPopoverOpen(false);
+                          setValidationErrors({});
+                        }}
                       />
                       {validationErrors.depositNumber && (
                         <p className="text-sm text-red-500" role="alert">

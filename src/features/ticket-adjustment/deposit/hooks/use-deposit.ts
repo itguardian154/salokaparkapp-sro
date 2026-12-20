@@ -23,14 +23,18 @@ function mergeOptions(previous: FilterOption[], current: FilterOption[]) {
   return [...options.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
-export function useDepositSources() {
+export function useDepositSources({
+  enabled = true,
+  initialStatus = "",
+  unpaginated = false,
+} = {}) {
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(initialStatus);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [result, setResult] = useState<DepositSourceListResult>();
   const query = search.trim().toLowerCase();
-  const allPages = Boolean(query);
+  const allPages = unpaginated || Boolean(query);
   const serverPage = allPages ? 1 : page;
   const serverPageSize = allPages ? 100 : pageSize;
   const request = useMemo<DepositSourceListRequest>(() => ({
@@ -39,6 +43,8 @@ export function useDepositSources() {
   }), [serverPage, serverPageSize, status, allPages]);
 
   useEffect(() => {
+    if (!enabled) return;
+
     const controller = new AbortController();
 
     async function loadDepositSources() {
@@ -87,7 +93,7 @@ export function useDepositSources() {
 
     void loadDepositSources();
     return () => controller.abort();
-  }, [request]);
+  }, [enabled, request]);
 
   const current = result?.request === request ? result : undefined;
   const response = useMemo<DepositSourceListResponse | undefined>(() => {
@@ -100,6 +106,7 @@ export function useDepositSources() {
       record.deposit_id,
       record.sales_order_id,
     ].some((value) => value != null && String(value).toLowerCase().includes(query)));
+    if (unpaginated) return { data: matches };
     if (!loaded.meta) return { data: matches };
 
     const total = matches.length;
@@ -117,12 +124,12 @@ export function useDepositSources() {
         total,
       },
     };
-  }, [current, allPages, query, page, pageSize]);
+  }, [current, allPages, query, page, pageSize, unpaginated]);
 
   return {
     response,
     error: current?.error,
-    loading: !current,
+    loading: enabled && !current,
     search,
     status,
     pageSize,
@@ -143,7 +150,7 @@ export function useDepositSources() {
     resetFilters: () => {
       setPage(1);
       setSearch("");
-      setStatus("");
+      setStatus(initialStatus);
     },
   };
 }
