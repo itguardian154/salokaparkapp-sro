@@ -8,7 +8,11 @@ import type {
 
 const DEFAULT_ITEM_PER_PAGE = 25;
 
-const useMasterProduk = () => {
+type UseMasterProdukOptions = {
+  is_active?: boolean;
+};
+
+const useMasterProduk = (options: UseMasterProdukOptions = {}) => {
   const [loadingData, setLoadingData] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dataMasterProduk, setDataMasterProduk] = useState<ProdukRecord[]>([]);
@@ -18,7 +22,7 @@ const useMasterProduk = () => {
       department_id: "",
       category_id: "",
       status: "",
-      is_active: "",
+      is_active: options.is_active === undefined ? "" : String(options.is_active),
     },
   });
 

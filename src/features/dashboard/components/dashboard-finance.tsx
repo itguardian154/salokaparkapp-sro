@@ -1,4 +1,4 @@
-﻿import { CalendarCheck, Clock, ClipboardList, Coins, CreditCard, Hourglass, Landmark, Layers, Receipt, UserRound, Users, Wallet, type LucideIcon } from "lucide-react";
+﻿import { Clock, Coins, CreditCard, Landmark, Layers, Receipt, UserRound, Users, Wallet, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import AppModal from "@/components/base-modal";
 import { formatRupiah } from "@/lib/utils";
@@ -24,9 +24,6 @@ function FinanceSummary() {
       <DashboardMetricCard title="Outstanding (Kekurangan)" value={formatRupiah(financeSummary.outstanding)} icon={Clock} tone="amber" subtitle={(
         <p className={subtitleClassName}>{financeSummary.outstandingGroups} Group</p>
       )} />
-      <DashboardMetricCard title="Total Event Order" value={`${financeSummary.totalEO} EO`} icon={ClipboardList} tone="emerald" />
-      <DashboardMetricCard title="EO Pending Approval" value={`${financeSummary.pendingEO} EO`} icon={Hourglass} tone="blue" />
-      <DashboardMetricCard title="EO Disetujui" value={`${financeSummary.approvedEO} EO`} icon={CalendarCheck} tone="purple" />
     </section>
   );
 }

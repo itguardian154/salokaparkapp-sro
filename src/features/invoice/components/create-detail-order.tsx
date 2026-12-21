@@ -64,7 +64,7 @@ export default function CreateDetailInvoice({
     error: produkError,
     searchData: searchProduk,
     setSearchData: setSearchProduk,
-  } = useMasterProduk();
+  } = useMasterProduk({ is_active: true });
 
   const [openProduk, setOpenProduk] = useState(false);
   const [selectedProduk, setSelectedProduk] = useState<SelectedProduct | null>(

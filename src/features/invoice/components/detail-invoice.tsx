@@ -277,6 +277,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
   const [formData, setFormData] = useState<InvoiceFormData>(
     createInitialInvoiceFormData,
   );
+  const nextCustomerGroupTagId = useRef(0);
 
   // State validasi
   const [validationErrors, setValidationErrors] = useState<
@@ -377,17 +378,30 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     selectedBusinessDetail?.sub_details ?? []
   ).filter((item) => item.is_active && item.name);
   
+  const orderCustomerGroupTags = <T extends { id: string }>(
+    tags: T[],
+    order: string[],
+  ) =>
+    [...tags].sort((left, right) => {
+      const leftIndex = order.indexOf(left.id);
+      const rightIndex = order.indexOf(right.id);
+      return (
+        (leftIndex < 0 ? order.length : leftIndex) -
+        (rightIndex < 0 ? order.length : rightIndex)
+      );
+    });
+
   const formatCustomerGroupName = (
     jenjangId: string,
     statusId: string,
     number: string,
-    customTag = formData.customCustomerGroupTag,
+    customTags = formData.customCustomerGroupTags,
     tagOrder = formData.customerGroupTagOrder,
   ) => {
     const statusName = segmentStatusOptions.find(
       (item) => String(item.id) === statusId,
     )?.name;
-    const parts = [
+    const educationParts = [
       {
         id: "jenjang",
         label: subDetailOptions.find((item) => String(item.id) === jenjangId)
@@ -404,21 +418,13 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
         label: customerGroupNumberOptions.find((item) => item.value === number)
           ?.label,
       },
-      { id: "custom", label: customTag },
     ].filter((item): item is { id: string; label: string } =>
       Boolean(item.label),
     );
-    const defaultOrder = ["jenjang", "status", "nomor", "custom"];
-    return parts
-      .sort((left, right) => {
-        const leftIndex = tagOrder.indexOf(left.id);
-        const rightIndex = tagOrder.indexOf(right.id);
-        const leftRank =
-          leftIndex < 0 ? defaultOrder.indexOf(left.id) : leftIndex;
-        const rightRank =
-          rightIndex < 0 ? defaultOrder.indexOf(right.id) : rightIndex;
-        return leftRank - rightRank;
-      })
+    return orderCustomerGroupTags(
+      [...(isEducationSegment ? educationParts : []), ...customTags],
+      tagOrder,
+    )
       .map((item) => item.label)
       .join(" ");
   };
@@ -432,6 +438,25 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
           customerCityName: "",
           customerContact: "",
         };
+  const updateCustomerGroupName = (
+    current: InvoiceFormData,
+    changes: Partial<InvoiceFormData>,
+  ): InvoiceFormData => {
+    const next = { ...current, ...changes };
+    const customerGroupName = formatCustomerGroupName(
+      next.customerEducationLevelId,
+      next.customerGroupStatusId,
+      next.customerGroupNumber,
+      next.customCustomerGroupTags,
+      next.customerGroupTagOrder,
+    );
+    return {
+      ...next,
+      customerGroupName,
+      ...resetCustomerLocationIfEmpty(customerGroupName),
+    };
+  };
+
   const customerEducationTags: {
     id: string;
     label: string;
@@ -443,23 +468,9 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
               id: "jenjang",
               label: selectedSubDetail.name,
               onRemove: () =>
-                setFormData((current) => ({
-                  ...current,
+                setFormData((current) => updateCustomerGroupName(current, {
                   customerEducationLevelId: "",
                   customerGroupStatusId: "",
-                  customerGroupName: formatCustomerGroupName(
-                    "",
-                    "",
-                    current.customerGroupNumber,
-                  ),
-                  ...resetCustomerLocationIfEmpty(
-                    formatCustomerGroupName(
-                      "",
-                      "",
-                      current.customerGroupNumber,
-                      current.customCustomerGroupTag,
-                    ),
-                  ),
                 })),
             }
           : null,
@@ -468,22 +479,8 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
               id: "status",
               label: selectedStatusOption.name,
               onRemove: () =>
-                setFormData((current) => ({
-                  ...current,
+                setFormData((current) => updateCustomerGroupName(current, {
                   customerGroupStatusId: "",
-                  customerGroupName: formatCustomerGroupName(
-                    current.customerEducationLevelId,
-                    "",
-                    current.customerGroupNumber,
-                  ),
-                  ...resetCustomerLocationIfEmpty(
-                    formatCustomerGroupName(
-                      current.customerEducationLevelId,
-                      "",
-                      current.customerGroupNumber,
-                      current.customCustomerGroupTag,
-                    ),
-                  ),
                 })),
             }
           : null,
@@ -495,86 +492,26 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                   (item) => item.value === formData.customerGroupNumber,
                 )?.label ?? formData.customerGroupNumber,
               onRemove: () =>
-                setFormData((current) => ({
-                  ...current,
+                setFormData((current) => updateCustomerGroupName(current, {
                   customerGroupNumber: "",
-                  customerGroupName: formatCustomerGroupName(
-                    current.customerEducationLevelId,
-                    current.customerGroupStatusId,
-                    "",
-                  ),
-                  ...resetCustomerLocationIfEmpty(
-                    formatCustomerGroupName(
-                      current.customerEducationLevelId,
-                      current.customerGroupStatusId,
-                      "",
-                      current.customCustomerGroupTag,
-                    ),
-                  ),
-                })),
-            }
-          : null,
-        formData.customCustomerGroupTag
-          ? {
-              id: "custom",
-              label: formData.customCustomerGroupTag,
-              onRemove: () =>
-                setFormData((current) => ({
-                  ...current,
-                  customCustomerGroupTag: "",
-                  customerGroupName: formatCustomerGroupName(
-                    current.customerEducationLevelId,
-                    current.customerGroupStatusId,
-                    current.customerGroupNumber,
-                    "",
-                  ),
-                  ...resetCustomerLocationIfEmpty(
-                    formatCustomerGroupName(
-                      current.customerEducationLevelId,
-                      current.customerGroupStatusId,
-                      current.customerGroupNumber,
-                      "",
-                    ),
-                  ),
                 })),
             }
           : null,
       ]
         .filter((tag) => tag !== null)
-        .sort((left, right) => {
-          const order = formData.customerGroupTagOrder;
-          const defaultOrder = ["jenjang", "status", "nomor", "custom"];
-          const leftIndex = order.indexOf(left.id);
-          const rightIndex = order.indexOf(right.id);
-          return (
-            (leftIndex < 0 ? defaultOrder.indexOf(left.id) : leftIndex) -
-            (rightIndex < 0 ? defaultOrder.indexOf(right.id) : rightIndex)
-          );
-        })
     : [];
   const customerFieldTags = formData.customerId
     ? []
-    : isEducationSegment
-      ? customerEducationTags
-      : formData.customCustomerGroupTag
-        ? [
-            {
-              id: "custom",
-              label: formData.customCustomerGroupTag,
-              onRemove: () =>
-                setFormData((current) => ({
-                  ...current,
-                  customCustomerGroupTag: "",
-                  customerGroupName: "",
-                  customerProvinceId: null,
-                  customerCityId: null,
-                  customerProvinceName: "",
-                  customerCityName: "",
-                  customerContact: "",
-                })),
-            },
-          ]
-        : [];
+    : orderCustomerGroupTags([
+        ...customerEducationTags,
+        ...formData.customCustomerGroupTags.map((tag) => ({
+          ...tag,
+          onRemove: () => setFormData((current) => updateCustomerGroupName(current, {
+            customCustomerGroupTags: current.customCustomerGroupTags.filter((item) => item.id !== tag.id),
+            customerGroupTagOrder: current.customerGroupTagOrder.filter((id) => id !== tag.id),
+          })),
+        })),
+      ], formData.customerGroupTagOrder);
 
   // Sesuaikan segmen otomatis untuk tipe order perjalanan
   useEffect(() => {
@@ -1901,7 +1838,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                       customerEducationLevelId: "",
                       customerGroupStatusId: "",
                       customerGroupNumber: "",
-                      customCustomerGroupTag: "",
+                      customCustomerGroupTags: [],
                       customerGroupTagOrder: [],
                       customerGroupName: "",
 
@@ -1994,7 +1931,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                       customerEducationLevelId: "",
                       customerGroupStatusId: "",
                       customerGroupNumber: "",
-                      customCustomerGroupTag: "",
+                      customCustomerGroupTags: [],
                       customerGroupTagOrder: [],
                       customerGroupName: "",
                       customerId: null,
@@ -2333,7 +2270,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                           customerEducationLevelId: "",
                           customerGroupStatusId: "",
                           customerGroupNumber: "",
-                          customCustomerGroupTag: "",
+                          customCustomerGroupTags: [],
                           customerGroupTagOrder: [],
                           customerGroupName: "",
                           customerId: null,
@@ -2567,6 +2504,8 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                           ...current,
                           customerId: null,
                           customerGroupName: "",
+                          customCustomerGroupTags: [],
+                          customerGroupTagOrder: [],
                           customerProvinceId: null,
                           customerCityId: null,
                           customerProvinceName: "",
@@ -2580,42 +2519,31 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                         }));
                       }}
                       onReorderTags={(ids) =>
-                        setFormData((current) => ({
-                          ...current,
+                        setFormData((current) => updateCustomerGroupName(current, {
                           customerGroupTagOrder: ids,
-                          customerGroupName: formatCustomerGroupName(
-                            current.customerEducationLevelId,
-                            current.customerGroupStatusId,
-                            current.customerGroupNumber,
-                            current.customCustomerGroupTag,
-                            ids,
-                          ),
                         }))
                       }
-                      onAddTextTag={(text) =>
-                        setFormData((current) => ({
-                          ...current,
-                          customCustomerGroupTag: [
-                            current.customCustomerGroupTag,
-                            text,
-                          ]
-                            .filter(Boolean)
-                            .join(" "),
-                          customerGroupName: isEducationSegment
-                            ? formatCustomerGroupName(
-                                current.customerEducationLevelId,
-                                current.customerGroupStatusId,
-                                current.customerGroupNumber,
-                                [current.customCustomerGroupTag, text]
-                                  .filter(Boolean)
-                                  .join(" "),
-                              )
-                            : [current.customerGroupName, text]
-                                .filter(Boolean)
-                                .join(" "),
-                          customerId: null,
-                        }))
-                      }
+                      onAddTextTag={(text) => {
+                        const label = text.trim();
+                        if (!label) return;
+                        const tag = {
+                          id: `custom-${++nextCustomerGroupTagId.current}`,
+                          label,
+                        };
+                        setFormData((current) => {
+                          const existingName = !isEducationSegment && current.customCustomerGroupTags.length === 0
+                            ? current.customerGroupName.trim()
+                            : "";
+                          const customTags = existingName
+                            ? [{ id: "existing-name", label: existingName }]
+                            : current.customCustomerGroupTags;
+
+                          return updateCustomerGroupName(current, {
+                            customCustomerGroupTags: [...customTags, tag],
+                            customerId: null,
+                          });
+                        });
+                      }}
                       onSelect={(customer) => {
                         const segmentId =
                           customer.segment?.id ?? customer.segment_id;
@@ -2663,7 +2591,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                         setFormData((current) => ({
                           ...current,
                           customerGroupName: customer.name,
-                          customCustomerGroupTag: "",
+                          customCustomerGroupTags: [],
                           customerGroupTagOrder: [],
                           customerEmail: customer.email ?? "",
                           customerContactPerson: customer.contact_person ?? "",

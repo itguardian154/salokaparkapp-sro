@@ -590,17 +590,17 @@ const CreateMasterProduk = ({
                     <TicketPercent className="size-4" />
                   </div>
                   <div className="space-y-0.5">
-                    <p className="text-sm font-semibold text-slate-800">
+                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                       Bonus Tiket
                     </p>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-400 dark:text-slate-100">
                       Atur ketentuan bonus tiket untuk produk ini.
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-slate-500 dark:text-slate-100">
                     {bonus.has_bonus ? "Aktif" : "Nonaktif"}
                   </span>
                   <Checkbox

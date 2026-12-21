@@ -28,8 +28,7 @@ export type InvoiceFormData = {
   customerEducationLevelId: string;
   customerGroupStatusId: string;
   customerGroupNumber: string;
-  customCustomerGroupTag: string;
-  customCustomerGroupTags: string[];
+  customCustomerGroupTags: { id: string; label: string }[];
   customerGroupTagOrder: string[];
   customerGroupName: string;
   customerId: number | null;
@@ -64,7 +63,6 @@ export const createInitialInvoiceFormData = (): InvoiceFormData => ({
   customerEducationLevelId: "",
   customerGroupStatusId: "",
   customerGroupNumber: "",
-  customCustomerGroupTag: "",
   customCustomerGroupTags: [],
   customerGroupTagOrder: [],
   customerGroupName: "",
