@@ -188,10 +188,12 @@ export default function CustomerSuggestionField({
                 !existingOnly &&
                 !inputDisabled &&
                 event.key === "Enter" &&
-                text.trim()
+                !event.nativeEvent.isComposing
               ) {
                 event.preventDefault();
-                onAddTextTag(text.trim());
+                const label = text.trim();
+                if (!label) return;
+                onAddTextTag(label);
                 setText("");
                 if (searchEnabled) setOpen(true);
               }

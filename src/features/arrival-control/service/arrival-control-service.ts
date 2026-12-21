@@ -9,7 +9,7 @@ import type {
 } from "../types/arrival-control";
 
 export const DEFAULT_ARRIVAL_CONTROL_PER_PAGE = 26;
-const arrivalControlUrl = `${API_URLS.sro}arrival-control`;
+const arrivalControlUrl = new URL("/api/arrival-control", API_URLS.sro).toString();
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("token");
@@ -39,7 +39,7 @@ export const confirmArrivalGroup = async (
 ): Promise<ArrivalConfirmationResponse> => {
   const response = await axios.post<ArrivalConfirmationResponse>(
     `${arrivalControlUrl}/${salesOrderId}/${action}`,
-    undefined,
+    {},
     { headers: getAuthHeaders() },
   );
 
