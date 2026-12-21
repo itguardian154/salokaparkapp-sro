@@ -13,6 +13,7 @@ type DateRangePickerProps = (
       mode?: "range";
       value: DateRange | undefined;
       onChange: (value: DateRange | undefined) => void;
+      required?: boolean;
     }
   | {
       mode: "single";
@@ -125,10 +126,11 @@ export default function DateRangePicker(props: DateRangePickerProps) {
             navLayout="around"
             startMonth={new Date(currentYear - 10, 0)}
             endMonth={new Date(currentYear + 20, 11, 31)}
-            min={1}
+            min={0}
+            required={props.required}
             resetOnSelect
             selected={props.value}
-            onSelect={(range) => {
+            onSelect={(range: DateRange | undefined) => {
               props.onChange(range);
               if (range?.from && range.to) setOpen(false);
             }}

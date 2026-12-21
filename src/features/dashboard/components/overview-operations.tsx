@@ -1,6 +1,5 @@
 import { Tabs } from "@base-ui/react/tabs";
 import {
-  Check,
   ChevronDown,
   ClipboardList,
   ConciergeBell,
@@ -20,6 +19,7 @@ import AppModal from "@/components/base-modal";
 import { Button } from "@/components/ui/button";
 import OverviewGroupTable from "./overview-group-table";
 import OverviewOperationalRow from "./overview-operational-row";
+import EventEmptyState from "./event-empty-state";
 import {
   groupOrders,
   operationalOrders,
@@ -294,7 +294,7 @@ export default function OverviewOperations({ hasData }: { hasData: boolean }) {
       </article>
 
       <div className="grid gap-3">
-        <article className={panelClassName}>
+        <article className={`${panelClassName} flex flex-col`}>
           <div className="flex items-start gap-3">
             <ClipboardList
               size={27}
@@ -311,16 +311,7 @@ export default function OverviewOperations({ hasData }: { hasData: boolean }) {
             </div>
           </div>
 
-          <p className="mt-2 flex items-center gap-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
-            <Check
-              size={16}
-              className="shrink-0 rounded-full bg-emerald-500 p-0.5 text-white"
-              aria-hidden="true"
-            />
-            {hasData
-              ? "Kebutuhan sesuai dengan jadwal event hari ini"
-              : "Tidak ada kebutuhan pada tanggal yang dipilih"}
-          </p>
+          <EventEmptyState />
         </article>
       </div>
 

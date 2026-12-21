@@ -105,6 +105,6 @@ export type ReportFilters = {
   partner_id: string;
   sales_person_id: string;
   customer_id: string;
-  arrival_date_from: string;
-  arrival_date_to: string;
+  invoice_date_from: string;
+  invoice_date_to: string;
 };

@@ -52,6 +52,7 @@ createRoot(document.getElementById("root")!).render(
 
                 {/* Master */}
                 <Route path="/master/produk" element={<MasterProdukPage />} />
+                <Route path="/master/produk/detail/:id" element={<MasterProdukPage />} />
                 <Route path="/master/agen" element={<MasterAgentPage />} />
                 <Route
                   path="/master/kategori-produk"

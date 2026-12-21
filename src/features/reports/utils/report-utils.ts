@@ -34,9 +34,9 @@ export function filterReportRows(rows: ReportsRecord[], filters: ReportFilters) 
     if (filters.partner_id && String(row.partner_id) !== filters.partner_id) return false;
     if (filters.sales_person_id && String(row.sales_person_id) !== filters.sales_person_id) return false;
     if (filters.customer_id && String(row.customer_id) !== filters.customer_id) return false;
-    const arrival_date = getReportDate(row.arrival_date);
-    if (filters.arrival_date_from && (!arrival_date || arrival_date < filters.arrival_date_from)) return false;
-    if (filters.arrival_date_to && (!arrival_date || arrival_date > filters.arrival_date_to)) return false;
+    const invoiceDate = getReportDate(row.invoice?.invoice_date);
+    if (filters.invoice_date_from && (!invoiceDate || invoiceDate < filters.invoice_date_from)) return false;
+    if (filters.invoice_date_to && (!invoiceDate || invoiceDate > filters.invoice_date_to)) return false;
     return !search || [
       row.invoice_number, row.sales_order_number, row.customer_name,
       row.partner_name, row.sales_person_name, row.segment_name,

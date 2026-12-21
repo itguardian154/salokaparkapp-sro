@@ -2,7 +2,7 @@ import API_URLS from "@/config/env";
 import { getAuthEmployeeId } from "@/features/auth/utils/auth-storage";
 import axios from "axios";
 
-export type TicketAdjustmentApprovalDocument = "TicketRescheduleRequest" | "DepositSourceTicket";
+export type TicketAdjustmentApprovalDocument = "TicketRescheduleRequest" | "DepositSource";
 
 type ApprovalResponse = {
   success: boolean;
@@ -27,7 +27,12 @@ async function postTicketAdjustmentApproval(
   try {
     const { data } = await axios.post<ApprovalResponse>(
       `${API_URLS.sro}approval/${endpoint}`,
-      { model: document, form: document, id: requestId, uid: getAuthEmployeeId() },
+      {
+        model: document,
+        form: document === "DepositSource" ? "Deposit" : document,
+        id: requestId,
+        uid: getAuthEmployeeId(),
+      },
       { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal },
     );
 

@@ -28,7 +28,7 @@ type TicketAdjustmentApprovalFooterProps = {
 
 const documentLabels: Record<TicketAdjustmentApprovalDocument, string> = {
   TicketRescheduleRequest: "Reschedule",
-  DepositSourceTicket: "Deposit",
+  DepositSource: "Deposit",
 };
 
 export default function TicketAdjustmentApprovalFooter({

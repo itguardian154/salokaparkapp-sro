@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { DateRange } from "react-day-picker";
 import DateRangePicker from "@/components/date-range-picker";
 import DashboardOverview from "../components/dashboard-overview";
+import DashboardSales from "../components/dashboard-sales";
+import DashboardFinance from "../components/dashboard-finance";
 
 const tabClassName = `
   flex min-h-9 min-w-0 items-center justify-center rounded-lg
@@ -30,6 +32,8 @@ const tabClassName = `
   dark:focus-visible:outline-primer-40
 `;
 
+const panelClassName = "min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-transparent hover:scrollbar-thumb-slate-300/50 dark:hover:scrollbar-thumb-slate-700/60";
+
 export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState("overview");
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
@@ -40,7 +44,7 @@ export default function DashboardPage() {
   return (
     <div className="-mx-4 -mt-4 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-slate-50/70 dark:bg-slate-950">
       <Tabs.Root value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden">
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-700 dark:bg-slate-900 md:px-5">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 bg-gradient-to-br from-slate-100 via-sky-50 to-emerald-50 px-4 py-2 dark:border-slate-700 dark:from-slate-950 dark:via-slate-900 dark:to-emerald-950/40 md:px-5">
           <Tabs.List
             aria-label="Dashboard"
             className="grid w-full grid-cols-3 gap-0.5 rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 sm:flex sm:w-fit dark:border-slate-700 dark:bg-slate-800/80 "
@@ -64,11 +68,15 @@ export default function DashboardPage() {
             </div>
           )}
         </header>
-        <Tabs.Panel value="overview" className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <Tabs.Panel value="overview" className={panelClassName}>
           <DashboardOverview dateRange={dateRange} />
         </Tabs.Panel>
-        <Tabs.Panel value="sales" />
-        <Tabs.Panel value="finance" />
+        <Tabs.Panel value="sales" className={panelClassName}>
+          <DashboardSales />
+        </Tabs.Panel>
+        <Tabs.Panel value="finance" className={panelClassName}>
+          <DashboardFinance />
+        </Tabs.Panel>
       </Tabs.Root>
     </div>
   );

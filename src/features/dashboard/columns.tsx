@@ -1,6 +1,4 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { dataTableFeatures } from "@/components/data-table/table-features";
 import { formatTanggal } from "@/lib/utils";
 import type { EventOrder, EventOrderStatus } from "./data/overview-data";
@@ -13,7 +11,6 @@ const statusStyles: Record<EventOrderStatus, string> = {
 };
 
 export const overviewEventOrderColumns = (
-  onDetail: (order: EventOrder) => void,
 ): ColumnDef<typeof dataTableFeatures, EventOrder, unknown>[] => [
   { id: "numbering", header: "#", cell: ({ row }) => row.index + 1 },
   { accessorKey: "number", header: "No. EO" },
@@ -30,15 +27,6 @@ export const overviewEventOrderColumns = (
         <span className="size-2 rounded-full bg-current" aria-hidden="true" />
         {row.original.status}
       </span>
-    ),
-  },
-  {
-    id: "actions",
-    header: "Aksi",
-    cell: ({ row }) => (
-      <Button type="button" variant="outline" size="sm" className="h-7 gap-1 rounded-full px-3 text-xs" onClick={() => onDetail(row.original)}>
-        Detail <ChevronRight size={14} aria-hidden="true" />
-      </Button>
     ),
   },
 ];

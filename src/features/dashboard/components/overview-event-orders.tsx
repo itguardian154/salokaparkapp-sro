@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
 import { useTable } from "@tanstack/react-table";
-import { List, Search } from "lucide-react";
+import { List } from "lucide-react";
 import AppModal from "@/components/base-modal";
 import DataTable from "@/components/data-table/data-table";
 import { dataTableFeatures } from "@/components/data-table/table-features";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatTanggal } from "@/lib/utils";
 import { overviewEventOrderColumns } from "../columns";
@@ -13,18 +12,13 @@ import { recentEventOrders, type EventOrder } from "../data/overview-data";
 const statuses = ["Approved", "Pending", "Process", "Draft"];
 
 export default function OverviewEventOrders({ hasData }: { hasData: boolean }) {
-  const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [selected, setSelected] = useState<EventOrder | null>(null);
-  const columns = useMemo(() => overviewEventOrderColumns(setSelected), []);
+  const columns = useMemo(() => overviewEventOrderColumns(), []);
   const data = useMemo(() => {
     if (!hasData) return [];
-    const query = search.trim().toLowerCase();
-    return recentEventOrders.filter((order) =>
-      (status === "all" || order.status === status) &&
-      (!query || [order.number, order.group].some((value) => value.toLowerCase().includes(query))),
-    );
-  }, [hasData, search, status]);
+    return recentEventOrders;
+  }, [hasData, status]);
   const table = useTable({ features: dataTableFeatures, data, columns });
 
   return (
@@ -35,16 +29,12 @@ export default function OverviewEventOrders({ hasData }: { hasData: boolean }) {
           Daftar Event Order Terbaru
         </h2>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          <div className="relative min-w-40 flex-1 sm:w-48">
-            <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-            <Input aria-label="Cari Event Order" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari EO..." className="h-8 rounded-full pl-9" />
-          </div>
           <div className="w-36">
             <Select value={status} onValueChange={(value) => { if (value) setStatus(value); }}>
               <SelectTrigger aria-label="Filter status Event Order" className="h-8 rounded-full py-1">
                 <SelectValue>{status === "all" ? "Semua Status" : status}</SelectValue>
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent align="start" alignItemWithTrigger={false}>
                 <SelectItem value="all">Semua Status</SelectItem>
                 {statuses.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
               </SelectContent>

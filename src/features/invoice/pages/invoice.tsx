@@ -14,6 +14,7 @@ import { getInvoiceColumns } from "../columns";
 import FilterSearchable from "@/components/Filter/filter-searchable";
 import MobileFloatingActionButton from "@/components/mobile-floating-action-button";
 import useInvoices from "../hooks/use-invoices";
+import ExportInvoiceFilter from "../components/export-invoice-filter";
 import { useNavigate } from "react-router-dom";
 import { useKaryawan } from "@/features/karyawan/hooks/use-karyawan";
 import type { Karyawan } from "@/features/karyawan/types/karyawan";
@@ -374,6 +375,8 @@ export default function InvoicePage() {
                   </Button>
                 )}
               </div>
+
+              <ExportInvoiceFilter canCreateInvoice={canCreateInvoice} />
             </div>
           </div>
 
@@ -401,7 +404,7 @@ export default function InvoicePage() {
                 containerClassName="scrollbar-thumb-transparent"
               />
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-3 scrollbar-thin scrollbar-thumb-slate-300/60 scrollbar-track-transparent hover:scrollbar-thumb-slate-400 dark:scrollbar-thumb-slate-700 md:hidden">
+            <div className={`min-h-0 flex-1 overflow-y-auto p-3 scrollbar-thin scrollbar-thumb-slate-300/60 scrollbar-track-transparent hover:scrollbar-thumb-slate-400 dark:scrollbar-thumb-slate-700 md:hidden ${canCreateInvoice ? "pb-40" : "pb-24"}`}>
               {error ? (
                 <p
                   role="alert"

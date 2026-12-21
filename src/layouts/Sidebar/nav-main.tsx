@@ -30,7 +30,6 @@ export function NavMain({
     title: string;
     url: string;
     icon?: React.ReactNode;
-    isActive?: boolean;
     permission?: string;
     items?: {
       title: string;
@@ -188,7 +187,7 @@ export function NavMain({
           return (
             <Collapsible
               key={item.title}
-              defaultOpen={item.isActive || hasActiveSubItem}
+              defaultOpen={false}
               className="group/collapsible"
               render={<SidebarMenuItem className="p-0" />}
             >

@@ -3,6 +3,7 @@ import { useTable, type ColumnVisibilityState } from "@tanstack/react-table";
 import { getReportColumns } from "../columns";
 import { getReportBodyCellClassName } from "../report-colors";
 import { useReports } from "../hooks/use-reports";
+import { useExportReport } from "../hooks/use-export-report";
 import { useReportCategories } from "../hooks/use-report-categories";
 import { getReportDate, todayDateRange } from "../utils/report-utils";
 import { useMemo, useState } from "react";
@@ -12,10 +13,12 @@ import type { Segment } from "@/features/master/master-segment/types/master-segm
 import { useSegments } from "@/features/master/master-segment/hooks/use-master-segment";
 import { Button } from "@/components/ui/button";
 import { FaChartPie, FaDownload } from "react-icons/fa6";
+import { Loader2 } from "lucide-react";
 import TablePagination from "@/components/data-table/table-pagination";
 import ColumnVisibility from "@/components/data-table/column-visibility";
 import DataTable from "@/components/data-table/data-table";
 import MobileReportList from "../components/mobile-report-list";
+import MobileFloatingActionButton from "@/components/mobile-floating-action-button";
 import { useKaryawan } from "@/features/karyawan/hooks/use-karyawan";
 import useCustomer from "@/features/customers/hooks/use-customer";
 import useOptionAgent from "@/features/master/master-agen/hooks/use-option-agen";
@@ -29,8 +32,8 @@ import FilterSelect from "@/components/Filter/filter-select";
 
 export default function ReportPage() {
   const [defaultDateRange] = useState(todayDateRange);
-  const [arrivalDateRange, setArrivalDateRange] = useState<DateRange>();
-  const [invoiceDateRange, setInvoiceDateRange] = useState<DateRange | undefined>(defaultDateRange);
+  const [arrivalDateRange, setArrivalDateRange] = useState<DateRange>(defaultDateRange);
+  const [invoiceDateRange, setInvoiceDateRange] = useState<DateRange>();
   const [search, setSearch] = useState("");
   const [approval_status, setApprovalStatus] = useState("");
   const [payment_status, setPaymentStatus] = useState("");
@@ -88,17 +91,19 @@ export default function ReportPage() {
   } = useOptionAgent({ is_active: true });
 
   const today = getReportDate(defaultDateRange.from);
-  const date_from = getReportDate(invoiceDateRange?.from) || today;
-  const date_to = getReportDate(invoiceDateRange?.to) || date_from;
+  const date_from = getReportDate(arrivalDateRange?.from) || today;
+  const date_to = getReportDate(arrivalDateRange?.to) || date_from;
+  const { exporting, handleExport } = useExportReport();
+  const exportCurrentReport = () => void handleExport({ date_from, date_to });
   const filters = useMemo(() => ({
     search,
     segment_id: selectedSegment ? String(selectedSegment.id) : "",
     partner_id: selectedAgent?.partner_id ?? "",
     sales_person_id: selectedSalesFilter?.id_absen ?? "",
     customer_id: selectedCustomerFilter ? String(selectedCustomerFilter.id) : "",
-    arrival_date_from: getReportDate(arrivalDateRange?.from),
-    arrival_date_to: getReportDate(arrivalDateRange?.to),
-  }), [search, selectedSegment, selectedAgent, selectedSalesFilter, selectedCustomerFilter, arrivalDateRange]);
+    invoice_date_from: getReportDate(invoiceDateRange?.from),
+    invoice_date_to: getReportDate(invoiceDateRange?.to ?? invoiceDateRange?.from),
+  }), [search, selectedSegment, selectedAgent, selectedSalesFilter, selectedCustomerFilter, invoiceDateRange]);
   const { rows, loading, error } = useReports({
     date_from,
     date_to,
@@ -125,8 +130,8 @@ export default function ReportPage() {
 
   const hasFilters = Boolean(
     approval_status || payment_status || selectedSegment || selectedAgent ||
-    selectedSalesFilter || selectedCustomerFilter || arrivalDateRange || search ||
-    date_from !== today || date_to !== today,
+    selectedSalesFilter || selectedCustomerFilter || invoiceDateRange?.from || search ||
+    date_from || date_to,
   );
 
   const resetFilters = () => {
@@ -137,8 +142,8 @@ export default function ReportPage() {
     setSelectedAgent(null);
     setSelectedSalesFilter(null);
     setSelectedCustomerFilter(null);
-    setInvoiceDateRange(defaultDateRange);
-    setArrivalDateRange(undefined);
+    setArrivalDateRange(defaultDateRange);
+    setInvoiceDateRange(undefined);
     setPage(1);
   };
 
@@ -170,12 +175,13 @@ export default function ReportPage() {
                   <div className="w-full">
                     <div className="space-y-2">
                       <label className="text-xs font-medium text-slate-500 dark:text-slate-200">
-                        Tanggal Invoice
+                        Tanggal Kedatangan
                       </label>
                       <DateRangePicker
-                        value={invoiceDateRange}
+                        required
+                        value={arrivalDateRange}
                         onChange={(range) => {
-                          setInvoiceDateRange(range ?? defaultDateRange);
+                          setArrivalDateRange(range ?? defaultDateRange);
                           setPage(1);
                         }}
                       />
@@ -294,13 +300,13 @@ export default function ReportPage() {
                   <div className="w-full">
                     <div className="space-y-2">
                       <label className="text-xs font-medium text-slate-500 dark:text-slate-200">
-                        Tanggal Kedatangan
+                        Tanggal Invoice
                       </label>
                       <DateRangePicker
-                        value={arrivalDateRange}
+                        value={invoiceDateRange}
                         onChange={(range) => {
-                          setArrivalDateRange(range);
-                        setPage(1);
+                          setInvoiceDateRange(range);
+                          setPage(1);
                         }}
                       />
                     </div>
@@ -335,10 +341,14 @@ export default function ReportPage() {
                 </div>
               </FilterBar>
             </div>
-            <div className="hidden gap-2 xl:flex">
-              <Button variant="blue" onClick={() => {}}>
-                <FaDownload className="text-[16px]" />
-                Export
+            <div className="hidden gap-2 md:flex">
+              <Button
+                variant="blue"
+                disabled={exporting}
+                onClick={exportCurrentReport}
+              >
+                {exporting ? <Loader2 className="size-4 animate-spin" /> : <FaDownload className="text-[16px]" />}
+                {exporting ? "Exporting..." : "Export"}
               </Button>
             </div>
           </div>
@@ -373,7 +383,7 @@ export default function ReportPage() {
               containerClassName="scrollbar-thumb-transparent"
             />
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-3 scrollbar-thin scrollbar-thumb-slate-300/60 scrollbar-track-transparent hover:scrollbar-thumb-slate-400 dark:scrollbar-thumb-slate-700 md:hidden">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-24 scrollbar-thin scrollbar-thumb-slate-300/60 scrollbar-track-transparent hover:scrollbar-thumb-slate-400 dark:scrollbar-thumb-slate-700 md:hidden">
             {loading ? (
               <p className="py-8 text-center text-sm text-slate-500">Sedang memuat data...</p>
             ) : (
@@ -385,6 +395,13 @@ export default function ReportPage() {
           </div>
         </>
       </div>
+      <MobileFloatingActionButton
+        ariaLabel="Export Report"
+        colorClassName="bg-blue-600 hover:bg-blue-700"
+        disabled={exporting}
+        onClick={exportCurrentReport}
+        icon={exporting ? <Loader2 className="size-5 animate-spin" /> : <FaDownload className="text-xl" />}
+      />
     </section>
   );
 }

@@ -101,36 +101,40 @@ export default function ArrivalGroupCard({
     <Card className="gap-0 overflow-hidden border border-slate-200 bg-white p-0 shadow-md shadow-slate-200/70 transition-shadow hover:shadow-lg hover:shadow-slate-300/60 dark:border-slate-700 dark:bg-slate-800 dark:shadow-black/20 dark:hover:shadow-black/30">
       <div className="p-4 sm:p-5">
         <header className="flex flex-col gap-4 border-b border-slate-100 pb-4 dark:border-slate-700 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-col lg:flex-wrap lg:items-center gap-x-3 gap-y-2">
-              <h3 className="flex min-w-0 items-center gap-2.5 text-base font-semibold leading-tight text-slate-900 dark:text-white sm:text-lg">
-                <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 px-1.5 text-xs font-semibold tabular-nums text-slate-600 dark:bg-slate-700 dark:text-slate-200">
-                  {rowNumber}
-                </span>
-                <span className="min-w-0 break-words">{group.customerName}</span>
-              </h3>
-              <Badge
-                variant={statusStyle?.variant ?? "secondary"}
-                className="gap-1.5 whitespace-nowrap px-2.5 py-0.5 text-xs font-semibold"
-              >
-                {StatusIcon && <StatusIcon aria-hidden="true" />}
-                {statusStyle?.label ?? arrivalStatus}
-              </Badge>
-            </div>
+          <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
+            <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 px-1.5 text-xs font-semibold tabular-nums text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+              {rowNumber}
+            </span>
 
-            <div className="mt-2.5 flex flex-col lg:flex-wrap lg:items-center gap-x-4 gap-y-2 text-xs text-slate-600 dark:text-slate-300 sm:text-sm">
-              {group.city && (
-                <span className="inline-flex min-w-0 items-center gap-1.5">
-                  <MapPin size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
-                  <span className="break-words">{group.city}</span>
-                </span>
-              )}
-            
-              {group.contactPerson && (
-                <span className="inline-flex min-w-0 items-center gap-1.5">
-                  <UserRound size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
-                  <span className="break-words">PIC {group.contactPerson}</span>
-                </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1.5">
+                <h3 className="min-w-0 break-words text-base font-semibold leading-tight text-slate-900 dark:text-white sm:text-lg">
+                  {group.customerName}
+                </h3>
+                <Badge
+                  variant={statusStyle?.variant ?? "secondary"}
+                  className="shrink-0 gap-1.5 whitespace-nowrap px-2.5 py-0.5 text-xs font-semibold"
+                >
+                  {StatusIcon && <StatusIcon aria-hidden="true" />}
+                  {statusStyle?.label ?? arrivalStatus}
+                </Badge>
+              </div>
+
+              {(group.city || group.contactPerson) && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300 sm:text-sm">
+                  {group.city && (
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <MapPin size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
+                      <span className="min-w-0 break-words">{group.city}</span>
+                    </span>
+                  )}
+                  {group.contactPerson && (
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <UserRound size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
+                      <span className="min-w-0 break-words">PIC {group.contactPerson}</span>
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           </div>

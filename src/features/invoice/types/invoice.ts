@@ -63,6 +63,13 @@ export type InvoiceListParams = {
   "filter[has_sales_order]"?: number;
 };
 
+export type InvoiceExportParams = {
+  date_from: string;
+  date_to: string;
+  approval_status?: string;
+  payment_status?: string;
+};
+
 export type InvoiceDetailItem = {
   category_id?: number | null;
   id: number;

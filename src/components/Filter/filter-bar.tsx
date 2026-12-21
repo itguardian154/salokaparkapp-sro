@@ -20,6 +20,54 @@ type FilterBarProps = {
   onReset?: () => void;
 };
 
+type FilterPopoverProps = {
+  trigger: ReactNode;
+  children: ReactNode;
+  filterPanelClassName?: string;
+  onReset?: () => void;
+  resetDisabled?: boolean;
+  actions?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  side?: "top" | "bottom";
+};
+
+export function FilterPopover({
+  trigger,
+  children,
+  filterPanelClassName = "lg:w-150",
+  onReset,
+  resetDisabled,
+  actions,
+  open,
+  onOpenChange,
+  side = "bottom",
+}: FilterPopoverProps) {
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      {trigger}
+      <PopoverContent
+        align="end"
+        side={side}
+        sideOffset={10}
+        className={`${filterPanelClassName} rounded-2xl p-4 space-y-1 bg-white dark:bg-slate-700`}
+      >
+        {children}
+        {(onReset || actions) && (
+          <div className="flex justify-end gap-2 border-t pt-3">
+            {onReset && (
+              <Button size="sm" variant="ghost" disabled={resetDisabled} onClick={onReset}>
+                Reset
+              </Button>
+            )}
+            {actions}
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export default function FilterBar({
   search,
   onSearchChange,
@@ -97,10 +145,13 @@ export default function FilterBar({
 
         {/* Filter */}
         {hasFilter ? (
-          <Popover>
-            <PopoverTrigger
-              aria-label={active ? "Buka filter aktif" : "Buka filter"}
-              className="
+          <FilterPopover
+            filterPanelClassName={filterPanelClassName}
+            onReset={onReset}
+            trigger={
+              <PopoverTrigger
+                aria-label={active ? "Buka filter aktif" : "Buka filter"}
+                className="
                   absolute
                   right-1
                   top-1/2
@@ -120,7 +171,7 @@ export default function FilterBar({
                   focus:ring-2
                   focus:ring-primer-80/30
                 "
-            >
+              >
                 <FaFilter className="h-3.5 w-3.5" aria-hidden="true" />
 
                 {active && (
@@ -138,38 +189,11 @@ export default function FilterBar({
                     "
                   />
                 )}
-            </PopoverTrigger>
-
-            <PopoverContent
-              align="end"
-              sideOffset={10}
-              className={`
-              ${filterPanelClassName}
-              rounded-2xl
-              p-4
-              space-y-1
-              bg-white
-              dark:bg-slate-700
-            `}
+              </PopoverTrigger>
+            }
           >
             {children}
-
-              {onReset && (
-                <div
-                  className="
-                    flex
-                    justify-end
-                    border-t
-                    pt-3
-                  "
-                >
-                  <Button size="sm" variant="ghost" onClick={onReset}>
-                    Reset
-                  </Button>
-                </div>
-              )}
-            </PopoverContent>
-          </Popover>
+          </FilterPopover>
         ) : (
           /* Tidak ada filter */
           <button

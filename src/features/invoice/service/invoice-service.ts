@@ -3,6 +3,7 @@ import API_URLS from "@/config/env";
 import type {
   InvoiceDetail,
   InvoiceDetailResponse,
+  InvoiceExportParams,
   InvoiceListParams,
   InvoiceListResponse,
 } from "../types/invoice";
@@ -29,6 +30,24 @@ export const getInvoices = async (
   );
 
   return response.data;
+};
+
+export const exportInvoices = async (
+  params: InvoiceExportParams,
+  signal?: AbortSignal,
+): Promise<Blob> => {
+  const { data } = await axios.get<Blob>(`${invoiceUrl}/export`, {
+    params,
+    signal,
+    responseType: "blob",
+    headers: getAuthHeaders(),
+  });
+
+  if (!data.size || /json|text\/html/i.test(data.type)) {
+    throw new Error("Server tidak mengembalikan file invoice yang valid.");
+  }
+
+  return data;
 };
 
 export const getInvoiceDetail = async (id: string, signal?: AbortSignal) => {

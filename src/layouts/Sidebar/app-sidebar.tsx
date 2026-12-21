@@ -29,7 +29,6 @@ export const navMainItems: {
   title: string;
   url: string;
   icon?: React.ReactNode;
-  isActive?: boolean;
   permission?: string;
   items?: { title: string; url: string; permission?: string }[];
 }[] = [
@@ -42,7 +41,6 @@ export const navMainItems: {
     title: "Master Data",
     url: "/master/produk",
     icon: <FaDatabase />,
-    isActive: true,
     items: [
       {
         title: "Produk",
@@ -82,7 +80,6 @@ export const navMainItems: {
     title: "Konfigurasi",
     url: "/konfigurasi-tiket",
     icon: <MdOutlineSettingsInputComponent />,
-    isActive: true,
     permission: "configuration.view",
     items: [
       {
@@ -122,7 +119,6 @@ export const navMainItems: {
     title: "Ticket Adjustment",
     url: "/ticket-adjustment",
     icon: <FaTicket />,
-    isActive: true,
     items: [
       {
         title: "Refund",

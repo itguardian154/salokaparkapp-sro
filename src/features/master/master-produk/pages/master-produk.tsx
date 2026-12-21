@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
 import { useTable } from "@tanstack/react-table";
 import type { ColumnVisibilityState } from "@tanstack/react-table";
@@ -35,11 +36,14 @@ import type {
 import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 export default function MasterProdukPage() {
+  const navigate = useNavigate();
+  const { id } = useParams<{ id: string }>();
+  const productId = Number(id);
+  const selectedProdukId = Number.isSafeInteger(productId) && productId > 0 ? productId : null;
+  const isDetailMasterOpen = id !== undefined;
   const canCreateProduk =  hasPermission("product.create");
   const canUpdateProduk =  hasPermission("product.update");
-  const [isDetailMasterOpen, setIsDetailMasterOpen] = useState(false);
   const [isCreateMasterOpen, setIsCreateMasterOpen] = useState(false);
-  const [selectedProdukId, setSelectedProdukId] = useState<number | null>(null);
   const [isEditMasterOpen, setIsEditMasterOpen] = useState(false);
   const [selectedEditProdukId, setSelectedEditProdukId] = useState<
     number | null
@@ -92,11 +96,14 @@ export default function MasterProdukPage() {
   } = useDepartemen();
 
   const {
-    produk: detailProduk,
+    produk: loadedDetailProduk,
     loading: loadingDetail,
     error: detailError,
     refetch: refetchDetailProduk,
   } = useDetailProduk(selectedProdukId, isDetailMasterOpen);
+  const detailProduk = loadedDetailProduk && Number(loadedDetailProduk.id) === selectedProdukId
+    ? loadedDetailProduk
+    : null;
   const {
     canApprove,
     checkingPermission: checkingApprovalPermission,
@@ -123,8 +130,7 @@ export default function MasterProdukPage() {
     () =>
       getMasterProdukColumns(
         (produk) => {
-          setSelectedProdukId(produk.id);
-          setIsDetailMasterOpen(true);
+          navigate(`/master/produk/detail/${produk.id}`);
         },
         (produk) => {
           setSearchDepartemen("");
@@ -135,7 +141,7 @@ export default function MasterProdukPage() {
         },
         canUpdateProduk,
       ),
-    [clearEditProdukError, canUpdateProduk],
+    [clearEditProdukError, canUpdateProduk, navigate, setKategoriSearch, setSearchDepartemen],
   );
   const table = useTable({
     features: dataTableFeatures,
@@ -545,19 +551,17 @@ export default function MasterProdukPage() {
       </section>
 
       <DetailMasterProduk
+        key={selectedProdukId ?? "no-product"}
         open={isDetailMasterOpen}
         produk={detailProduk}
-        loading={loadingDetail}
-        error={detailError}
-        canApprove={canApprove}
+        loading={selectedProdukId !== null && (loadingDetail || (!detailProduk && !detailError))}
+        error={isDetailMasterOpen && selectedProdukId === null ? "ID produk tidak valid." : detailError}
+        canApprove={Boolean(detailProduk && canApprove)}
         checkingApprovalPermission={checkingApprovalPermission}
         approvalPermissionError={approvalPermissionError}
         loadingApprovalAction={loadingApprovalAction}
         onApprovalAction={handleProdukApprovalAction}
-        onClose={() => {
-          setIsDetailMasterOpen(false);
-          setSelectedProdukId(null);
-        }}
+        onClose={() => navigate("/master/produk")}
       />
       <CreateMasterProduk
         open={isCreateMasterOpen}

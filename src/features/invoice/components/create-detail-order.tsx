@@ -29,6 +29,12 @@ type SelectedProduct = Pick<ProdukRecord, "id" | "name" | "description"> & {
   bonusRule?: InvoiceOrderBonusRule | null;
 };
 
+function isTicketProduct(
+  product?: Pick<ProdukRecord, "category" | "is_ticket">,
+): boolean {
+  return product?.category?.is_ticket ?? product?.is_ticket ?? false;
+}
+
 function getBonusRule(
   product: Pick<ProdukRecord, "has_bonus" | "bonus_buy_qty" | "bonus_get_qty">,
 ): InvoiceOrderBonusRule | null {
@@ -66,14 +72,29 @@ export default function CreateDetailInvoice({
   );
   const needsBonusRule =
     selectedProduk !== null && selectedProduk.bonusRule === undefined;
+  const selectedProductId = selectedProduk ? Number(selectedProduk.id) : null;
+  const needsTicketLookup =
+    selectedProduk !== null &&
+    !selectedProduk.isTicket &&
+    initialValue !== null &&
+    Number(initialValue.productId) === selectedProductId;
+  const needsProductDetail = needsBonusRule || needsTicketLookup;
   const {
     produk: productDetail,
-    error: bonusLimitError,
-    refetch: retryBonusLimit,
-  } = useDetailProduk(needsBonusRule ? selectedProduk.id : null, open);
+    error: productDetailError,
+    refetch: retryProductDetail,
+  } = useDetailProduk(needsProductDetail ? selectedProductId : null, open);
+  const currentProductDetail =
+    productDetail && Number(productDetail.id) === selectedProductId ? productDetail : undefined;
+  const listedProduct = dataMasterProduk.find((product) => Number(product.id) === selectedProductId);
+  const isTicket =
+    selectedProduk?.isTicket === true ||
+    isTicketProduct(currentProductDetail) ||
+    isTicketProduct(listedProduct);
+  const isProductDetailPending = needsProductDetail && !currentProductDetail;
   const bonusRule =
-    needsBonusRule && productDetail && productDetail.id === selectedProduk.id
-      ? getBonusRule(productDetail)
+    needsBonusRule && currentProductDetail
+      ? getBonusRule(currentProductDetail)
       : selectedProduk?.bonusRule;
   const [quantity, setQuantity] = useState("");
   const [complimentary, setComplimentary] = useState<string | null>(null);
@@ -151,6 +172,7 @@ export default function CreateDetailInvoice({
     setErrors(nextErrors);
     if (
       !selectedProduk ||
+      isProductDetailPending ||
       bonusRule === undefined ||
       Object.keys(nextErrors).length > 0
     )
@@ -164,7 +186,7 @@ export default function CreateDetailInvoice({
       compliment: bonusQuantity,
       bonusRule,
       unitPrice: unitPriceAmount,
-      isTicket: selectedProduk.isTicket,
+      isTicket,
       subtotal,
     });
 
@@ -184,7 +206,7 @@ export default function CreateDetailInvoice({
           </Button>
           <Button
             variant="primer"
-            disabled={needsBonusRule && bonusRule === undefined}
+            disabled={isProductDetailPending || (needsBonusRule && bonusRule === undefined)}
             onClick={handleSave}
           >
             <FaSave size={14} />
@@ -215,8 +237,7 @@ export default function CreateDetailInvoice({
                   id: produk.id,
                   name: produk.name,
                   description: produk.description,
-                  isTicket:
-                    produk.category?.is_ticket ?? produk.is_ticket ?? false,
+                  isTicket: isTicketProduct(produk),
                   bonusRule:
                     produk.has_bonus === false ||
                     (produk.bonus_buy_qty != null &&
@@ -245,6 +266,22 @@ export default function CreateDetailInvoice({
               <p role="alert" className="text-sm text-red-500">
                 {errors.product}
               </p>
+            )}
+            {isProductDetailPending && (
+              productDetailError ? (
+                <div className="flex items-center gap-2">
+                  <p role="alert" className="text-sm text-red-500">
+                    Gagal memuat detail produk.
+                  </p>
+                  <Button type="button" variant="outline" size="sm" onClick={retryProductDetail}>
+                    Coba lagi
+                  </Button>
+                </div>
+              ) : (
+                <p role="status" className="text-sm text-slate-500">
+                  Memuat detail produk...
+                </p>
+              )
             )}
           </Field>
 
@@ -281,7 +318,7 @@ export default function CreateDetailInvoice({
             )}
           </Field>
 
-          {selectedProduk?.isTicket == true && (
+          {isTicket && (
             <Field>
               <FieldLabel>Bonus Tiket</FieldLabel>
               <Input
@@ -305,27 +342,6 @@ export default function CreateDetailInvoice({
                 }}
                 placeholder="0"
               />
-              {needsBonusRule &&
-                bonusRule === undefined &&
-                (bonusLimitError ? (
-                  <div className="flex items-center gap-2">
-                    <p role="alert" className="text-sm text-red-500">
-                      Gagal memuat batas Complimentary.
-                    </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={retryBonusLimit}
-                    >
-                      Coba lagi
-                    </Button>
-                  </div>
-                ) : (
-                  <p role="status" className="text-sm text-slate-500">
-                    Memuat batas Complimentary...
-                  </p>
-                ))}
               {errors.complimentary && (
                 <p role="alert" className="text-sm text-red-500">
                   {errors.complimentary}
@@ -343,8 +359,8 @@ export default function CreateDetailInvoice({
                 setUnitPrice(event.target.value.replace(/\D/g, ""))
               }
               placeholder="Otomatis dari produk"
-              readOnly={selectedProduk?.isTicket}
-              disabled={!selectedProduk || selectedProduk.isTicket}
+              readOnly={isTicket}
+              disabled={!selectedProduk || isTicket}
             />
           </Field>
 
