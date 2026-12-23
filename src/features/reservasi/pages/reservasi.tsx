@@ -14,7 +14,7 @@ import MobileFloatingActionButton from "@/components/mobile-floating-action-butt
 import { useTable, type ColumnVisibilityState } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import type { DateRange } from "react-day-picker";
-import { FaBox, FaFileInvoice, FaPlus } from "react-icons/fa6";
+import { FaBox,FaCalendarDays, FaPlus } from "react-icons/fa6";
 import { useNavigate } from "react-router-dom";
 
 import { getReservasiColumns } from "../columns";
@@ -236,7 +236,7 @@ export default function ReservasiPage() {
           <div className="flex shrink-0 flex-col gap-4 border-b border-slate-100 px-5 py-4 dark:border-slate-700 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <div className="flex items-center gap-2">
-                <FaFileInvoice
+                <FaCalendarDays
                   className="text-emerald-500"
                   aria-hidden="true"
                 />

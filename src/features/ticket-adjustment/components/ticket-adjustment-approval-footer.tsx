@@ -1,16 +1,9 @@
 import DetailActionFooter, { type DetailAction } from "@/components/detail-page/detail-action-footer";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
-import { Check, Loader2, RotateCw } from "lucide-react";
+import { Check, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import Swal from "sweetalert2";
 import {
   approveTicketAdjustment,
   canApproveTicketAdjustment,
@@ -32,6 +25,25 @@ const documentLabels: Record<TicketAdjustmentApprovalDocument, string> = {
   DepositSource: "Deposit",
 };
 
+function ApprovalFooterActions({ actions, inline }: { actions: DetailAction[]; inline: boolean }) {
+  return inline ? (
+    <div className="flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3">
+      {actions.map((action) => (
+        <Button
+          key={action.id}
+          type="button"
+          variant={action.variant || "blue"}
+          disabled={action.disabled}
+          onClick={action.onClick}
+        >
+          {action.icon}
+          {action.label}
+        </Button>
+      ))}
+    </div>
+  ) : <DetailActionFooter actions={actions} />;
+}
+
 export default function TicketAdjustmentApprovalFooter({
   document,
   id,
@@ -44,7 +56,6 @@ export default function TicketAdjustmentApprovalFooter({
   const label = documentLabels[document];
   const [permission, setPermission] = useState<"allowed" | "denied" | "error">();
   const [attempt, setAttempt] = useState(0);
-  const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
   const permissionRequest = useRef<AbortController | null>(null);
@@ -77,8 +88,24 @@ export default function TicketAdjustmentApprovalFooter({
     const signal = permissionRequest.current?.signal;
     if (!checkApproval || permission !== "allowed" || submitLock.current || !signal || signal.aborted) return;
     submitLock.current = true;
-    setSubmitting(true);
+    let confirmed = false;
     try {
+      const confirmation = await Swal.fire({
+        title: "Konfirmasi Approval",
+        text: `Yakin ingin menyetujui ${label.toLowerCase()} ${referenceNumber || "ini"}?`,
+        confirmButtonText: "Ya, Approve",
+        confirmButtonColor: "#107254",
+        icon: "question",
+        showCancelButton: true,
+        cancelButtonText: "Batal",
+        cancelButtonColor: "var(--color-red-500)",
+        reverseButtons: true,
+      });
+
+      if (!confirmation.isConfirmed || signal.aborted) return;
+
+      confirmed = true;
+      setSubmitting(true);
       const result = await approveTicketAdjustment(document, id);
       if (!signal.aborted) {
         toast.add({ title: `Approval ${label} berhasil`, description: result.message, type: "success" });
@@ -93,31 +120,14 @@ export default function TicketAdjustmentApprovalFooter({
       }
     } finally {
       submitLock.current = false;
-      if (!signal.aborted) {
+      if (confirmed && !signal.aborted) {
         setSubmitting(false);
-        setOpen(false);
         onRefresh();
       }
     }
   }
 
   const footerActions = [...actions];
-  const renderActions = (availableActions: DetailAction[]) => inline ? (
-    <div className="flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3">
-      {availableActions.map((action) => (
-        <Button
-          key={action.id}
-          type="button"
-          variant={action.variant || "blue"}
-          disabled={action.disabled}
-          onClick={action.onClick}
-        >
-          {action.icon}
-          {action.label}
-        </Button>
-      ))}
-    </div>
-  ) : <DetailActionFooter actions={availableActions} />;
   if (checkApproval && permission === "error") {
     footerActions.push({
       id: "retry-approval-permission",
@@ -132,45 +142,18 @@ export default function TicketAdjustmentApprovalFooter({
   }
 
   if (!checkApproval || permission !== "allowed") {
-    return footerActions.length > 0 ? renderActions(footerActions) : null;
+    return footerActions.length > 0 ? <ApprovalFooterActions actions={footerActions} inline={inline} /> : null;
   }
 
-  footerActions.push({
+  const approveAction: DetailAction = {
     id: "approve-ticket-adjustment",
     label: submitting ? "Memproses..." : "Approve",
     icon: <Check size={15} aria-hidden="true" />,
     variant: "success",
     mobileColor: "bg-emerald-600",
     disabled: submitting,
-    onClick: () => setOpen(true),
-  });
+    onClick: () => void handleApprove(),
+  };
 
-  return (
-    <>
-      {renderActions(footerActions)}
-      <Dialog open={open} onOpenChange={(nextOpen) => {
-        if (!submitLock.current) setOpen(nextOpen);
-      }}>
-        <DialogContent
-          className="z-[110]"
-          overlayClassName="z-[110]"
-          showCloseButton={!submitting}
-        >
-          <DialogHeader>
-            <DialogTitle>Approve {label}</DialogTitle>
-            <DialogDescription>Setujui pengajuan {referenceNumber}?</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="destructive" onClick={() => setOpen(false)} disabled={submitting}>
-              Batal
-            </Button>
-            <Button type="button" variant="success" onClick={() => void handleApprove()} disabled={submitting}>
-              {submitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-              {submitting ? "Menyetujui..." : "Ya, Approve"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
+  return <ApprovalFooterActions actions={[...footerActions, approveAction]} inline={inline} />;
 }

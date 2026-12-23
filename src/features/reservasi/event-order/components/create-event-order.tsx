@@ -38,7 +38,7 @@ import type {
     ShoppingVoucher,
 } from "../../types/reservasi";
 import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../../utils/reservasi";
-import { createServingAllocation, findIrPackageItem, formatIrQuantity, formatIrServingTime, getServingAllocations, isValidServingId, IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
+import { createServingAllocation, findIrPackageItem, formatIrQuantity, formatIrServingTime, getServingAllocations, isValidServingId, IR_DEPARTMENT_ID, isIrMerchandiseOrder } from "../utils/ir-serving-locations";
 import { EventOrderDescriptionEditor } from "./event-order-description";
 import IrServingLocationsFields from "./ir-serving-locations-fields";
 import EventOrderAttachments from "./event-order-attachments";
@@ -257,10 +257,12 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
     const hasGeneratedMealVouchers = Array.isArray(formData.meal_voucher);
 
     const isIR = formData.department_id === IR_DEPARTMENT_ID;
-    const usesServingAllocations = isIR && Array.isArray(formData.serving_locations);
+    const merchandiseOrder = isIrMerchandiseOrder(formData);
+    const showFoodFields = isIR && !merchandiseOrder;
+    const usesServingAllocations = showFoodFields && Array.isArray(formData.serving_locations);
     const {
         lokasiPenyajianOptions, loadingLokasiPenyajian, locationLoadFailed, foodServingTypes, loadingFoodServingTypes,
-    } = useEventOrderServingOptions(open, servingLocationOnly, usesServingAllocations);
+    } = useEventOrderServingOptions(open && (servingLocationOnly || showFoodFields), servingLocationOnly, usesServingAllocations);
     const {
         attachments, entries: attachmentEntries, draggingFiles, setDraggingFiles,
         replaceAttachments, addAttachments, removeAttachment,
@@ -564,10 +566,10 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
             return;
         }
 
-        const packageItem = isIR && !usesServingAllocations ? foodInvoiceItem : undefined;
+        const packageItem = showFoodFields && !usesServingAllocations ? foodInvoiceItem : undefined;
         const packageQuantity = Number(packageItem?.quantity) || 0;
         const packagePrice = Number(packageItem?.unit_price) || 0;
-        const packageRequests = isIR && !usesServingAllocations && hasFoodPackages
+        const packageRequests = showFoodFields && !usesServingAllocations && hasFoodPackages
             ? foodItems.map(getPackageRequest)
             : undefined;
         const primaryRequest = packageRequests?.find((request) => request.id === packageItem?.id)
@@ -615,7 +617,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                 unit_price: packagePrice,
                 total_price: Number(packageItem.subtotal) || packageQuantity * packagePrice,
             }),
-            ...(!isIR && {
+            ...(!showFoodFields && {
                 location_id: null,
                 location_detail: null,
                 serving_location: null,
@@ -801,8 +803,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                         <FieldLabel>Date</FieldLabel>
                         <Input
                             value={dateTime}
-                            readOnly
-                            className="bg-slate-100"
+                            disabled
                         />
                     </Field>
 
@@ -810,8 +811,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                         <FieldLabel>Request Name</FieldLabel>
                         <Input
                             value={requestName}
-                            readOnly
-                            className="bg-slate-100"
+                            disabled
                         />
                     </Field>
 
@@ -822,6 +822,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                         </FieldLabel>
 
                         <SearchablePopover<Departemen>
+                            disabled={isEdit || submitting}
                             open={isEdit ? false : openDepartemen}
                             onOpenChange={isEdit ? () => { } : setOpenDepartemen}
                             search={searchDepartemen}
@@ -848,7 +849,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                     </Field>
 
                     {/* FORM IR */}
-                    {isIR && (
+                    {showFoodFields && (
                         <div className="grid grid-cols-1 gap-4 md:col-span-2 md:grid-cols-2">
                             <div className="border-t pt-4 md:col-span-2">
                                 <h3 className="font-semibold text-slate-700 dark:text-slate-200">
@@ -866,11 +867,11 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                             <div className={`grid gap-4 ${draft ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                                                 <Field>
                                                     <FieldLabel>Jumlah Pax</FieldLabel>
-                                                    <Input value={formatIrQuantity(quantity)} readOnly />
+                                                    <Input value={formatIrQuantity(quantity)} disabled />
                                                 </Field>
                                                 <Field>
                                                     <FieldLabel>Harga</FieldLabel>
-                                                    <Input value={formatRupiah(unitPrice)} readOnly />
+                                                    <Input value={formatRupiah(unitPrice)} disabled />
                                                 </Field>
                                                 {draft && (
                                                     <Field>
@@ -891,7 +892,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                 <Textarea
                                                     id={`ir-package-${index + 1}-menu`}
                                                     value={menuDetail}
-                                                    readOnly
+                                                    disabled
                                                     placeholder="-"
                                                     rows={2}
                                                 />
@@ -924,11 +925,11 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                 <div className="grid gap-4 sm:grid-cols-3">
                                                     <Field>
                                                         <FieldLabel>Jumlah Pax</FieldLabel>
-                                                        <Input value={formatIrQuantity(item.quantity)} readOnly />
+                                                        <Input value={formatIrQuantity(item.quantity)} disabled />
                                                     </Field>
                                                     <Field>
                                                         <FieldLabel>Harga</FieldLabel>
-                                                        <Input value={formatRupiah(item.unit_price)} readOnly />
+                                                        <Input value={formatRupiah(item.unit_price)} disabled />
                                                     </Field>
                                                     <Field>
                                                         <FieldLabel htmlFor={`serving-time-${item.id}`}>Jam Penyajian</FieldLabel>
@@ -946,7 +947,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                             label="Detail Menu"
                                                             value={request.description}
                                                             onChange={(description) => updatePackageRequest(request, { description })}
-                                                            disabled={submitting}
+                                                            disabled={submitting || Boolean(item.product_description)}
                                                         />
                                                     </Field>
                                                 </div>
@@ -1056,18 +1057,16 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                         <FieldLabel>Jumlah Pax</FieldLabel>
                                         <Input
                                             value={formatIrQuantity(foodInvoiceItem?.quantity ?? formData.quantity)}
-                                            readOnly
+                                            disabled
                                             placeholder="Auto fill"
-                                            className="bg-slate-100"
                                         />
                                     </Field>
                                     <Field>
                                         <FieldLabel>Harga</FieldLabel>
                                         <Input
                                             value={formatRupiah(foodInvoiceItem?.unit_price ?? formData.unit_price)}
-                                            readOnly
+                                            disabled
                                             placeholder="Auto fill"
-                                            className="bg-slate-100"
                                         />
                                     </Field>
                                     <Field>
@@ -1091,39 +1090,38 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                     <FieldLabel>Detail Menu</FieldLabel>
                                     <Textarea
                                         value={foodInvoiceItem?.product_description ?? formData.product_description ?? ""}
-                                        readOnly
+                                        disabled
                                         placeholder="Auto fill"
-                                        className="bg-slate-100"
                                     />
                                 </Field>
                             )}
+                        </div>
+                    )}
 
-                            {!!irItems?.merchandise.length && (
-                                <div className="space-y-4 border-t pt-4 md:col-span-2">
-                                    <h3 className="font-semibold text-slate-700 dark:text-slate-200">Retail &amp; Merchandise</h3>
-                                    {irItems.merchandise.map((item, index) => (
-                                        <fieldset key={item.id} className="grid min-w-0 gap-4 rounded-xl border border-border p-4 sm:grid-cols-2">
-                                            <legend className="max-w-full px-2 text-sm font-semibold wrap-anywhere">
-                                                Barang {index + 1} · {item.product_name}
-                                            </legend>
-                                            <Field>
-                                                <FieldLabel>Jumlah</FieldLabel>
-                                                <Input value={formatIrQuantity(item.quantity)} readOnly />
-                                            </Field>
-                                            <Field>
-                                                <FieldLabel>Harga</FieldLabel>
-                                                <Input value={formatRupiah(item.unit_price)} readOnly />
-                                            </Field>
-                                            {item.product_description && (
-                                                <Field className="sm:col-span-2">
-                                                    <FieldLabel>Detail Barang</FieldLabel>
-                                                    <Textarea value={item.product_description} rows={2} readOnly />
-                                                </Field>
-                                            )}
-                                        </fieldset>
-                                    ))}
-                                </div>
-                            )}
+                    {isIR && !!irItems?.merchandise.length && (
+                        <div className="space-y-4 border-t pt-4 md:col-span-2">
+                            <h3 className="font-semibold text-slate-700 dark:text-slate-200">Retail &amp; Merchandise</h3>
+                            {irItems.merchandise.map((item, index) => (
+                                <fieldset key={item.id} className="grid min-w-0 gap-4 rounded-xl border border-border p-4 sm:grid-cols-2">
+                                    <legend className="max-w-full px-2 text-sm font-semibold wrap-anywhere">
+                                        Barang {index + 1} · {item.product_name}
+                                    </legend>
+                                    <Field>
+                                        <FieldLabel>Jumlah</FieldLabel>
+                                        <Input value={formatIrQuantity(item.quantity)} disabled />
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel>Harga</FieldLabel>
+                                        <Input value={formatRupiah(item.unit_price)} disabled />
+                                    </Field>
+                                    {item.product_description && (
+                                        <Field className="sm:col-span-2">
+                                            <FieldLabel>Detail Barang</FieldLabel>
+                                            <Textarea value={item.product_description} rows={2} disabled />
+                                        </Field>
+                                    )}
+                                </fieldset>
+                            ))}
                         </div>
                     )}
 

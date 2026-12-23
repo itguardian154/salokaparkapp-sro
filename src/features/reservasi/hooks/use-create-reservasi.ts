@@ -26,8 +26,10 @@ import type {
 } from "../types/reservasi";
 import { isEventOrderRefundEnabled } from "../utils/reservasi";
 import { formatIrPackageRequests } from "../event-order/utils/ir-package-requests";
+import { useIrOrderItems } from "../event-order/hooks/use-ir-order-items";
 import {
   IR_DEPARTMENT_ID,
+  isIrMerchandiseOrder,
   mergeGeneratedIrOrders,
 } from "../event-order/utils/ir-serving-locations";
 
@@ -96,6 +98,7 @@ export default function useCreateReservasi() {
   // ==============================
 
   const [eventOrders, setEventOrders] = useState<EventOrderForm[]>([]);
+  const irItems = useIrOrderItems(selectedInvoice?.items, eventOrders);
   const [generateLoading, setGenerateLoading] = useState(false);
 
   const [openCreateEventOrder, setOpenCreateEventOrder] = useState(false);
@@ -186,9 +189,10 @@ export default function useCreateReservasi() {
       setGenerateLoading(true);
 
       const generated = await generateEventOrders(Number(invoiceId));
+      const orders = generated.event_orders ?? [];
 
       setEventOrders(
-        mergeGeneratedIrOrders(generated.event_orders ?? []).map((item) => ({
+        mergeGeneratedIrOrders(orders).map((item) => ({
           department_id: item.department_id,
           department_name: item.department_name,
           description:
@@ -222,7 +226,7 @@ export default function useCreateReservasi() {
           product_code: item.product_code ?? null,
           product_description: item.product_description ?? null,
           serving_locations:
-            item.department_id === IR_DEPARTMENT_ID && item.product_id != null
+            item.department_id === IR_DEPARTMENT_ID
               ? (item.serving_locations ?? null)
               : null,
           quantity: item.quantity ?? null,
@@ -239,7 +243,7 @@ export default function useCreateReservasi() {
           location_id: null,
           location_detail: null,
           ticket_print_date: null,
-          serving_time: item.serving_time ?? null,
+          serving_time: isIrMerchandiseOrder(item) ? null : item.serving_time ?? null,
           serving_location: null,
           serving_type: null,
           start_at: null,
@@ -457,6 +461,7 @@ export default function useCreateReservasi() {
 
     // Event Order
     eventOrders,
+    irItems,
     generateLoading,
     openCreateEventOrder,
     editingEventOrderIndex,

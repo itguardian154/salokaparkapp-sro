@@ -288,7 +288,7 @@ export default function DepositDetailPage() {
                             formatReference(source.sales_order_number, source.sales_order_id),
                           ],
                           ["Jenis Sumber", depositSourceTypeLabels[source.source_type] ?? formatDepositType(source.source_type)],
-                          ["ID Sumber", source.id],
+                       
                           ["Nomor Deposit", formatReference(source.deposit_number, source.deposit_id)],
                           [
                             "Nominal",
@@ -337,7 +337,7 @@ export default function DepositDetailPage() {
               <Button
                 type="button"
                 variant="success"
-                size="sm"
+                size="lg"
                 disabled={!(Number(detail.balance) > 0)}
                 onClick={() => setAdjustmentDepositId(detail.id)}
               >

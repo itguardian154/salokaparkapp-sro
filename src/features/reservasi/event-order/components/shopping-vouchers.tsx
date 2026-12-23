@@ -25,6 +25,16 @@ const voucherVariants = {
         icon: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200",
         component: Utensils,
     },
+    blue: {
+        header: "border-blue-200 bg-blue-100/80 text-blue-900 dark:border-blue-800/60 dark:bg-blue-900/40 dark:text-blue-100",
+        icon: "bg-blue-200 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200",
+        component: Ticket,
+    },
+    yellow: {
+        header: "border-yellow-200 bg-yellow-100/80 text-yellow-900 dark:border-yellow-800/60 dark:bg-yellow-900/40 dark:text-yellow-100",
+        icon: "bg-yellow-200 text-yellow-800 dark:bg-yellow-900/60 dark:text-yellow-200",
+        component: Utensils,
+    },
 };
 
 type VoucherPanelProps = {
@@ -87,8 +97,8 @@ export function ShoppingVoucherList({
     return (
         <VoucherPanel
             title="Kupon Belanja"
-            variant="amber"
-            className="mt-4"
+            variant="blue"
+            className="border-blue-200 bg-blue-50/60 dark:border-blue-800/60 dark:bg-blue-950/20"
         >
             {vouchers?.length ? (
                 <ul className="divide-y">
@@ -108,7 +118,7 @@ export function ShoppingVoucherList({
                             </div>
 
                             <div className="text-right">
-                                <p className="text-sm font-semibold tabular-nums text-amber-800 dark:text-amber-300">
+                                <p className="text-sm font-semibold tabular-nums text-blue-800 dark:text-blue-300">
                                     {formatRupiah(voucher.pecahan)}
                                 </p>
 
@@ -143,8 +153,8 @@ export function MealVoucherList({
     return (
         <VoucherPanel
             title="Kupon Makan"
-            variant="emerald"
-            className="mt-4"
+            variant="yellow"
+            className="border-yellow-200 bg-yellow-50/60 dark:border-yellow-800/60 dark:bg-yellow-950/20"
         >
             {Array.isArray(vouchers) && vouchers.length > 0 ? (
                 <ul className="divide-y">
@@ -157,7 +167,7 @@ export function MealVoucherList({
                                 {voucher.name}
                             </p>
 
-                            <p className="text-sm font-semibold tabular-nums text-emerald-800 dark:text-emerald-300">
+                            <p className="text-sm font-semibold tabular-nums text-yellow-800 dark:text-yellow-300">
                                 {voucher.quantity == null ||
                                     voucher.quantity === ""
                                     ? "-"

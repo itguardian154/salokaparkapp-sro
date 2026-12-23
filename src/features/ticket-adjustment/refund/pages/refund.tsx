@@ -15,6 +15,7 @@ import { useTable, type ColumnVisibilityState } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import { RiRefund2Line } from "react-icons/ri";
 import { refundColumns, refundNumberHeader, type RefundRow } from "../columns";
+import { getRefundStatusLabel } from "../utils/refund-status";
 import { useRefunds } from "../hooks/use-refunds";
 
 export default function RefundPage() {
@@ -187,7 +188,7 @@ export default function RefundPage() {
                   placeholder="Semua"
                   options={statusOptions.map((value) => ({
                     value,
-                    label: value.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase()),
+                    label: getRefundStatusLabel(value),
                   }))}
                 />
               </div>

@@ -14,7 +14,7 @@ import { FaSave, FaPlus, FaTrash } from "react-icons/fa";
 import { Building2, GitBranch } from "lucide-react";
 
 import {
-  createMasterAgentSchema,
+  createMasterAgentFormSchema,
   sanitizeAgentPhoneInput,
 } from "../schemas/master-agen-schema";
 import type {
@@ -480,7 +480,7 @@ const CreateMasterAgen = ({
       })),
     };
 
-    const result = createMasterAgentSchema.safeParse(payload);
+    const result = createMasterAgentFormSchema.safeParse(payload);
 
     if (!result.success) {
       const errors: ValidationErrors = {};
@@ -638,7 +638,8 @@ const CreateMasterAgen = ({
           headerAction={
             <Button
               type="button"
-              variant="blue"
+              variant="success"
+              size="lg"
               onClick={handleAddBranch}
               disabled={submitting}
               className="shrink-0 whitespace-nowrap"
@@ -667,12 +668,13 @@ const CreateMasterAgen = ({
 
                   <Button
                     type="button"
+                    size="lg"
                     variant="destructive"
                     onClick={() => handleRemoveBranch(index)}
                     disabled={submitting}
                   >
                     <FaTrash size={12} />
-                    Hapus
+
                   </Button>
                 </div>
 
@@ -718,17 +720,19 @@ const CreateMasterAgen = ({
                   </Field>
 
                   <Field>
-                    <FieldLabel>WhatsApp</FieldLabel>
+                    <FieldLabel>WhatsApp <span className="text-xs text-red-500">*</span></FieldLabel>
                     <Input
+                      type="tel"
                       value={branch.phone}
+                      aria-invalid={Boolean(getError(`branches.${index}.phone`))}
                       onChange={(event) =>
                         handleBranchChange(
                           index,
                           "phone",
-                          event.target.value,
+                          sanitizeAgentPhoneInput(event.target.value),
                         )
                       }
-                      placeholder="Nomor telepon"
+                      placeholder="Contoh: 6281234567890"
                     />
                     {getError(`branches.${index}.phone`) && (
                       <p className="text-sm text-red-500">

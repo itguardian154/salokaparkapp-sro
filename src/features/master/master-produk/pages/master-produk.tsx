@@ -182,13 +182,18 @@ export default function MasterProdukPage() {
   ) => {
     if (!canCreateProduk) return;
     try {
-      await createProduk(payload, attachments);
+      const createdProdukId = await createProduk(payload, attachments);
       setIsCreateMasterOpen(false);
       setSearchData(searchData);
       refetch();
+      if (createdProdukId !== null) {
+        navigate(`/master/produk/detail/${createdProdukId}`);
+      }
       toast.add({
         title: "Produk berhasil dibuat",
-        description: "Master produk baru sudah ditambahkan ke daftar.",
+        description: createdProdukId !== null
+          ? "Master produk baru sudah disimpan."
+          : "Produk sudah disimpan, tetapi ID produk tidak tersedia untuk membuka detail.",
         type: "success",
         timeout: 4000,
       });

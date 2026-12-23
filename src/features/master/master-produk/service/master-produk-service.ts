@@ -9,6 +9,16 @@ import type {
   UpdateProdukPayload,
 } from "../types/master-produk";
 
+type CreateProdukResponse = {
+  data?: { id?: number | string };
+  id?: number | string;
+};
+
+function getCreatedProdukId(response: CreateProdukResponse): number | null {
+  const id = Number(response?.data?.id ?? response?.id);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 function appendProdukBonus(formData: FormData, bonus: ProdukBonusPayload) {
   if (bonus.has_bonus !== undefined) {
     formData.append("has_bonus", bonus.has_bonus ? "1" : "0");
@@ -24,7 +34,7 @@ function appendProdukBonus(formData: FormData, bonus: ProdukBonusPayload) {
 export const createMasterProduk = async (
   payload: CreateProdukPayload,
   attachments: File[] = [],
-): Promise<void> => {
+): Promise<number | null> => {
   const token = localStorage.getItem("token");
 
   if (!token) {
@@ -35,8 +45,8 @@ export const createMasterProduk = async (
   const headers = { Authorization: `Bearer ${token}` };
 
   if (attachments.length === 0) {
-    await axios.post(url, payload, { headers });
-    return;
+    const response = await axios.post<CreateProdukResponse>(url, payload, { headers });
+    return getCreatedProdukId(response.data);
   }
 
   const formData = new FormData();
@@ -61,7 +71,8 @@ export const createMasterProduk = async (
   });
   formData.append("reference_file", attachments[0]);
 
-  await axios.post(url, formData, { headers });
+  const response = await axios.post<CreateProdukResponse>(url, formData, { headers });
+  return getCreatedProdukId(response.data);
 };
 
 export const updateMasterProduk = async (

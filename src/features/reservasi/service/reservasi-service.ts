@@ -12,7 +12,7 @@ import type {
   ReservasiDetailEO,
   ArrivalDaySettlementPayload,
 } from "../types/reservasi";
-import { getServingAllocations, IR_DEPARTMENT_ID, isValidServingId } from "../event-order/utils/ir-serving-locations";
+import { getServingAllocations, IR_DEPARTMENT_ID, isIrMerchandiseOrder, isValidServingId } from "../event-order/utils/ir-serving-locations";
 import { formatEventOrderDescription } from "../utils/reservasi";
 
 export { getActivePaymentMethods as getReservasiSettlementPaymentMethods } from "@/features/konfigurasi/metode/service/payment-method";
@@ -233,7 +233,8 @@ export const createReservasi = async (
   }, orderIndex) => {
     const isFinance = order.department_id === "DP013";
     const isIR = order.department_id === IR_DEPARTMENT_ID;
-    const usesServingLocations = isIR &&
+    const requiresServing = isIR && !isIrMerchandiseOrder({ ...order, serving_locations });
+    const usesServingLocations = requiresServing &&
       (serving_locations != null || (order.product_id != null && order.quantity != null));
     const allocations = usesServingLocations ? getServingAllocations(
       serving_locations?.length ? serving_locations : [{
@@ -263,7 +264,7 @@ export const createReservasi = async (
         quantity: allocation.quantity,
         serving_type_id: allocation.serving_type_id,
       })),
-      serving_time: isIR ? serving_time || undefined : undefined,
+      serving_time: requiresServing ? serving_time || undefined : undefined,
       attachments: (attachments ?? []).filter(
         (attachment): attachment is File => attachment instanceof File,
       ),

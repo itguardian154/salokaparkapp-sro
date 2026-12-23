@@ -1,5 +1,4 @@
-import { useIrOrderItems } from "../event-order/hooks/use-ir-order-items";
-import { IR_DEPARTMENT_ID } from "../event-order/utils/ir-serving-locations";
+import { IR_DEPARTMENT_ID, isIrMerchandiseOrder } from "../event-order/utils/ir-serving-locations";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -134,6 +133,7 @@ export default function CreateReservasi() {
     setArrivalTime,
 
     eventOrders,
+    irItems,
     generateLoading,
     openCreateEventOrder,
     editingEventOrderIndex,
@@ -151,17 +151,16 @@ export default function CreateReservasi() {
 
   const irOrders = eventOrders.filter((item) => item.department_id === IR_DEPARTMENT_ID);
   const firstIrOrder = irOrders[0];
-  const editIrOrder = irOrders.find((item) => item.serving_locations?.length) ?? firstIrOrder;
-  const irItems = useIrOrderItems(selectedInvoice?.items, Boolean(selectedInvoice));
+  const editIrOrder = irOrders.find((item) => Array.isArray(item.serving_locations))
+    ?? irOrders.find(isIrMerchandiseOrder)
+    ?? firstIrOrder;
   const editingEventOrder = editingEventOrderIndex === null ? null : eventOrders[editingEventOrderIndex];
   const irPackageDrafts = editingEventOrder?.department_id === IR_DEPARTMENT_ID && editingEventOrder.serving_locations
     ? eventOrders.flatMap((order, orderIndex) => {
-      if (order.department_id !== IR_DEPARTMENT_ID || !order.serving_locations) return [];
+      if (order.department_id !== IR_DEPARTMENT_ID || !Array.isArray(order.serving_locations)) return [];
 
       const selected = orderIndex === editingEventOrderIndex;
-      const merchandiseOnly = irItems.merchandise.some((item) => item.product_id === order.product_id) &&
-        !irItems.food.some((item) => item.product_id === order.product_id);
-      return selected || !merchandiseOnly ? [{ orderIndex, order, selected }] : [];
+      return [{ orderIndex, order, selected }];
     })
     : undefined;
 
@@ -308,6 +307,7 @@ export default function CreateReservasi() {
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={invoiceLoading || generateLoading}
                   onClick={handleChangeInvoice}
                 >
                   Ganti

@@ -1,8 +1,7 @@
 import ActivitySheet from "@/components/activity/activity-sheet";
 import DetailPageLayout from "@/components/detail-page/detail-page-ayout";
 import DetailSection from "@/components/detail-page/detail-section";
-import SROHistoryApproval from "@/components/detail-page/history-approval";
-import { Badge } from "@/components/ui/badge";
+// import SROHistoryApproval from "@/components/detail-page/history-approval";
 import { Button } from "@/components/ui/button";
 import API_URLS from "@/config/env";
 import {
@@ -28,82 +27,12 @@ import { getRefundActivityItems } from "../utils/refund-activity";
 import RefundUpdateModal from "./refund-update-modal";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
 import UploadBuktiBayarModal from "./upload-bukti-bayar";
+import { RefundStatusBadge } from "./refund-status-badge";
 
 type RefundModal = {
   refundId: number;
   kind: "request" | "edit" | "upload";
 };
-
-const refundStatusLabels: Record<string, string> = {
-  draft: "Draft",
-  pending: "Menunggu Persetujuan",
-  approved: "Disetujui",
-  rejected: "Ditolak",
-  cancelled: "Dibatalkan",
-  completed: "Selesai",
-  done: "Selesai",
-  paid: "Lunas",
-  waiting_sales_update: "Menunggu Update Sales",
-  waiting_finance_supervisor_approval:
-    "Menunggu Persetujuan SPV/Manager Finance",
-};
-
-// ==============================
-// STATUS BADGE
-// ==============================
-
-function RefundStatusBadge({
-  status,
-  label,
-}: {
-  status?: string | null;
-  label?: string | null;
-}) {
-  if (!status) return label || "-";
-
-  const normalizedStatus = status.trim().toLowerCase().replace(/[\s-]+/g, "_");
-
-  const isSuccess = [
-    "approved",
-    "completed",
-    "done",
-    "paid",
-    "transferred",
-  ].includes(normalizedStatus);
-
-  const isPending =
-    normalizedStatus.startsWith("waiting") ||
-    normalizedStatus.startsWith("menunggu") ||
-    normalizedStatus === "pending" ||
-    normalizedStatus.startsWith("pending_");
-
-  const isRejected = [
-    "rejected",
-    "cancelled",
-    "canceled",
-  ].includes(normalizedStatus);
-
-  const variant = isSuccess
-    ? "success"
-    : isPending
-      ? "warning"
-      : isRejected
-        ? "rose"
-        : normalizedStatus === "draft"
-          ? "blue"
-          : "muted";
-
-  return (
-    <Badge
-      variant={variant}
-      className="h-auto max-w-full whitespace-normal text-left font-semibold"
-    >
-      {label ||
-        refundStatusLabels[normalizedStatus] ||
-        status.replaceAll("_", " ")}
-    </Badge>
-  );
-}
 
 // ==============================
 // DETAIL FIELDS
@@ -195,7 +124,6 @@ function resolveProofUrl(url?: string | null) {
 
 export default function RefundDetailPage() {
   const canUpdateRefund = hasPermission("refund.update");
-  const canUploadRefundProof = hasPermission("refund.upload-proof");
   const canViewActivity = hasPermission("activity-log.view");
   const { state } = useLocation();
   const navigate = useNavigate();
@@ -247,34 +175,34 @@ export default function RefundDetailPage() {
 
   const salesOrder = detail?.sales_order;
   const proof = detail?.proof;
-  const uploadedByUser = detail?.uploaded_by_user;
+  // const uploadedByUser = detail?.uploaded_by_user;
 
   // ==============================
   // APPROVAL HISTORY
   // ==============================
 
-  const approvedEmployeeId =
-    detail?.approved_by_employee_id;
+  // const approvedEmployeeId =
+  //   detail?.approved_by_employee_id;
 
-  const approver =
-    approvedEmployeeId &&
-      uploadedByUser?.employee_id === approvedEmployeeId
-      ? uploadedByUser
-      : null;
+  // const approver =
+  //   approvedEmployeeId &&
+  //     uploadedByUser?.employee_id === approvedEmployeeId
+  //     ? uploadedByUser
+  //     : null;
 
-  const approvals =
-    detail?.approved_at || approvedEmployeeId
-      ? [
-        {
-          action: "Disetujui oleh,",
-          name:
-            approver?.name ??
-            approvedEmployeeId ??
-            "-",
-          grade: approver?.position ?? "-",
-        },
-      ]
-      : [];
+  // const approvals =
+  //   detail?.approved_at || approvedEmployeeId
+  //     ? [
+  //       {
+  //         action: "Disetujui oleh,",
+  //         name:
+  //           approver?.name ??
+  //           approvedEmployeeId ??
+  //           "-",
+  //         grade: approver?.position ?? "-",
+  //       },
+  //     ]
+  //     : [];
 
   // ==============================
   // PROOF INFORMATION
@@ -600,11 +528,11 @@ export default function RefundDetailPage() {
             icon={Image}
             title="Bukti Bayar"
             variant="green"
-            action={canUploadRefundProof && (
+            action={(
               <Button
                 type="button"
                 variant="success"
-                size="sm"
+                size="lg"
                 onClick={() =>
                   setModal({
                     refundId: detail.id,
@@ -655,7 +583,7 @@ export default function RefundDetailPage() {
           {/* BUKTI BAYAR END */}
 
 
-          <SROHistoryApproval approvals={approvals} />
+          {/* <SROHistoryApproval approvals={approvals} /> */}
 
           {/* RIWAYAT PERSETUJUAN END */}
 
@@ -671,7 +599,7 @@ export default function RefundDetailPage() {
 
           {/* UPLOAD BUKTI BAYAR MODAL START */}
 
-          {canUploadRefundProof && activeModal === "upload" && (
+          {activeModal === "upload" && (
             <UploadBuktiBayarModal
               refundId={detail.id}
               onClose={closeModal}

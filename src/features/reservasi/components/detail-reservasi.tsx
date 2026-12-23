@@ -1,5 +1,5 @@
 import { useIrOrderItems } from "../event-order/hooks/use-ir-order-items";
-import { IR_DEPARTMENT_ID } from "../event-order/utils/ir-serving-locations";
+import { IR_DEPARTMENT_ID, isIrMerchandiseOrder } from "../event-order/utils/ir-serving-locations";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ComponentProps } from "react";
@@ -254,13 +254,13 @@ const DetailReservasi = () => {
         [detail?.event_orders, departmentId],
     );
 
-    const canEditEventOrder = (eventOrder: ReservasiDetailEO) =>
-        departmentId === IR_DEPARTMENT_ID && eventOrder.department_id === IR_DEPARTMENT_ID &&
-        !eventOrder.serving_locations?.length;
     const irOrders = eventOrders.filter((item) => item.department_id === IR_DEPARTMENT_ID);
     const firstIrOrder = irOrders[0];
+    const irItems = useIrOrderItems(detail?.items, eventOrders);
+    const canEditEventOrder = (eventOrder: ReservasiDetailEO) =>
+        departmentId === IR_DEPARTMENT_ID && eventOrder.department_id === IR_DEPARTMENT_ID &&
+        !isIrMerchandiseOrder(eventOrder) && !eventOrder.serving_locations?.length;
     const editIrOrder = irOrders.find(canEditEventOrder);
-    const irItems = useIrOrderItems(detail?.items, irOrders.length > 0);
 
     const editingEventOrder = eventOrders.find((eventOrder) => eventOrder.id === editingEventOrderId);
 

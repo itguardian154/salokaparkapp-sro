@@ -588,8 +588,8 @@ export type ReservasiTableRecord = {
     partner_name: string;
     partner_id: number | string | null;
     customer_id: number | string | null;
-    kedatangan: string;
-    ticket: number;
+    arrival_date: string;
+    total_ticket_count: number;
     revenue: number;
     status: string;
     status_value: string;

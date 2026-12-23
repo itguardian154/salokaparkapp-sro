@@ -421,6 +421,7 @@ const CreateMasterSegment = ({
             <Button
               type="button"
               variant="primer"
+              size="lg"
               onClick={handleAddDetail}
               disabled={submitting}
               className="shrink-0 whitespace-nowrap"
@@ -487,7 +488,7 @@ const CreateMasterSegment = ({
 
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="success"
                       size="sm"
                       onClick={() => handleAddSubDetail(detailIndex)}
                       disabled={submitting}
@@ -534,7 +535,7 @@ const CreateMasterSegment = ({
                               <p className="text-sm font-medium">Option</p>
                               <Button
                                 type="button"
-                                variant="outline"
+                                variant="success"
                                 size="sm"
                                 onClick={() =>
                                   handleAddOption(detailIndex, subIndex)

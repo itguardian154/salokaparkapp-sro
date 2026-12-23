@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
     Select,
@@ -36,6 +36,10 @@ export default function IrServingLocationsFields({
     onChange,
 }: IrServingLocationsFieldsProps) {
     const split = allocations.length > 1;
+    const packageQuantity = Number(totalQuantity);
+    const parentLimit = Number.isFinite(packageQuantity) ? Math.max(0, Math.floor(packageQuantity)) : 0;
+    const allocatedQuantity = allocations.reduce((sum, allocation) =>
+        sum + Math.max(0, Number(allocation.quantity) || 0), 0);
 
     function updateAllocation(index: number, changes: Partial<EventOrderServingAllocation>) {
         onChange(allocations.map((allocation, position) =>
@@ -67,6 +71,8 @@ export default function IrServingLocationsFields({
                 const savedLocation = allocation.location?.name;
                 const knownLocation = locations.find((location) => location.id === selectedId);
                 const quantity = !split && totalQuantity !== "" ? totalQuantity : allocation.quantity;
+                const otherQuantity = allocatedQuantity - Math.max(0, Number(allocation.quantity) || 0);
+                const maxQuantity = Math.max(0, Math.floor(parentLimit - otherQuantity));
                 const servingTypeId = allocation.serving_type_id;
                 const knownServingType = servingTypes.find((item) => item.id === servingTypeId);
                 const servingTypeLabel = knownServingType?.name || allocation.serving_type?.name ||
@@ -138,14 +144,17 @@ export default function IrServingLocationsFields({
                                 type="text"
                                 inputMode="numeric"
                                 value={quantity === "" ? "" : formatIrQuantity(quantity, false)}
-                                readOnly={!split}
+                                disabled={!split}
                                 onChange={(event) => {
                                     const value = event.currentTarget.value;
                                     if (/^\d*$/.test(value) && Number.isSafeInteger(Number(value))) {
-                                        updateAllocation(index, { quantity: value });
+                                        updateAllocation(index, {
+                                            quantity: value === "" ? "" : String(Math.min(Number(value), maxQuantity)),
+                                        });
                                     }
                                 }}
                             />
+                            {split && <FieldDescription>Maksimal {formatIrQuantity(maxQuantity)} pax.</FieldDescription>}
                         </Field>
                         <Field>
                             <FieldLabel htmlFor={`${idPrefix}-serving-type-${index}`}>Jenis Penyajian</FieldLabel>

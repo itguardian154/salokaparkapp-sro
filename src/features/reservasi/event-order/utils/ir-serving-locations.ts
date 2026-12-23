@@ -6,6 +6,17 @@ import type {
 
 export const IR_DEPARTMENT_ID = "DP005";
 
+export function isIrMerchandiseOrder(
+    order: {
+        department_id: string | number;
+        product_id?: number | null;
+        serving_locations?: EventOrderServingAllocation[] | null;
+    },
+) {
+    return String(order.department_id) === IR_DEPARTMENT_ID && order.product_id != null &&
+        !Array.isArray(order.serving_locations);
+}
+
 export function formatIrServingTime(value: string | null | undefined): string {
     const time = value?.trim();
     if (!time) return "";
@@ -95,13 +106,15 @@ export function mergeGeneratedIrOrders(orders: GenerateReservasiEventOrder[]) {
             continue;
         }
 
+        const merchandise = isIrMerchandiseOrder(order);
         const key = JSON.stringify([
             order.product_id,
+            merchandise,
             order.product_code ?? null,
             order.product_description ?? order.description,
             order.description,
             Number(order.unit_price ?? 0),
-            formatIrServingTime(order.serving_time),
+            merchandise ? "" : formatIrServingTime(order.serving_time),
             order.status,
         ]);
         const savedIndex = indexByProduct.get(key);
@@ -111,11 +124,15 @@ export function mergeGeneratedIrOrders(orders: GenerateReservasiEventOrder[]) {
             quantity: order.quantity ?? "",
             serving_type_id: order.serving_type_id ?? null,
         }];
-        const allocations = getServingAllocations(savedAllocations, order.quantity);
+        const allocations = merchandise ? undefined : getServingAllocations(savedAllocations, order.quantity);
 
         if (savedIndex === undefined) {
             indexByProduct.set(key, result.length);
-            result.push({ ...order, serving_locations: allocations });
+            result.push({
+                ...order,
+                serving_locations: allocations,
+                ...(merchandise && { serving_time: null, location_id: null, location_detail: null, serving_type_id: null }),
+            });
             continue;
         }
 
@@ -124,7 +141,7 @@ export function mergeGeneratedIrOrders(orders: GenerateReservasiEventOrder[]) {
             ...saved,
             quantity: addQuantities(saved.quantity ?? 0, order.quantity ?? 0),
             total_price: addQuantities(saved.total_price ?? 0, order.total_price ?? 0),
-            serving_locations: mergeServingAllocations([...(saved.serving_locations ?? []), ...allocations]),
+            serving_locations: allocations && mergeServingAllocations([...(saved.serving_locations ?? []), ...allocations]),
             attachments: [...new Set([...(saved.attachments ?? []), ...(order.attachments ?? [])])],
         };
     }

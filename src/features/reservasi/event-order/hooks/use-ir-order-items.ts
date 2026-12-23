@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { getMasterKategoriProduk } from "@/features/master/kategori-produk/service/master-kategori-service";
-import type { KategoriProdukRecord } from "@/features/master/kategori-produk/types/kategori-produk";
+import { useMemo } from "react";
+import type { EventOrderServingAllocation } from "../../types/reservasi";
+import { findIrPackageItem, IR_DEPARTMENT_ID, isIrMerchandiseOrder } from "../utils/ir-serving-locations";
 
 export type IrOrderItem = {
     id: number | string;
@@ -15,40 +15,41 @@ export type IrOrderItem = {
 
 export type IrOrderItems = { all: IrOrderItem[]; food: IrOrderItem[]; merchandise: IrOrderItem[] };
 
-export const useIrOrderItems = (items: IrOrderItem[] | undefined, enabled: boolean) => {
-    const [categories, setCategories] = useState<KategoriProdukRecord[]>([]);
+type IrOrderSource = {
+    id?: number | string;
+    department_id: string | number;
+    product_id?: number | null;
+    product_code?: string | null;
+    product_description?: string | null;
+    quantity?: number | string | null;
+    unit_price?: number | string | null;
+    serving_locations?: EventOrderServingAllocation[] | null;
+};
 
-    useEffect(() => {
-        if (!enabled) return;
-        const controller = new AbortController();
+export function groupIrOrderItems(items: IrOrderItem[] | undefined, orders: readonly IrOrderSource[]): IrOrderItems {
+    const groups: IrOrderItems = { all: items ?? [], food: [], merchandise: [] };
+    orders.forEach((order, index) => {
+        if (String(order.department_id) !== IR_DEPARTMENT_ID || order.product_id == null) return;
 
-        const loadCategories = async () => {
-            try {
-                const records: KategoriProdukRecord[] = [];
-                let lastPage = 1;
-                for (let page = 1; page <= lastPage; page += 1) {
-                    const response = await getMasterKategoriProduk({ page, per_page: 25 }, controller.signal);
-                    records.push(...response.data);
-                    lastPage = response.meta?.last_page ?? 1;
-                }
-                if (!controller.signal.aborted) setCategories(records);
-            } catch {
-                // The Event Order stays usable while category data is unavailable.
-            }
+        const invoiceItem = findIrPackageItem({ ...order, unit_price: order.unit_price ?? null }, groups.all);
+        const merchandise = isIrMerchandiseOrder(order);
+        const item: IrOrderItem = {
+            ...invoiceItem,
+            id: merchandise ? order.id ?? `ir-${index}` : invoiceItem?.id ?? order.id ?? `ir-${index}`,
+            product_id: order.product_id,
+            product_name: invoiceItem?.product_name?.trim() || order.product_description?.trim() ||
+                order.product_code?.trim() || `Produk #${order.product_id}`,
+            product_description: order.product_description ?? invoiceItem?.product_description ?? null,
+            quantity: order.quantity ?? invoiceItem?.quantity ?? "",
+            unit_price: order.unit_price ?? invoiceItem?.unit_price ?? "",
         };
 
-        void loadCategories();
-        return () => controller.abort();
-    }, [enabled]);
+        if (merchandise) groups.merchandise.push(item);
+        else groups.food.push(item);
+    });
+    return groups;
+}
 
-    return useMemo(() => {
-        const groups: IrOrderItems = { all: items ?? [], food: [], merchandise: [] };
-        const byId = new Map(categories.map((category) => [Number(category.id), category]));
-        for (const item of groups.all) {
-            const category = byId.get(Number(item.category_id));
-            if (category?.is_food_beverage) groups.food.push(item);
-            if (category?.is_retail_merchandise) groups.merchandise.push(item);
-        }
-        return groups;
-    }, [categories, items]);
+export const useIrOrderItems = (items: IrOrderItem[] | undefined, orders: readonly IrOrderSource[]) => {
+    return useMemo(() => groupIrOrderItems(items, orders), [items, orders]);
 };

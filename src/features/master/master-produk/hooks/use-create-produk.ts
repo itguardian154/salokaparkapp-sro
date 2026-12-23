@@ -36,7 +36,7 @@ const useCreateProduk = () => {
     setError(null);
 
     try {
-      await createMasterProduk(payload, attachments);
+      return await createMasterProduk(payload, attachments);
     } catch (err: unknown) {
       const message = getCreateProdukErrorMessage(err);
       setError(message);

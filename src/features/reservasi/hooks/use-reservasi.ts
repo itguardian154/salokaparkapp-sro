@@ -96,8 +96,8 @@ const useReservasi = () => {
           partner_id: item.partner_id ?? null,
           customer_id: item.customer_id ?? null,
 
-          kedatangan: formatTanggal(item.arrival_date),
-          ticket: item.ticket_created_count,
+          arrival_date: formatTanggal(item.arrival_date),
+          total_ticket_count: item.total_ticket_count,
           revenue: Number(item.total_amount) || 0,
           status: item.status_label || item.status,
           status_value: item.status,

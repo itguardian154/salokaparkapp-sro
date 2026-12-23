@@ -14,8 +14,7 @@ const isStaging =
 
 const API_URLS = isLocal
   ? {
-      sro: "https://srvsroslk.salokapark.app/api/",
-      // sro: "https://stagingsrvsro.salokapark.app/api/",
+      sro: "https://stagingsrvsro.salokapark.app/api/",
       provinces: "https://serviceevent.salokapark.app/api/get-provinces",
       cities: "https://serviceevent.salokapark.app/api/get-regencies",
       lokahr: "https://lokahr.salokapark.app/api/",
@@ -29,7 +28,7 @@ const API_URLS = isLocal
       }
 
     : {
-        sro: "https://srvsroslk.salokapark.app/",
+        sro: "https://srvsroslk.salokapark.app/api/",
         provinces: "https://serviceevent.salokapark.app/api/get-provinces",
         cities: "https://serviceevent.salokapark.app/api/get-regencies",
         lokahr: "https://lokahr.salokapark.app/api/",

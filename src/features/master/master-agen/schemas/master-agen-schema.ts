@@ -94,6 +94,13 @@ export const createMasterAgentSchema = z.object({
   is_active: z.boolean().default(true),
 });
 
+export const createMasterAgentFormSchema = createMasterAgentSchema.extend({
+  branches: z
+    .array(branchSchema.extend({ phone: createMasterAgentSchema.shape.phone }))
+    .optional()
+    .default([]),
+});
+
 export type CreateMasterAgentFormValues = z.infer<
   typeof createMasterAgentSchema
 >;

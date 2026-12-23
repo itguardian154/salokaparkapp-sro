@@ -25,6 +25,12 @@ type IrOrderItemCardsProps = {
 
 export default function IrOrderItemCards({ items, kind }: IrOrderItemCardsProps) {
     const isFood = kind === "food";
+    const cardColors = isFood
+        ? "border-amber-200 bg-amber-50/60 dark:border-amber-800/60 dark:bg-amber-950/20"
+        : "border-blue-200 bg-blue-50/60 dark:border-blue-800/60 dark:bg-blue-950/20";
+    const headerColors = isFood
+        ? "border-amber-200 bg-amber-100/80 text-amber-900 dark:border-amber-800/60 dark:bg-amber-900/40 dark:text-amber-100"
+        : "border-blue-200 bg-blue-100/80 text-blue-900 dark:border-blue-800/60 dark:bg-blue-900/40 dark:text-blue-100";
     return (
         <div className="grid gap-3 sm:grid-cols-2">
             {items.map((item, index) => {
@@ -36,8 +42,8 @@ export default function IrOrderItemCards({ items, kind }: IrOrderItemCardsProps)
                     servingType: serving?.servingType,
                 }];
                 return (
-                    <article key={item.id} className="min-w-0 overflow-hidden rounded-lg border">
-                        <h5 className="border-b bg-muted/40 px-3 py-2 text-sm font-semibold wrap-anywhere">
+                    <article key={item.id} className={`min-w-0 overflow-hidden rounded-lg border ${cardColors}`}>
+                        <h5 className={`border-b px-3 py-2 text-sm font-semibold wrap-anywhere ${headerColors}`}>
                             {isFood ? "Paket" : "Barang"} {index + 1} · {item.product_name}
                         </h5>
                         <div>
@@ -64,7 +70,7 @@ export default function IrOrderItemCards({ items, kind }: IrOrderItemCardsProps)
                                 )}
                             </dl>
                             {isFood && (
-                                <section className="min-w-0 space-y-3 border-t p-3 text-sm">
+                                <section className="min-w-0 space-y-3 border-t border-amber-200 p-3 text-sm dark:border-amber-800/60">
                                     <h6 className="font-semibold">Lokasi Penyajian</h6>
                                     <ul className="space-y-2">
                                         {servingLocations.map((location, locationIndex) => {
@@ -73,7 +79,7 @@ export default function IrOrderItemCards({ items, kind }: IrOrderItemCardsProps)
                                                 : location.quantity;
 
                                             return (
-                                                <li key={locationIndex} className="rounded-md border bg-muted/30 p-2.5">
+                                                <li key={locationIndex} className="rounded-md border border-amber-200 bg-white/70 p-2.5 dark:border-amber-800/60 dark:bg-slate-900/40">
                                                     <dl className="grid grid-cols-2 gap-2.5">
                                                         <div className="col-span-2">
                                                             <dt className="text-xs text-muted-foreground">Tempat Penyajian</dt>

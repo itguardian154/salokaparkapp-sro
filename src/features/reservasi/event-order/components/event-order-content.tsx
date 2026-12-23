@@ -13,7 +13,7 @@ import {
 import type { EventOrderLocation, EventOrderPackageRequest, EventOrderRefund, EventOrderServingAllocation, MealVoucherValue } from "../../types/reservasi";
 import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../../utils/reservasi";
 import { EventOrderDescription } from "./event-order-description";
-import { findIrPackageItem, formatIrServingTime, IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
+import { findIrPackageItem, formatIrServingTime, IR_DEPARTMENT_ID, isIrMerchandiseOrder } from "../utils/ir-serving-locations";
 import { MealVoucherList, ShoppingVoucherList, type ShoppingVoucherView } from "./shopping-vouchers";
 
 // Bentuk attachment dari response GET Detail Reservasi.
@@ -98,12 +98,16 @@ const getIrPackageServing = (order: EventOrderDisplayData, items: IrOrderItems["
 
 function buildIrPackageCards(orders: EventOrderDisplayData[], irItems?: IrOrderItems) {
     const foodItems = irItems?.food ?? [];
-    const merchandise = irItems?.merchandise ?? [];
     const cards = new Map<string, IrOrderCardItem>();
     const legacyServing = new Map<string | number, IrPackageServing>();
     const requestDescriptions = new Set<string>();
 
     orders.forEach((order, index) => {
+        if (isIrMerchandiseOrder(order)) {
+            if (order.description?.trim()) requestDescriptions.add(order.description);
+            return;
+        }
+
         const allocations = order.serving_locations;
         const legacy = allocations?.length ? undefined : getIrPackageServing(order, foodItems);
         const requestDescription = legacy?.description ?? order.description;
@@ -111,8 +115,6 @@ function buildIrPackageCards(orders: EventOrderDisplayData[], irItems?: IrOrderI
         legacy?.servingByItem.forEach((serving, id) => legacyServing.set(id, serving));
 
         const invoiceProduct = findIrPackageItem(order, foodItems);
-        if (order.product_id != null && !invoiceProduct &&
-            merchandise.some((item) => String(item.product_id) === String(order.product_id))) return;
         const hasServingDetails = order.product_description || order.location_id || order.location?.name ||
             order.serving_location || order.serving_type || order.serving_time || order.location_detail;
         if (order.product_id == null && !allocations?.length && (foodItems.length || !hasServingDetails)) return;
@@ -356,17 +358,19 @@ const EventOrderContent = ({
                 {/* IR */}
                 {isIR && (
                     <>
-                        <div className="border-t border-slate-100 pt-4 dark:border-slate-700">
-                            <h4 className="mb-4 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                Food & Beverage
-                            </h4>
+                        {(irSummary?.packages.length || !irItems?.merchandise.length) ? (
+                            <div className="border-t border-slate-100 pt-4 dark:border-slate-700">
+                                <h4 className="mb-4 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                    Food & Beverage
+                                </h4>
 
-                            {irSummary?.packages.length ? (
-                                <IrOrderItemCards items={irSummary.packages} kind="food" />
-                            ) : (
-                                <p className="text-sm text-muted-foreground">Tidak ada item F&B yang teridentifikasi.</p>
-                            )}
-                        </div>
+                                {irSummary?.packages.length ? (
+                                    <IrOrderItemCards items={irSummary.packages} kind="food" />
+                                ) : (
+                                    <p className="text-sm text-muted-foreground">Tidak ada item F&B yang teridentifikasi.</p>
+                                )}
+                            </div>
+                        ) : null}
 
                         <div className="border-t border-slate-100 pt-4 dark:border-slate-700">
                             <h4 className="mb-4 text-sm font-semibold text-slate-700 dark:text-slate-200">
@@ -394,8 +398,10 @@ const EventOrderContent = ({
                                 value={formatRupiah(item.voucher_tour_leader, false)}
                             />
                         </div>
-                        <MealVoucherList vouchers={item.meal_voucher} />
-                        <ShoppingVoucherList vouchers={item.shopping_voucher} />
+                        <div className="mt-4 grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+                            <MealVoucherList vouchers={item.meal_voucher} />
+                            <ShoppingVoucherList vouchers={item.shopping_voucher} />
+                        </div>
                         {isEventOrderRefundEnabled(item.is_refund) && (
                             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                                 <InfoItem label="Refund" value="Iya" />

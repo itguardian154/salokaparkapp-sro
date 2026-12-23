@@ -1,8 +1,8 @@
 import type { dataTableFeatures } from "@/components/data-table/table-features";
-import { Badge } from "@/components/ui/badge";
 import { formatRupiah, formatTanggal } from "@/lib/utils";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
+import { RefundStatusBadge } from "./components/refund-status-badge";
 
 export type RefundRow = {
   id: number;
@@ -68,9 +68,7 @@ export const refundColumns: ColumnDef<typeof dataTableFeatures, RefundRow, unkno
     header: "Status",
     meta: { alignment: "center" },
     cell: ({ row }) => (
-      <Badge variant="muted" className="capitalize">
-        {row.original.status.replaceAll("_", " ") || "-"}
-      </Badge>
+      <RefundStatusBadge status={row.original.status} />
     ),
   },
 ];
