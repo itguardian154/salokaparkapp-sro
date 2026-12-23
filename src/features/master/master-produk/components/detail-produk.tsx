@@ -18,7 +18,6 @@ import type { ProdukApprovalAction } from "../hooks/use-produk-approval";
 import { Button } from "@/components/ui/button";
 import ReferenceFilePreview from "./reference-file-preview";
 import DepartmentOwnerList from "./department-owner-list";
-import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 type DetailMasterProdukProps = {
   open: boolean;

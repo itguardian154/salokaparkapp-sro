@@ -167,7 +167,7 @@ const DetailReservasi = () => {
     const settlementRefreshController = useRef<AbortController | null>(null);
     useEffect(() => () => settlementRefreshController.current?.abort(), [id]);
     const {
-        canSubmit,
+       
         canApprove,
         canAccept,
         canBackToDraft,
