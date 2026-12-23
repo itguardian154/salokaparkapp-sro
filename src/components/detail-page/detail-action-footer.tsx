@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
-import { FaPlus, FaTimes } from "react-icons/fa";
+import { FaTimes } from "react-icons/fa";
 import { Button } from "@/components/ui/button";
+import { Workflow } from "lucide-react";
 
 export type DetailAction = {
   id: string | number;
@@ -91,13 +92,9 @@ export default function DetailActionFooter({
 }: DetailActionFooterProps) {
   const [open, setOpen] = useState(false);
 
-  const leftActions = actions.filter(
-    (action) => action.position === "left"
-  );
+  const leftActions = actions.filter((action) => action.position === "left");
 
-  const rightActions = actions.filter(
-    (action) => action.position !== "left"
-  );
+  const rightActions = actions.filter((action) => action.position !== "left");
 
   const mobileActions = actions.slice(0, 4);
 
@@ -109,7 +106,9 @@ export default function DetailActionFooter({
   return (
     <>
       {/* DESKTOP */}
-      <div className={`hidden md:block ${floatingOnShortScreen ? "md:[@media(max-height:30rem)]:hidden" : ""}`}>
+      <div
+        className={`hidden md:block ${floatingOnShortScreen ? "md:[@media(max-height:30rem)]:hidden" : ""}`}
+      >
         <div
           className="
             sticky
@@ -161,7 +160,13 @@ export default function DetailActionFooter({
       </div>
 
       {/* MOBILE */}
-      <div className={floatingOnShortScreen ? "md:hidden md:[@media(max-height:30rem)]:block" : "md:hidden"}>
+      <div
+        className={
+          floatingOnShortScreen
+            ? "md:hidden md:[@media(max-height:30rem)]:block"
+            : "md:hidden"
+        }
+      >
         <div className="pointer-events-none absolute inset-0 z-[9999]">
           {/* FAN MENU */}
           <div
@@ -239,10 +244,11 @@ export default function DetailActionFooter({
                 {mobileActions.map((action, index) => {
                   const total = mobileActions.length;
 
-                  const positions: Record<number, { left: number; bottom: number }[]> = {
-                    1: [
-                      { left: 131, bottom: 93 },
-                    ],
+                  const positions: Record<
+                    number,
+                    { left: number; bottom: number }[]
+                  > = {
+                    1: [{ left: 131, bottom: 93 }],
 
                     2: [
                       { left: 42, bottom: 42 },
@@ -263,8 +269,7 @@ export default function DetailActionFooter({
                     ],
                   };
 
-                  const position =
-                    positions[total]?.[index];
+                  const position = positions[total]?.[index];
 
                   if (!position) return null;
 
@@ -286,22 +291,15 @@ export default function DetailActionFooter({
                       style={{
                         left: position.left,
                         bottom: position.bottom,
-                        transitionDelay: open
-                          ? `${index * 60}ms`
-                          : "0ms",
+                        transitionDelay: open ? `${index * 60}ms` : "0ms",
                       }}
                     >
                       <MobileAction
                         icon={action.icon}
                         label={action.label}
                         disabled={action.disabled}
-                        color={
-                          action.mobileColor ||
-                          "bg-sky-600"
-                        }
-                        onClick={() =>
-                          handleAction(action)
-                        }
+                        color={action.mobileColor || "bg-sky-600"}
+                        onClick={() => handleAction(action)}
                       />
                     </div>
                   );
@@ -312,9 +310,7 @@ export default function DetailActionFooter({
             {/* MAIN BUTTON */}
             <button
               type="button"
-              onClick={() =>
-                setOpen((prev) => !prev)
-              }
+              onClick={() => setOpen((prev) => !prev)}
               className="
                 pointer-events-auto
               absolute
@@ -341,17 +337,12 @@ export default function DetailActionFooter({
                 dark:bg-sky-950
               "
             >
-              <span
-                className="
-                  transition-transform
-                  duration-300
-                "
-              >
-                {open ? (
-                  <FaTimes size={17} />
-                ) : (
-                  <FaPlus size={17} />
-                )}
+              <span className="flex flex-col items-center justify-center gap-[2px]">
+                {open ? <FaTimes size={17} /> : <Workflow size={17} />}
+
+                <span className="text-[9px] font-bold leading-none">
+                  {open ? "Tutup" : "Aksi"}
+                </span>
               </span>
             </button>
           </div>
@@ -360,4 +351,3 @@ export default function DetailActionFooter({
     </>
   );
 }
-

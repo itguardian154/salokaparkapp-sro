@@ -23,14 +23,15 @@ export default function KonfigurasiInvoicePage() {
       </header>
 
       <main className="min-h-0 w-full flex-1 space-y-4 overflow-y-auto p-3 md:space-y-5 md:p-4">
-      
-          {/* <TagihanCard /> */}
+        {/* <TagihanCard /> */}
+        <div className="hidden">
           <InvoiceConfigurationCard
             configurationKey={INVOICE_CONFIGURATION_KEYS.paymentProofRecipient}
             title="Informasi Bukti Transfer Dikirimkan ke"
             label="Nomor WhatsApp tujuan pengiriman bukti transfer."
             variant="blue"
           />
+        </div>
         <PaymentTermsCard />
       </main>
     </div>

@@ -2,7 +2,7 @@ export type CreateCustomerPayload = {
   name: string;
   province_name: string;
   city_name: string;
-  email: string;
+  email: string | null;
   phone: string;
   segment_id: number;
   segment_detail_id?: number;
@@ -15,7 +15,7 @@ export type UpdateCustomerPayload = {
   name: string;
   province_name: string;
   city_name: string;
-  email: string;
+  email: string | null;
   phone: string;
   segment_id: number;
   segment_detail_id?: number;
@@ -37,7 +37,7 @@ export type CustomerRecord = {
   id: number;
   name: string;
   phone: string;
-  email: string;
+  email: string | null;
   province_name: string | null;
   city_name: string | null;
   segment: CustomerSegment | null;

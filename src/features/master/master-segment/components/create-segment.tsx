@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import AppModal from "@/components/base-modal";
@@ -11,6 +10,7 @@ import { Layers, ListTree, Tags } from "lucide-react";
 
 import { segmentSchema } from "../schema/master-segment-schema";
 import type { CreateSegmentPayload } from "../types/master-segment";
+import { MdFeaturedPlayList } from "react-icons/md";
 
 type CreateMasterSegmentProps = {
   open: boolean;
@@ -66,8 +66,9 @@ const CreateMasterSegment = ({
     ...initialForm,
   });
 
-  const [validationErrors, setValidationErrors] =
-    useState<ValidationErrors>({});
+  const [validationErrors, setValidationErrors] = useState<ValidationErrors>(
+    {},
+  );
 
   // RESET FORM SAAT MODAL DIBUKA
   useEffect(() => {
@@ -111,16 +112,11 @@ const CreateMasterSegment = ({
   };
 
   // INPUT NAMA DETAIL SEGMENT
-  const handleDetailChange = (
-    index: number,
-    value: string,
-  ) => {
+  const handleDetailChange = (index: number, value: string) => {
     setForm((previous) => ({
       ...previous,
       details: previous.details.map((detail, detailIndex) =>
-        detailIndex === index
-          ? { ...detail, name: value }
-          : detail,
+        detailIndex === index ? { ...detail, name: value } : detail,
       ),
     }));
 
@@ -139,20 +135,17 @@ const CreateMasterSegment = ({
         index === detailIndex
           ? {
               ...detail,
-              sub_details: detail.sub_details.map(
-                (subDetail, indexSub) =>
-                  indexSub === subIndex
-                    ? { ...subDetail, name: value }
-                    : subDetail,
+              sub_details: detail.sub_details.map((subDetail, indexSub) =>
+                indexSub === subIndex
+                  ? { ...subDetail, name: value }
+                  : subDetail,
               ),
             }
           : detail,
       ),
     }));
 
-    clearError(
-      `details.${detailIndex}.sub_details.${subIndex}.name`,
-    );
+    clearError(`details.${detailIndex}.sub_details.${subIndex}.name`);
   };
 
   const handleOptionChange = (
@@ -226,10 +219,7 @@ const CreateMasterSegment = ({
         index === detailIndex
           ? {
               ...detail,
-              sub_details: [
-                { ...initialSubDetail },
-                ...detail.sub_details,
-              ],
+              sub_details: [{ ...initialSubDetail }, ...detail.sub_details],
             }
           : detail,
       ),
@@ -239,10 +229,7 @@ const CreateMasterSegment = ({
   };
 
   // HAPUS SUB DETAIL
-  const handleRemoveSubDetail = (
-    detailIndex: number,
-    subIndex: number,
-  ) => {
+  const handleRemoveSubDetail = (detailIndex: number, subIndex: number) => {
     setForm((previous) => ({
       ...previous,
       details: previous.details.map((detail, index) =>
@@ -272,7 +259,10 @@ const CreateMasterSegment = ({
                 indexSub === subIndex
                   ? {
                       ...subDetail,
-                      options: [{ name: "", is_active: true }, ...subDetail.options],
+                      options: [
+                        { name: "", is_active: true },
+                        ...subDetail.options,
+                      ],
                     }
                   : subDetail,
               ),
@@ -359,10 +349,7 @@ const CreateMasterSegment = ({
         }
       });
 
-      console.error(
-        "[Master Segment] Validasi gagal:",
-        result.error.issues,
-      );
+      console.error("[Master Segment] Validasi gagal:", result.error.issues);
 
       setValidationErrors(errors);
       return;
@@ -408,25 +395,20 @@ const CreateMasterSegment = ({
     >
       <div className="max-h-[70vh] space-y-6 overflow-y-auto pr-1">
         {/* NAMA SEGMENT */}
-        <AppModal.Section
-          title="Informasi Segmen"
-          icon={<Layers size={18} />}
-        >
+        <AppModal.Section title="Informasi Segmen" icon={<Layers size={18} />}>
           <Field>
-            <FieldLabel>Nama Segmen <span className="text-xs text-red-500">*</span></FieldLabel>
+            <FieldLabel>
+              Nama Segmen <span className="text-xs text-red-500">*</span>
+            </FieldLabel>
 
             <Input
               value={form.name}
-              onChange={(event) =>
-                handleSegmentChange(event.target.value)
-              }
+              onChange={(event) => handleSegmentChange(event.target.value)}
               placeholder="Masukkan nama segmen"
             />
 
             {getError("name") && (
-              <p className="text-sm text-red-500">
-                {getError("name")}
-              </p>
+              <p className="text-sm text-red-500">{getError("name")}</p>
             )}
           </Field>
         </AppModal.Section>
@@ -438,7 +420,7 @@ const CreateMasterSegment = ({
           headerAction={
             <Button
               type="button"
-              variant="blue"
+              variant="primer"
               onClick={handleAddDetail}
               disabled={submitting}
               className="shrink-0 whitespace-nowrap"
@@ -452,25 +434,25 @@ const CreateMasterSegment = ({
             {form.details.map((detail, detailIndex) => (
               <div
                 key={detailIndex}
-                className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
+                className="space-y-4 rounded-xl bg-primer-20 dark:bg-slate-900 border border-slate-200 p-4 dark:border-slate-700"
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="font-medium text-slate-800 dark:text-white">
-                    Detail Segmen {detailIndex + 1}
-                  </h3>
+                 <div className="flex items-center gap-2">
+                      <MdFeaturedPlayList size={16} className="text-emerald-500" />
+
+                      <h4 className="text-sm font-semibold">
+                        Detail Segmen {detailIndex + 1}
+                      </h4>
+                    </div>
 
                   <Button
                     type="button"
                     variant="destructive"
-                    onClick={() =>
-                      handleRemoveDetail(detailIndex)
-                    }
-                    disabled={
-                      submitting || form.details.length <= 1
-                    }
+                    size="icon"
+                    onClick={() => handleRemoveDetail(detailIndex)}
+                    disabled={submitting || form.details.length <= 1}
                   >
                     <FaTrash size={12} />
-                    Hapus
                   </Button>
                 </div>
 
@@ -480,10 +462,7 @@ const CreateMasterSegment = ({
                   <Input
                     value={detail.name}
                     onChange={(event) =>
-                      handleDetailChange(
-                        detailIndex,
-                        event.target.value,
-                      )
+                      handleDetailChange(detailIndex, event.target.value)
                     }
                     placeholder="Masukkan nama detail segmen"
                   />
@@ -496,13 +475,10 @@ const CreateMasterSegment = ({
                 </Field>
 
                 {/* SUB DETAIL SEGMENT */}
-                <div className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/50">
+                <div className="space-y-3 rounded-lg bg-primer-20 p-3 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Tags
-                        size={16}
-                        className="text-emerald-500"
-                      />
+                      <Tags size={16} className="text-emerald-500" />
 
                       <h4 className="text-sm font-semibold">
                         Sub Segmen Detail
@@ -513,9 +489,7 @@ const CreateMasterSegment = ({
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() =>
-                        handleAddSubDetail(detailIndex)
-                      }
+                      onClick={() => handleAddSubDetail(detailIndex)}
                       disabled={submitting}
                     >
                       <FaPlus size={11} />
@@ -524,72 +498,86 @@ const CreateMasterSegment = ({
                   </div>
 
                   <div className="space-y-3">
-                    {detail.sub_details.map(
-                      (subDetail, subIndex) => (
-                        <div
-                          key={subIndex}
-                          className="flex items-start gap-2"
-                        >
-                          <div className="flex-1 space-y-3">
-                            <Field>
-                              <FieldLabel>
-                                Sub Segmen Detail {subIndex + 1}
-                              </FieldLabel>
+                    {detail.sub_details.map((subDetail, subIndex) => (
+                      <div key={subIndex} className="flex items-start gap-2">
+                        <div className="flex-1 space-y-3">
+                          <Field>
+                            <FieldLabel>
+                              Sub Segmen Detail {subIndex + 1}
+                            </FieldLabel>
 
-                              <Input
-                                value={subDetail.name}
-                                onChange={(event) =>
-                                  handleSubDetailChange(
-                                    detailIndex,
-                                    subIndex,
-                                    event.target.value,
-                                  )
+                            <Input
+                              value={subDetail.name}
+                              onChange={(event) =>
+                                handleSubDetailChange(
+                                  detailIndex,
+                                  subIndex,
+                                  event.target.value,
+                                )
+                              }
+                              placeholder="Masukkan sub segmen detail"
+                            />
+
+                            {getError(
+                              `details.${detailIndex}.sub_details.${subIndex}.name`,
+                            ) && (
+                              <p className="text-sm text-red-500">
+                                {getError(
+                                  `details.${detailIndex}.sub_details.${subIndex}.name`,
+                                )}
+                              </p>
+                            )}
+                          </Field>
+
+                          <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                            <div className="mb-3 flex items-center justify-between gap-2">
+                              <p className="text-sm font-medium">Option</p>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  handleAddOption(detailIndex, subIndex)
                                 }
-                                placeholder="Masukkan sub segmen detail"
-                              />
-
-                              {getError(
-                                `details.${detailIndex}.sub_details.${subIndex}.name`,
-                              ) && (
-                                <p className="text-sm text-red-500">
-                                  {getError(
-                                    `details.${detailIndex}.sub_details.${subIndex}.name`,
-                                  )}
-                                </p>
-                              )}
-                            </Field>
-
-                            <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-                              <div className="mb-3 flex items-center justify-between gap-2">
-                                <p className="text-sm font-medium">Option</p>
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => handleAddOption(detailIndex, subIndex)}
-                                  disabled={submitting}
-                                >
-                                  <FaPlus size={11} />
-                                  Tambah Option
-                                </Button>
-                              </div>
-                              {subDetail.options.length === 0 ? (
-                                <p className="text-xs text-slate-500">Belum ada option.</p>
-                              ) : (
-                                <div className="space-y-2">
-                                  {subDetail.options.map((option, optionIndex) => (
-                                    <div key={optionIndex} className="flex items-start gap-2">
+                                disabled={submitting}
+                              >
+                                <FaPlus size={11} />
+                                Tambah Option
+                              </Button>
+                            </div>
+                            {subDetail.options.length === 0 ? (
+                              <p className="text-xs text-slate-500">
+                                Belum ada option.
+                              </p>
+                            ) : (
+                              <div className="space-y-2">
+                                {subDetail.options.map(
+                                  (option, optionIndex) => (
+                                    <div
+                                      key={optionIndex}
+                                      className="flex items-start gap-2"
+                                    >
                                       <div className="min-w-0 flex-1 space-y-2">
                                         <Input
                                           value={option.name}
                                           onChange={(event) =>
-                                            handleOptionChange(detailIndex, subIndex, optionIndex, "name", event.target.value)
+                                            handleOptionChange(
+                                              detailIndex,
+                                              subIndex,
+                                              optionIndex,
+                                              "name",
+                                              event.target.value,
+                                            )
                                           }
                                           placeholder={`Nama option ${optionIndex + 1}`}
                                         />
-                                        {getError(`details.${detailIndex}.sub_details.${subIndex}.options.${optionIndex}.name`) && (
+                                        {getError(
+                                          `details.${detailIndex}.sub_details.${subIndex}.options.${optionIndex}.name`,
+                                        ) && (
                                           <p className="text-sm text-red-500">
-                                            {getError(`details.${detailIndex}.sub_details.${subIndex}.options.${optionIndex}.name`)}
+                                            {getError(
+                                              `details.${detailIndex}.sub_details.${subIndex}.options.${optionIndex}.name`,
+                                            )}
                                           </p>
                                         )}
                                         <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
@@ -597,7 +585,13 @@ const CreateMasterSegment = ({
                                             type="checkbox"
                                             checked={option.is_active}
                                             onChange={(event) =>
-                                              handleOptionChange(detailIndex, subIndex, optionIndex, "is_active", event.target.checked)
+                                              handleOptionChange(
+                                                detailIndex,
+                                                subIndex,
+                                                optionIndex,
+                                                "is_active",
+                                                event.target.checked,
+                                              )
                                             }
                                           />
                                           Aktif
@@ -607,40 +601,42 @@ const CreateMasterSegment = ({
                                         type="button"
                                         variant="destructive"
                                         size="icon"
-                                        onClick={() => handleRemoveOption(detailIndex, subIndex, optionIndex)}
+                                        onClick={() =>
+                                          handleRemoveOption(
+                                            detailIndex,
+                                            subIndex,
+                                            optionIndex,
+                                          )
+                                        }
                                         disabled={submitting}
                                         aria-label={`Hapus option ${optionIndex + 1}`}
                                       >
                                         <FaTrash size={12} />
                                       </Button>
                                     </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
+                                  ),
+                                )}
+                              </div>
+                            )}
                           </div>
-
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            size="icon"
-                            className="mt-7 shrink-0"
-                            onClick={() =>
-                              handleRemoveSubDetail(
-                                detailIndex,
-                                subIndex,
-                              )
-                            }
-                            disabled={
-                              submitting ||
-                              detail.sub_details.length <= 1
-                            }
-                          >
-                            <FaTrash size={12} />
-                          </Button>
                         </div>
-                      ),
-                    )}
+
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="icon"
+                          className="mt-7 shrink-0"
+                          onClick={() =>
+                            handleRemoveSubDetail(detailIndex, subIndex)
+                          }
+                          disabled={
+                            submitting || detail.sub_details.length <= 1
+                          }
+                        >
+                          <FaTrash size={12} />
+                        </Button>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>

@@ -966,7 +966,7 @@ const CreateCustomer = ({
 
     const payload = {
       name: validation.data.name,
-      email: validation.data.email,
+      email: validation.data.email || null,
       contact_person: validation.data.contact_person,
       phone: validation.data.phone,
       segment_id: Number(validation.data.segment_id),
@@ -1085,7 +1085,7 @@ const CreateCustomer = ({
             </Field>
 
             <Field>
-              <FieldLabel>Email Customer <span className="text-xs text-red-500">*</span></FieldLabel>
+              <FieldLabel>Email Customer</FieldLabel>
               <Input
                 type="email"
                 value={formData.email}

@@ -49,7 +49,7 @@ import { useProvinces } from "@/features/wilayah/hooks/use-provinces";
 import type { City, Province } from "@/features/wilayah/types/wilayah";
 import { useKaryawan } from "@/features/karyawan/hooks/use-karyawan";
 import type { Karyawan } from "@/features/karyawan/types/karyawan";
-import { HandCoins, Plus, Signature, Users, X } from "lucide-react";
+import { HandCoins, Plus, Users} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FaSave } from "react-icons/fa";
 import { FaDownload, FaFileInvoice } from "react-icons/fa6";
@@ -568,7 +568,6 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
   const [invoiceFormBaselineVersion, setInvoiceFormBaselineVersion] =
     useState(0);
   const {
-    canApprove,
     checkingPermission: checkingApprovalPermission,
     // permissionError: approvalPermissionError,
     loadingAction: loadingApprovalAction,
@@ -621,7 +620,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       icon: "warning",
       showCancelButton: true,
       confirmButtonText: "Ya, Hapus",
-      confirmButtonColor: "#dc2626",
+      confirmButtonColor: "#107254",
       cancelButtonText: "Batal",
       cancelButtonColor: "var(--color-red-500)",
       reverseButtons: true,
@@ -753,7 +752,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
       icon: "warning",
       showCancelButton: true,
       confirmButtonText: "Ya, Hapus",
-      confirmButtonColor: "#dc2626",
+      confirmButtonColor: "#107254",
       cancelButtonText: "Batal",
       cancelButtonColor: "var(--color-red-500)",
       reverseButtons: true,
@@ -1681,30 +1680,30 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     });
   }
 
-  if (mode === "detail" && canApprove) {
-    actions.push(
-      {
-        id: "reject",
-        label: loadingApprovalAction === "reject" ? "Memproses..." : "Reject",
-        icon: <X size={15} />,
-        variant: "destructive",
-        mobileColor: "bg-red-500",
-        position: "right",
-        disabled: approvalActionDisabled,
-        onClick: () => handleInvoiceApprovalAction("reject"),
-      },
-      {
-        id: "approve",
-        label: loadingApprovalAction === "approve" ? "Memproses..." : "Approve",
-        icon: <Signature size={15} />,
-        variant: "primer",
-        mobileColor: "bg-primer-60",
-        position: "right",
-        disabled: approvalActionDisabled,
-        onClick: () => handleInvoiceApprovalAction("approve"),
-      },
-    );
-  }
+  // if (mode === "detail" && canApprove) {
+  //   actions.push(
+  //     {
+  //       id: "reject",
+  //       label: loadingApprovalAction === "reject" ? "Memproses..." : "Reject",
+  //       icon: <X size={15} />,
+  //       variant: "destructive",
+  //       mobileColor: "bg-red-500",
+  //       position: "right",
+  //       disabled: approvalActionDisabled,
+  //       onClick: () => handleInvoiceApprovalAction("reject"),
+  //     },
+  //     {
+  //       id: "approve",
+  //       label: loadingApprovalAction === "approve" ? "Memproses..." : "Approve",
+  //       icon: <Signature size={15} />,
+  //       variant: "primer",
+  //       mobileColor: "bg-primer-60",
+  //       position: "right",
+  //       disabled: approvalActionDisabled,
+  //       onClick: () => handleInvoiceApprovalAction("approve"),
+  //     },
+  //   );
+  // }
 
   if (mode === "detail")
     actions.push({
