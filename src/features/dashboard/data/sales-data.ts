@@ -15,28 +15,28 @@ export const approvalBottlenecks = [
   { department: "Sales", pending: 2, days: 0.9 },
 ];
 
-export type RevenueRanking = { name: string; revenue: number };
+export type RevenueRanking = { name: string; pax:number; revenue: number };
 
 export const topCustomers: RevenueRanking[] = [
-  { name: "PT Wisata Nusantara", revenue: 560_000_000 },
-  { name: "Bintel Jaya Pintor", revenue: 420_000_000 },
-  { name: "Geocon", revenue: 240_000_000 },
-  { name: "Kendali Media Tour", revenue: 180_000_000 },
-  { name: "PCC Blitarogan", revenue: 135_000_000 },
+  { name: "PT Wisata Nusantara", pax: 383_093, revenue: 560_000_000 },
+  { name: "Bintel Jaya Pintor", pax: 383_093, revenue: 420_000_000 },
+  { name: "Geocon", pax: 383_093, revenue: 240_000_000 },
+  { name: "Kendali Media Tour", pax: 383_093, revenue: 180_000_000 },
+  { name: "PCC Blitarogan", pax: 383_093, revenue: 135_000_000 },
 ];
 
 export const topAreas: RevenueRanking[] = [
-  { name: "KABUPATEN BANJARNEGARA", revenue: 740_000_000 },
-  { name: "KABUPATEN PESISIR SELATAN", revenue: 560_000_000 },
-  { name: "KABUPATEN KUANTAN SINGINGI", revenue: 420_000_000 },
-  { name: "KABUPATEN TANJUNG JABUNG BARAT", revenue: 280_000_000 },
-  { name: "KABUPATEN MUSI BANYUASIN", revenue: 240_000_000 },
+  { name: "KABUPATEN BANJARNEGARA", pax: 383_093, revenue: 740_000_000 },
+  { name: "KABUPATEN PESISIR SELATAN", pax: 383_093, revenue: 560_000_000 },
+  { name: "KABUPATEN KUANTAN SINGINGI", pax: 383_093, revenue: 420_000_000 },
+  { name: "KABUPATEN TANJUNG JABUNG BARAT", pax: 383_093, revenue: 280_000_000 },
+  { name: "KABUPATEN MUSI BANYUASIN", pax: 383_093, revenue: 240_000_000 },
 ];
 
 export const segmentAchievements: RevenueRanking[] = [
-  { name: "Travel", revenue: 1_280_000_000 },
-  { name: "Corporate", revenue: 720_000_000 },
-  { name: "Edu", revenue: 560_000_000 },
+  { name: "Travel", pax: 383_093, revenue: 1_280_000_000 },
+  { name: "Corporate", pax: 383_093, revenue: 720_000_000 },
+  { name: "Edu", pax: 383_093, revenue: 560_000_000 },
 ];
 
 export const salesAchievements = [

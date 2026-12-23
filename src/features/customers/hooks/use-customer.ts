@@ -114,6 +114,7 @@ const useCustomer = (
         };
 
         const response = await getCustomer(params, controller.signal);
+        if (controller.signal.aborted) return;
         const { data, meta } = response;
 
         setDataCustomer(data);

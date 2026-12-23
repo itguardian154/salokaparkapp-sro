@@ -25,6 +25,7 @@ function mergeOptions(previous: FilterOption[], current: FilterOption[]) {
   return [...options.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
+
 export function useDepositSources({
   enabled = true,
   initialStatus = "",
@@ -157,7 +158,7 @@ export function useDepositSources({
   };
 }
 
-type DepositListRequest = { params: DepositListParams; allPages: boolean };
+type DepositListRequest = { params: DepositListParams; allPages: boolean; enabled: boolean };
 type DepositListResult = {
   request: DepositListRequest;
   response?: DepositListResponse;
@@ -165,9 +166,13 @@ type DepositListResult = {
   statusOptions: FilterOption[];
 };
 
-export function useDeposits() {
+export function useDeposits({
+  enabled = true,
+  initialStatus = "",
+  unpaginated = false,
+} = {}) {
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(initialStatus);
   const [customerId, setCustomerId] = useState("");
   const [partnerId, setPartnerId] = useState("");
   const [page, setPage] = useState(1);
@@ -175,7 +180,7 @@ export function useDeposits() {
   const [result, setResult] = useState<DepositListResult>();
   const query = search.trim().toLowerCase();
   // The deposits endpoint filters by customer and partner ID.
-  const allPages = Boolean(query || status);
+  const allPages = unpaginated || Boolean(query || status);
   const serverPage = allPages ? 1 : page;
   const serverPageSize = allPages ? 100 : pageSize;
   const request = useMemo<DepositListRequest>(() => ({
@@ -186,9 +191,12 @@ export function useDeposits() {
       "filter[partner_id]": partnerId || undefined,
     },
     allPages,
-  }), [serverPage, serverPageSize, customerId, partnerId, allPages]);
+    enabled,
+  }), [serverPage, serverPageSize, customerId, partnerId, allPages, enabled]);
 
   useEffect(() => {
+    if (!request.enabled) return;
+
     const controller = new AbortController();
 
     async function loadDeposits() {
@@ -258,6 +266,8 @@ export function useDeposits() {
       ].some((value) => value != null && String(value).toLowerCase().includes(query));
     });
 
+    if (unpaginated) return { data: matches };
+
     const total = matches.length;
     const lastPage = Math.max(1, Math.ceil(total / pageSize));
     const currentPage = Math.min(page, lastPage);
@@ -272,12 +282,12 @@ export function useDeposits() {
         total,
       },
     };
-  }, [current, allPages, query, status, page, pageSize]);
+  }, [current, allPages, query, status, page, pageSize, unpaginated]);
 
   return {
     response,
     error: current?.error,
-    loading: !current,
+    loading: enabled && !current,
     search,
     status,
     customerId,
@@ -308,7 +318,7 @@ export function useDeposits() {
     resetFilters: () => {
       setPage(1);
       setSearch("");
-      setStatus("");
+      setStatus(initialStatus);
       setCustomerId("");
       setPartnerId("");
     },

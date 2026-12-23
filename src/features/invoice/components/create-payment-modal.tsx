@@ -20,7 +20,7 @@ import SearchablePopover from "@/components/searchable-popover";
 import PaymentInformation from "./payment-information";
 import { invoicePaymentFormSchema } from "../schemas/invoice-form-schema";
 import usePaymentMethods from "@/features/konfigurasi/metode/hooks/use-payment-methods";
-import { useDepositSources } from "@/features/ticket-adjustment/deposit/hooks/use-deposit";
+import { useDeposits } from "@/features/ticket-adjustment/deposit/hooks/use-deposit";
 
 type CreatePaymentModalProps = {
   open: boolean;
@@ -193,13 +193,13 @@ export default function CreatePaymentModal({
   const isTransfer = paymentMethodType === "transfer";
   const isDeposit = paymentMethodType === "deposit";
   const [depositPopoverOpen, setDepositPopoverOpen] = useState(false);
-  const depositSources = useDepositSources({
+  const deposits = useDeposits({
     enabled: open && isDeposit,
-    initialStatus: "done",
+    initialStatus: "active",
     unpaginated: true,
   });
-  const depositOptions = (depositSources.response?.data ?? []).filter(
-    (deposit) => deposit.status === "done" && Boolean(deposit.deposit_number),
+  const depositOptions = (deposits.response?.data ?? []).filter(
+    (deposit) => Boolean(deposit.deposit_number),
   );
 
   const destinationAccount = isTransfer
@@ -527,7 +527,7 @@ export default function CreatePaymentModal({
 
                 {isDeposit && (
                   <>
-                    {/* NOMOR SO / GROUP DEPOSIT */}
+                    {/* NOMOR DEPOSIT */}
                     <Field>
                       <FieldLabel className="text-xs">
                         Nomor Deposit{" "}
@@ -537,13 +537,13 @@ export default function CreatePaymentModal({
                       <SearchablePopover
                         open={depositPopoverOpen}
                         onOpenChange={setDepositPopoverOpen}
-                        search={depositSources.search}
-                        onSearchChange={depositSources.setSearch}
+                        search={deposits.search}
+                        onSearchChange={deposits.setSearch}
                         items={depositOptions}
                         emptyText={
-                          depositSources.loading
+                          deposits.loading
                             ? "Memuat daftar deposit..."
-                            : (depositSources.error ?? "Deposit tidak ditemukan.")
+                            : (deposits.error ?? "Deposit tidak ditemukan.")
                         }
                         placeholder="Pilih nomor deposit"
                         selectedLabel={value.depositNumber || null}
@@ -553,11 +553,13 @@ export default function CreatePaymentModal({
                           )?.id.toString() ?? null
                         }
                         getKey={(deposit) => String(deposit.id)}
-                        renderItem={(deposit) => deposit.deposit_number}
+                        renderItem={(deposit) =>
+                          `${deposit.deposit_number} ${deposit.customer_name || ""} - ${deposit.partner_name || "-"}`
+                        }
                         onSelect={(deposit) => {
                           updateValue({
                             depositNumber: deposit.deposit_number,
-                            amount: deposit.amount,
+                            amount: deposit.balance,
                           });
                           setDepositPopoverOpen(false);
                           setValidationErrors({});

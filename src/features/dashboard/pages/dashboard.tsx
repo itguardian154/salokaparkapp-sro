@@ -62,11 +62,9 @@ export default function DashboardPage() {
             </Tabs.Tab>
           </Tabs.List>
 
-          {activeTab === "overview" && (
             <div className="w-full sm:w-64 [&_button]:h-9">
               <DateRangePicker value={dateRange} onChange={setDateRange} />
             </div>
-          )}
         </header>
         <Tabs.Panel value="overview" className={panelClassName}>
           <DashboardOverview dateRange={dateRange} />

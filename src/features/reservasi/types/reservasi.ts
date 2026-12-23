@@ -514,6 +514,7 @@ export type ReservasiApiRecord = {
 
     sales_person_id: string | number;
     sales_person_name: string | null;
+    sales_person?: { name: string | null } | null;
 
     partner_id: number | null;
     partner_name: string | null;

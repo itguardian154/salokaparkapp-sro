@@ -17,6 +17,7 @@ import { Layers, ListTree, Tags } from "lucide-react";
 
 import { segmentSchema } from "../schema/master-segment-schema";
 import type { Segment, UpdateSegmentPayload } from "../types/master-segment";
+import { MdFeaturedPlayList } from "react-icons/md";
 
 type UpdateMasterSegmentProps = {
   open: boolean;
@@ -450,7 +451,9 @@ const UpdateMasterSegment = ({
         <AppModal.Section title="Informasi Segmen" icon={<Layers size={18} />}>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
             <Field>
-              <FieldLabel>Nama Segmen <span className="text-xs text-red-500">*</span></FieldLabel>
+              <FieldLabel>
+                Nama Segmen <span className="text-xs text-red-500">*</span>
+              </FieldLabel>
               <Input
                 value={form.name}
                 onChange={(event) => handleSegmentChange(event.target.value)}
@@ -464,11 +467,15 @@ const UpdateMasterSegment = ({
               <FieldLabel>Status</FieldLabel>
               <Select
                 value={form.is_active ? "active" : "inactive"}
-                onValueChange={(value) => handleSegmentActiveChange(value === "active")}
+                onValueChange={(value) =>
+                  handleSegmentActiveChange(value === "active")
+                }
                 disabled={submitting}
               >
                 <SelectTrigger>
-                  <SelectValue>{form.is_active ? "Aktif" : "Non Aktif"}</SelectValue>
+                  <SelectValue>
+                    {form.is_active ? "Aktif" : "Non Aktif"}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
                   <SelectItem value="active">Aktif</SelectItem>
@@ -486,7 +493,7 @@ const UpdateMasterSegment = ({
           headerAction={
             <Button
               type="button"
-              variant="blue"
+              variant="primer"
               onClick={handleAddDetail}
               disabled={submitting}
               className="shrink-0 whitespace-nowrap"
@@ -500,21 +507,26 @@ const UpdateMasterSegment = ({
             {form.details.map((detail, detailIndex) => (
               <div
                 key={detail.id ?? `new-${detailIndex}`}
-                className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
+                className="space-y-4 rounded-xl  bg-primer-20 dark:bg-slate-900 border border-slate-200 p-4 dark:border-slate-700"
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="font-medium text-slate-800 dark:text-white">
-                    Detail Segmen {detailIndex + 1}
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <MdFeaturedPlayList size={16} className="text-emerald-500" />
+
+                    <h4 className="text-sm font-semibold">
+                      Detail Segmen {detailIndex + 1}
+                    </h4>
+                  </div>
+
                   {!detail.id && (
                     <Button
-                      type="button"
-                      variant="destructive"
+                    type="button"
+                                        variant="destructive"
+                                        size="icon"
                       onClick={() => handleRemoveDetail(detailIndex)}
                       disabled={submitting || form.details.length <= 1}
                     >
                       <FaTrash size={12} />
-                      Hapus
                     </Button>
                   )}
                 </div>
@@ -540,12 +552,17 @@ const UpdateMasterSegment = ({
                     <Select
                       value={detail.is_active ? "active" : "inactive"}
                       onValueChange={(value) =>
-                        handleDetailActiveChange(detailIndex, value === "active")
+                        handleDetailActiveChange(
+                          detailIndex,
+                          value === "active",
+                        )
                       }
                       disabled={submitting}
                     >
                       <SelectTrigger>
-                        <SelectValue>{detail.is_active ? "Aktif" : "Non Aktif"}</SelectValue>
+                        <SelectValue>
+                          {detail.is_active ? "Aktif" : "Non Aktif"}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
                         <SelectItem value="active">Aktif</SelectItem>
@@ -556,7 +573,7 @@ const UpdateMasterSegment = ({
                 </div>
 
                 {/* SUB DETAIL SEGMENT */}
-                <div className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/50">
+               <div className="space-y-3 rounded-lg bg-primer-20 p-3 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Tags size={16} className="text-emerald-500" />
@@ -614,7 +631,9 @@ const UpdateMasterSegment = ({
                             <Field>
                               <FieldLabel>Status</FieldLabel>
                               <Select
-                                value={subDetail.is_active ? "active" : "inactive"}
+                                value={
+                                  subDetail.is_active ? "active" : "inactive"
+                                }
                                 onValueChange={(value) =>
                                   handleSubDetailActiveChange(
                                     detailIndex,
@@ -625,11 +644,17 @@ const UpdateMasterSegment = ({
                                 disabled={submitting}
                               >
                                 <SelectTrigger>
-                                  <SelectValue>{subDetail.is_active ? "Aktif" : "Non Aktif"}</SelectValue>
+                                  <SelectValue>
+                                    {subDetail.is_active
+                                      ? "Aktif"
+                                      : "Non Aktif"}
+                                  </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent alignItemWithTrigger={false}>
                                   <SelectItem value="active">Aktif</SelectItem>
-                                  <SelectItem value="inactive">Non Aktif</SelectItem>
+                                  <SelectItem value="inactive">
+                                    Non Aktif
+                                  </SelectItem>
                                 </SelectContent>
                               </Select>
                             </Field>
@@ -685,7 +710,11 @@ const UpdateMasterSegment = ({
                                       <Field>
                                         <FieldLabel>Status</FieldLabel>
                                         <Select
-                                          value={option.is_active ? "active" : "inactive"}
+                                          value={
+                                            option.is_active
+                                              ? "active"
+                                              : "inactive"
+                                          }
                                           onValueChange={(value) =>
                                             handleOptionChange(
                                               detailIndex,
@@ -698,12 +727,22 @@ const UpdateMasterSegment = ({
                                           disabled={submitting}
                                         >
                                           <SelectTrigger>
-                                            <SelectValue>{option.is_active ? "Aktif" : "Non Aktif"}</SelectValue>
+                                            <SelectValue>
+                                              {option.is_active
+                                                ? "Aktif"
+                                                : "Non Aktif"}
+                                            </SelectValue>
                                           </SelectTrigger>
-                                      
-                                          <SelectContent alignItemWithTrigger={false}>
-                                            <SelectItem value="active">Aktif</SelectItem>
-                                            <SelectItem value="inactive">Non Aktif</SelectItem>
+
+                                          <SelectContent
+                                            alignItemWithTrigger={false}
+                                          >
+                                            <SelectItem value="active">
+                                              Aktif
+                                            </SelectItem>
+                                            <SelectItem value="inactive">
+                                              Non Aktif
+                                            </SelectItem>
                                           </SelectContent>
                                         </Select>
                                       </Field>

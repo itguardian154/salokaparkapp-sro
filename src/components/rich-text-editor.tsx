@@ -2,10 +2,11 @@ import { EditorContent, getSchema, useEditor, useEditorState } from "@tiptap/rea
 import { Color, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import { DOMParser, DOMSerializer } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
-import { Bold, Italic, List, ListOrdered, Redo2, Underline, Undo2 } from "lucide-react";
+import { Baseline, Bold, Italic, List, ListOrdered, Redo2, Underline, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const extensions = [
   StarterKit.configure({
@@ -23,6 +24,20 @@ const extensions = [
 
 const schema = getSchema(extensions);
 const contentClasses = "wrap-break-word text-sm leading-relaxed [&_ol]:list-decimal [&_ol]:ps-5 [&_ul]:list-disc [&_ul]:ps-5 [&_p+p]:mt-2";
+
+const textColors = [
+  { label: "Otomatis", value: "" },
+  { label: "Hitam", value: "#000000" },
+  { label: "Abu-abu", value: "#64748b" },
+  { label: "Merah", value: "#dc2626" },
+  { label: "Jingga", value: "#ea580c" },
+  { label: "Kuning", value: "#ca8a04" },
+  { label: "Hijau", value: "#16a34a" },
+  { label: "Biru", value: "#2563eb" },
+  { label: "Ungu", value: "#9333ea" },
+  { label: "Merah muda", value: "#db2777" },
+  { label: "Putih", value: "#ffffff" },
+];
 
 function prepareContent(value: string) {
   const template = document.createElement("template");
@@ -99,6 +114,7 @@ export default function RichTextEditor({
       bold: editor?.isActive("bold"),
       italic: editor?.isActive("italic"),
       underline: editor?.isActive("underline"),
+      color: (editor?.getAttributes("textStyle").color as string | null | undefined) ?? "",
       bulletList: editor?.isActive("bulletList"),
       orderedList: editor?.isActive("orderedList"),
       empty: editor?.isEmpty,
@@ -145,6 +161,45 @@ export default function RichTextEditor({
               <Icon className="size-4" aria-hidden="true" />
             </Button>
           ))}
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger
+              render={<Button type="button" variant="ghost" size="icon" className="size-8 rounded-md" />}
+              aria-label="Warna teks"
+              title="Warna teks"
+              disabled={disabled}
+            >
+              <span className="relative" aria-hidden="true">
+                <Baseline className="size-4" />
+                <span className="absolute inset-x-0 -bottom-0.5 h-1 rounded-sm border border-slate-400/50" style={{ backgroundColor: formatting?.color || "currentColor" }} />
+              </span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-40" positionerClassName="z-100000" finalFocus={false}>
+              <DropdownMenuRadioGroup value={formatting?.color ?? ""}>
+                {textColors.map(({ label, value }) => (
+                  <DropdownMenuRadioItem
+                    key={label}
+                    value={value}
+                    closeOnClick
+                    onClick={() => {
+                      const chain = editor.chain().focus();
+                      if (value) {
+                        chain.setColor(value).run();
+                      } else {
+                        chain.unsetColor().run();
+                      }
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-4 rounded border border-slate-300 dark:border-slate-600"
+                      style={{ backgroundColor: value || "currentColor" }}
+                    />
+                    {label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       )}
       {editable || value ? (

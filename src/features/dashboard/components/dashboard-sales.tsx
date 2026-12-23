@@ -65,6 +65,7 @@ function RankingPanel({ title, icon, nameHeader, data, showAll = false }: { titl
   const columns = useMemo<ColumnDef<typeof dataTableFeatures, RevenueRanking, unknown>[]>(() => [
     { id: "numbering", header: "#", cell: ({ row }) => row.index + 1 },
     { accessorKey: "name", header: nameHeader },
+     { accessorKey: "pax", header: "Pax" },
     { accessorKey: "revenue", header: "Revenue", cell: ({ row }) => formatRupiah(row.original.revenue) },
   ], [nameHeader]);
 

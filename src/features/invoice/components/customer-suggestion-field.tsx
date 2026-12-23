@@ -47,7 +47,7 @@ export default function CustomerSuggestionField({
   const [searchExistingMode, setSearchExistingMode] = useState(false);
   const fieldRef = useRef<HTMLDivElement>(null);
   const selectingCustomer = useRef(false);
-  const { dataCustomer, loadingData, setSearchData } = useCustomer({
+  const { dataCustomer, loadingData, searchData, setSearchData } = useCustomer({
     is_active: true,
     enabled: searchEnabled,
   });
@@ -56,11 +56,16 @@ export default function CustomerSuggestionField({
       customer.is_active &&
       customer.segment?.name.trim().toLowerCase() !== "travel",
   );
+  const tagQuery =
+    !plainText && !manualEntry && !existingOnly
+      ? tags.map((tag) => tag.label.trim()).filter(Boolean).join(" ")
+      : "";
+  const nameQuery = [tagQuery || value, text].filter(Boolean).join(" ").trim();
   const searchQuery =
-    searchExistingMode || existingOnly || inputDisabled
-      ? existingSearch.trim()
-      : [value, text].filter(Boolean).join(" ").trim();
+    searchExistingMode || existingOnly ? existingSearch.trim() : nameQuery;
   const debouncedSearch = useDebounce(searchQuery, 400);
+  const searching =
+    loadingData || searchQuery !== debouncedSearch || searchData !== debouncedSearch;
 
   useEffect(() => {
     setSearchData(debouncedSearch);
@@ -68,6 +73,7 @@ export default function CustomerSuggestionField({
 
   useEffect(() => {
     setText("");
+    setSearchExistingMode(false);
     if (selectingCustomer.current) {
       selectingCustomer.current = false;
       return;
@@ -76,8 +82,8 @@ export default function CustomerSuggestionField({
       setOpen(false);
       return;
     }
-    if (value.trim()) setOpen(true);
-  }, [existingOnly, manualEntry, plainText, searchEnabled, value]);
+    if (tagQuery || value.trim()) setOpen(true);
+  }, [existingOnly, manualEntry, plainText, searchEnabled, tagQuery, value]);
 
   useEffect(() => {
     if (!open) return;
@@ -223,7 +229,7 @@ export default function CustomerSuggestionField({
               type="button"
               disabled={searchButtonDisabled}
               onClick={() => {
-                setExistingSearch("");
+                setExistingSearch(tagQuery ? nameQuery : "");
                 setSearchExistingMode(true);
                 setOpen(true);
               }}
@@ -266,15 +272,18 @@ export default function CustomerSuggestionField({
           {(searchExistingMode || existingOnly || inputDisabled) && (
             <div className="border-b border-slate-100 p-2 dark:border-slate-800">
               <Input
-                autoFocus
-                value={existingSearch}
-                onChange={(event) => setExistingSearch(event.target.value)}
+                autoFocus={searchExistingMode || existingOnly}
+                value={searchExistingMode || existingOnly ? existingSearch : nameQuery}
+                onChange={(event) => {
+                  setExistingSearch(event.target.value);
+                  setSearchExistingMode(true);
+                }}
                 placeholder="Cari customer berdasarkan nama"
               />
             </div>
           )}
           <div className="max-h-64 overflow-y-auto p-1.5">
-            {loadingData ? (
+            {searching ? (
               <div className="flex items-center justify-center gap-2 px-3 py-6 text-sm text-slate-500 dark:text-slate-400">
                 <LoaderCircle className="h-4 w-4 animate-spin text-emerald-600" />
                 Mencari customer...
@@ -294,9 +303,8 @@ export default function CustomerSuggestionField({
               </div>
             ) : (
               activeCustomers.map((customer) => (
-                <div className="border border-slate-200 rounded-md p-1 mb-1">
+                <div key={customer.id} className="border border-slate-200 rounded-md p-1 mb-1">
                   <button
-                    key={customer.id}
                     type="button"
                     className="group flex w-full items-start justify-between gap-3 rounded-lg px-3 py-0 text-left transition-colors hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:hover:bg-emerald-950/40"
                     onClick={() => {
