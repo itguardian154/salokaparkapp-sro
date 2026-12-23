@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/field";
 
@@ -87,6 +88,7 @@ const mapInvoiceItemsToOrders = (
 
 export default function CreateReservasi() {
   const navigate = useNavigate();
+  const canCreateReservasi = hasPermission("sales-order.create");
 
   // ==============================
   // DEPARTEMEN
@@ -179,7 +181,7 @@ export default function CreateReservasi() {
   // FOOTER ACTIONS
   // ==============================
 
-  const actions: DetailAction[] = [
+  const actions: DetailAction[] = canCreateReservasi ? [
     {
       id: "save",
       label: submitting ? "Memproses..." : "Simpan",
@@ -192,9 +194,9 @@ export default function CreateReservasi() {
         invoiceLoading ||
         generateLoading ||
         !selectedInvoice,
-      onClick: handleSubmit,
+      onClick: () => { if (canCreateReservasi) void handleSubmit(); },
     },
-  ];
+  ] : [];
 
   // ==============================
   // RENDER

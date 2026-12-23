@@ -6,6 +6,7 @@ import { onlyDigits } from "@/lib/utils";
 import useInvoiceConfigurations from "../hooks/use-invoice-configurations";
 import { INVOICE_CONFIGURATION_KEYS, type InvoiceConfigurationKey } from "../types/configuration";
 import { FaSave, FaUserEdit } from "react-icons/fa";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 const RichTextEditor = lazy(() => import("@/components/rich-text-editor"));
 
@@ -27,7 +28,8 @@ export default function InvoiceConfigurationCard({
     useInvoiceConfigurations(configurationKey);
   const value = values[configurationKey] ?? "";
   const isRecipient = configurationKey === INVOICE_CONFIGURATION_KEYS.paymentProofRecipient;
-  const isEditing = editing || (!isRecipient && !hasConfiguration);
+  const canSaveConfiguration = hasPermission(hasConfiguration ? "configuration.update" : "configuration.create");
+  const isEditing = canSaveConfiguration && (editing || (!isRecipient && !hasConfiguration));
 
   return (
     <DetailSection
@@ -35,7 +37,7 @@ export default function InvoiceConfigurationCard({
       title={title}
       description={<p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{label}</p>}
       variant={variant}
-      action={!loading && !error && !isEditing ? (
+      action={canSaveConfiguration && !loading && !error && !isEditing ? (
         <Button variant="sekunder" size="lg" className="shrink-0 hidden lg:flex" onClick={() => setEditing(true)}>
           <FaUserEdit className="size-4" aria-hidden="true" />
           
@@ -46,7 +48,7 @@ export default function InvoiceConfigurationCard({
     >
        
       <div className="space-y-3 p-4 md:p-5">
-        {!loading && !error && !isEditing && (
+        {canSaveConfiguration && !loading && !error && !isEditing && (
           <Button variant="sekunder" size="lg" className="w-full shrink-0 lg:hidden" onClick={() => setEditing(true)}>
             <FaUserEdit className="size-4" aria-hidden="true" />
             <span className="text-xs">Update</span>

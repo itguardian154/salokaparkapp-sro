@@ -1,4 +1,5 @@
 import { toast } from "@/components/ui/toast";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import axios from "axios";
 import { useEffect, useRef, useState } from "react";
 import { createTicketAddition, previewTicketAddition } from "../service/ticket-additions-service";
@@ -22,6 +23,7 @@ export function useCreateTicketAddition(
   salesOrderId: number,
   onSuccess: (signal: AbortSignal) => Promise<void>,
 ) {
+  const canCreateTicketAddition = hasPermission("ticket-addition.create");
   const [action, setAction] = useState<AdditionAction>();
   const [preview, setPreview] = useState<TicketAdditionPreview>();
   const requestLock = useRef(false);
@@ -35,7 +37,7 @@ export function useCreateTicketAddition(
 
   async function runRequest(nextAction: AdditionAction, payload: CreateTicketAdditionPayload) {
     const signal = lifecycle.current?.signal;
-    if (!signal || signal.aborted || requestLock.current) return;
+    if (!canCreateTicketAddition || !signal || signal.aborted || requestLock.current) return;
 
     const failureMessage = nextAction === "preview"
       ? "Gagal memuat preview tiket OTS."

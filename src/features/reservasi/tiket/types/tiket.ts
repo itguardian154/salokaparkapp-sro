@@ -14,6 +14,7 @@ export interface Ticket {
   printed_at: string | null;
   date_used: string | null;
   created_at: string | null;
+  group_name: string | null;
 }
 
 export interface TicketQuantityPayload {
@@ -33,11 +34,16 @@ export interface TicketListPage extends TicketPagination {
   meta?: TicketPagination;
 }
 
-export interface CreateTicketsResponse {
-  message: string;
-  data: {
+export interface TicketErrorResponse {
+  message?: string;
+  error?: string;
+  errors?: Record<string, string | string[]>;
+}
+
+export interface CreateTicketsResponse extends TicketErrorResponse {
+  data?: {
     sales_order_id: number;
-  };
+  } | null;
 }
 
 export interface PrintCandidatesResponse {

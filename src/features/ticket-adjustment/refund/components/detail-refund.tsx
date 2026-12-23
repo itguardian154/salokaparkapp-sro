@@ -26,6 +26,7 @@ import { getRefundDetail } from "../service/refund-service";
 import type { RefundDetail } from "../types/refund";
 import { getRefundActivityItems } from "../utils/refund-activity";
 import RefundUpdateModal from "./refund-update-modal";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import UploadBuktiBayarModal from "./upload-bukti-bayar";
 
 type RefundModal = {
@@ -193,6 +194,9 @@ function resolveProofUrl(url?: string | null) {
 // ==============================
 
 export default function RefundDetailPage() {
+  const canUpdateRefund = hasPermission("refund.update");
+  const canUploadRefundProof = hasPermission("refund.upload-proof");
+  const canViewActivity = hasPermission("activity-log.view");
   const { state } = useLocation();
   const navigate = useNavigate();
 
@@ -409,7 +413,7 @@ export default function RefundDetailPage() {
             icon={ReceiptText}
             title="Informasi Refund"
             variant="blue"
-            action={
+            action={canViewActivity && (
               <Button
                 type="button"
                 onClick={() => setOpenActivity(true)}
@@ -423,7 +427,7 @@ export default function RefundDetailPage() {
                 />
                 Log Aktivitas
               </Button>
-            }
+            )}
           >
             <RefundDetailFields
               fields={[
@@ -596,7 +600,7 @@ export default function RefundDetailPage() {
             icon={Image}
             title="Bukti Bayar"
             variant="green"
-            action={
+            action={canUploadRefundProof && (
               <Button
                 type="button"
                 variant="success"
@@ -614,7 +618,7 @@ export default function RefundDetailPage() {
                 />
                 Upload Bukti Bayar
               </Button>
-            }
+            )}
           >
             {proof ? (
               <>
@@ -657,17 +661,17 @@ export default function RefundDetailPage() {
 
           {/* ACTIVITY SHEET START */}
 
-          <ActivitySheet
+          {canViewActivity && <ActivitySheet
             open={openActivity}
             onOpenChange={setOpenActivity}
             data={activityLogs}
-          />
+          />}
 
           {/* ACTIVITY SHEET END */}
 
           {/* UPLOAD BUKTI BAYAR MODAL START */}
 
-          {activeModal === "upload" && (
+          {canUploadRefundProof && activeModal === "upload" && (
             <UploadBuktiBayarModal
               refundId={detail.id}
               onClose={closeModal}
@@ -679,7 +683,7 @@ export default function RefundDetailPage() {
 
           {/* UPDATE REFUND MODAL START */}
 
-          {(activeModal === "request" ||
+          {canUpdateRefund && (activeModal === "request" ||
             (activeModal === "edit" &&
               waitingForSalesUpdate)) && (
               <RefundUpdateModal

@@ -241,6 +241,7 @@ export default function MasterAgentPage() {
   const handleCreateAgent = async (
     payload: CreateMasterAgentPayload,
   ): Promise<void> => {
+    if (!canCreateAgent) return;
     try {
       await createAgent(payload);
 
@@ -319,6 +320,7 @@ export default function MasterAgentPage() {
 
   // Buka modal tambah
   const handleOpenCreateAgent = () => {
+    if (!canCreateAgent) return;
     clearCreateAgentError();
     setIsCreateMasterOpen(true);
   };
@@ -557,7 +559,7 @@ export default function MasterAgentPage() {
 
       {/* CREATE AGEN */}
       <CreateMasterAgent
-        open={isCreateMasterOpen}
+        open={canCreateAgent && isCreateMasterOpen}
         onClose={handleCloseCreateAgent}
         onSubmit={handleCreateAgent}
         submitting={submittingAgent}

@@ -4,15 +4,12 @@ import DropdownActions from "@/components/dropdown-action";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Segment } from "./types/master-segment";
 import { Badge } from "@/components/ui/badge";
-import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 export function getMasterSegmentColumns(
   onDetail: (record: Segment) => void,
   onEdit: (record: Segment) => void,
   canEdit: boolean,
 ): ColumnDef<typeof dataTableFeatures, Segment, unknown>[] {
-
-  const canUpdateSegment = hasPermission("segment.update");
 
   return [
     {
@@ -54,7 +51,7 @@ export function getMasterSegmentColumns(
           <DropdownActions
             onDetail={() => onDetail(row.original)}
             onEdit={
-              canUpdateSegment && canEdit
+              canEdit
                 ? () => onEdit(row.original)
                 : undefined
             }

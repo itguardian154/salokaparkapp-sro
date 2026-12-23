@@ -61,7 +61,6 @@ const DetailMasterProduk = ({
   onApprovalAction,
   onClose,
 }: DetailMasterProdukProps) => {
-  const canLogActivity = hasPermission("activity-log.view");
   const [openActivity, setOpenActivity] = useState(false);
 
   const activityLogs = useMemo<ActivityItemData[]>(
@@ -120,7 +119,7 @@ const DetailMasterProduk = ({
     loading || checkingApprovalPermission || loadingApprovalAction !== null;
   const actions: DetailAction[] = [];
 
-  if (isDraft) {
+  if ( isDraft) {
     actions.push({
       id: "submit",
       label: loadingApprovalAction === "submit" ? "Memproses..." : "Submit",
@@ -184,7 +183,7 @@ const DetailMasterProduk = ({
           title="Informasi Produk"
           variant="blue"
           action={
-            canLogActivity && (
+            (
               <Button
                 onClick={() => setOpenActivity(true)}
                 variant="amberBorder"
@@ -237,7 +236,7 @@ const DetailMasterProduk = ({
                       label="Aturan Bonus"
                       value={
                         produk.bonus_buy_qty != null &&
-                        produk.bonus_get_qty != null
+                          produk.bonus_get_qty != null
                           ? `Beli ${produk.bonus_buy_qty} tiket mendapatkan bonus ${produk.bonus_get_qty} tiket`
                           : "Tidak ada aturan bonus"
                       }

@@ -80,19 +80,21 @@ export const navMainItems: {
     title: "Konfigurasi",
     url: "/konfigurasi-tiket",
     icon: <MdOutlineSettingsInputComponent />,
-    permission: "configuration.view",
     items: [
       {
         title: "Invoice",
         url: "/konfigurasi-invoice",
+        permission: "configuration.view",
       },
       {
         title: "Hari Libur",
         url: "/konfigurasi-hari-libur",
+        permission: "holiday.view",
       },
       {
         title: "Metode Pembayaran",
         url: "/konfigurasi-metode-pembayaran",
+        permission: "payment-method.view",
       },
     ],
   },
@@ -123,14 +125,17 @@ export const navMainItems: {
       {
         title: "Refund",
         url: "/ticket-adjustment/refund",
+        permission: "refund.view",
       },
-      {
-        title: "Reschedule",
-        url: "/ticket-adjustment/reschedule",
-      },
+      // {
+      //   title: "Reschedule",
+      //   url: "/ticket-adjustment/reschedule",
+      //   permission: "ticket-reschedule.view",
+      // },
       {
         title: "Deposit",
         url: "/ticket-adjustment/deposit",
+        permission: "deposit.view",
       },
     ],
   },
@@ -138,16 +143,19 @@ export const navMainItems: {
     title: "Arrival Control",
     url: "/arrival-control",
     icon: <FaMapPin />,
+    permission: "arrival-control.view",
   },
   {
     title: "Reports",
     url: "/reports",
     icon: <FaChartPie />,
+    permission: "report.view",
   },
   {
     title: "Role Akses",
     url: "/role-akses",
     icon: <FaUserLock />,
+    permission: "role.view",
   },
 ];
 

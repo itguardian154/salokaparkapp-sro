@@ -17,6 +17,7 @@ import useCreateLokasiPenyajian from "../hooks/use-create-lokasi-penyajian";
 import useDetailLokasiPenyajian from "../hooks/use-detail-lokasi-penyajian";
 
 import { getMasterLokasiPenyajianColumns } from "../columns";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import CreateMasterLokasiPenyajian from "../components/create-lokasi-penyajian";
 import EditMasterLokasiPenyajian from "../components/edit-lokasi-penyajian";
 
@@ -26,6 +27,8 @@ import type {
 } from "../types/lokasi-penyajian";
 
 export default function MasterLokasiPenyajianPage() {
+  const canCreateLokasi = hasPermission("location.create");
+  const canUpdateLokasi = hasPermission("location.update");
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
   const [isCreateMasterOpen, setIsCreateMasterOpen] = useState(false);
@@ -85,11 +88,12 @@ export default function MasterLokasiPenyajianPage() {
   const columns = useMemo(
     () =>
       getMasterLokasiPenyajianColumns((lokasiPenyajian) => {
+        if (!canUpdateLokasi) return;
         setSelectedEditLokasiPenyajianId(lokasiPenyajian.id);
         clearEditLokasiPenyajianError();
         setIsEditMasterOpen(true);
-      }, true),
-    [],
+      }, canUpdateLokasi),
+    [canUpdateLokasi, clearEditLokasiPenyajianError],
   );
 
   const table = useTable({
@@ -107,6 +111,7 @@ export default function MasterLokasiPenyajianPage() {
   const handleCreateLokasiPenyajian = async (
     payload: CreateLokasiPenyajianPayload,
   ) => {
+    if (!canCreateLokasi) return;
     try {
       await createLokasiPenyajian(payload);
       setIsCreateMasterOpen(false);
@@ -140,7 +145,7 @@ export default function MasterLokasiPenyajianPage() {
   const handleUpdateLokasiPenyajian = async (
     payload: UpdateLokasiPenyajianPayload,
   ) => {
-    if (selectedEditLokasiPenyajianId === null) return;
+    if (!canUpdateLokasi || selectedEditLokasiPenyajianId === null) return;
 
     try {
       await editLokasiPenyajian(selectedEditLokasiPenyajianId, payload);
@@ -226,7 +231,7 @@ export default function MasterLokasiPenyajianPage() {
                 </FilterBar>
               </div>
 
-              <div className="hidden gap-2 xl:flex">
+              {canCreateLokasi && <div className="hidden gap-2 xl:flex">
                 <Button
                   variant="primer"
                   onClick={() => setIsCreateMasterOpen(true)}
@@ -234,7 +239,7 @@ export default function MasterLokasiPenyajianPage() {
                   <FaPlus className="text-[16px]" />
                   Tambah
                 </Button>
-              </div>
+              </div>}
             </div>
           </div>
 
@@ -283,14 +288,14 @@ export default function MasterLokasiPenyajianPage() {
       </section>
 
       <CreateMasterLokasiPenyajian
-        open={isCreateMasterOpen}
+        open={canCreateLokasi && isCreateMasterOpen}
         onClose={handleCloseCreateLokasiPenyajian}
         onSubmit={handleCreateLokasiPenyajian}
         submitting={submittingLokasiPenyajian}
       />
 
       <EditMasterLokasiPenyajian
-        open={isEditMasterOpen}
+        open={canUpdateLokasi && isEditMasterOpen}
         lokasiPenyajian={editLokasiPenyajianDetail}
         loadingLokasiPenyajian={loadingEditLokasiPenyajian}
         lokasiPenyajianError={loadEditLokasiPenyajianError}

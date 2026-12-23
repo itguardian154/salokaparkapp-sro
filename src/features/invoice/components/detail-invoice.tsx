@@ -240,6 +240,7 @@ const createInvoiceDraftSnapshot = (
 export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
   const navigate = useNavigate();
   const { id } = useParams();
+  const canDownloadInvoice = hasPermission("invoice.download");
   const {
     invoice: invoiceData,
     loading: invoiceLoading,
@@ -1570,7 +1571,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     }
   };
   const handleDownloadPdf = async () => {
-    if (!id || downloadingPdf || invoiceLoading) return;
+    if (!canDownloadInvoice || !id || downloadingPdf || invoiceLoading) return;
 
     setDownloadingPdf(true);
     try {
@@ -1706,7 +1707,7 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
     );
   }
 
-  if (mode === "detail")
+  if (canDownloadInvoice && mode === "detail")
     actions.push({
       id: "download",
       label: downloadingPdf ? "Mengunduh..." : "Download",

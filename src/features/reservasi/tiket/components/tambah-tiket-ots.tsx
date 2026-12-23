@@ -1,5 +1,6 @@
 import DetailSection from "@/components/detail-page/detail-section";
 import { Button } from "@/components/ui/button";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import { getActivePaymentMethods, getPaymentMethodErrorMessage } from "@/features/konfigurasi/metode/service/payment-method";
 import type { PaymentMethodRecord } from "@/features/konfigurasi/metode/types/payment-method";
 import { formatDateTime } from "@/lib/utils";
@@ -27,6 +28,7 @@ export default function TambahTiketOts({
   showPrice,
   onSuccess,
 }: TambahTiketOtsProps) {
+  const canCreateTicketAddition = hasPermission("ticket-addition.create");
   const [modalOpen, setModalOpen] = useState(false);
   const [paymentMethodsResult, setPaymentMethodsResult] = useState<{ methods: PaymentMethodRecord[]; error?: string }>();
   const [paymentMethodsAttempt, setPaymentMethodsAttempt] = useState(0);
@@ -63,6 +65,7 @@ export default function TambahTiketOts({
   }, [modalOpen, hasNoTicketItems, paymentMethodsAttempt]);
 
   function openModal() {
+    if (!canCreateTicketAddition) return;
     setPaymentMethodsResult(undefined);
     setModalOpen(true);
   }
@@ -83,7 +86,7 @@ export default function TambahTiketOts({
       title="Riwayat Penambahan Tiket"
       variant="orange"
       headerClassName="max-sm:[&>div]:px-3"
-      action={
+      action={canCreateTicketAddition && (
         <Button
           type="button"
           variant="success"
@@ -95,7 +98,7 @@ export default function TambahTiketOts({
           <TicketPlus size={16} aria-hidden="true" />
           Tambah Tiket
         </Button>
-      }
+      )}
     >
       <div className="p-3 sm:p-4">
         {rows.length ? (
@@ -131,7 +134,7 @@ export default function TambahTiketOts({
         )}
       </div>
 
-      {modalOpen && !hasNoTicketItems && (
+      {canCreateTicketAddition && modalOpen && !hasNoTicketItems && (
         <TambahTiketOtsModal
           salesOrderId={salesOrderId}
           paymentMethods={paymentMethodsResult?.methods ?? []}

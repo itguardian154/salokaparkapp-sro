@@ -65,7 +65,7 @@ export function getMasterAkunBankColumns(
     {
       id: "aksi",
       header: "Aksi",
-      cell: ({ row }) => (
+      cell: ({ row }) => canEdit ? (
         <div className="flex justify-center gap-2">
             <TooltipProvider>
               <Tooltip>
@@ -73,7 +73,7 @@ export function getMasterAkunBankColumns(
                   <Button
                     variant="litleSekunder"
                     size="litle"
-                    onClick={canEdit ? () => onEdit(row.original) : undefined}
+                    onClick={() => onEdit(row.original)}
                     aria-label="Edit akun bank"
                   >
                     <FaUserEdit />
@@ -86,7 +86,7 @@ export function getMasterAkunBankColumns(
               </Tooltip>
             </TooltipProvider>
         </div>
-      ),
+      ) : null,
     },
   ];
 }

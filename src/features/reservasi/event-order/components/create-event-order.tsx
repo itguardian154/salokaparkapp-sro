@@ -34,6 +34,7 @@ import type {
     EventOrderRefund,
     EventOrderServingAllocation,
     EventOrderServingUpdate,
+    MealVoucher,
     ShoppingVoucher,
 } from "../../types/reservasi";
 import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../../utils/reservasi";
@@ -41,7 +42,7 @@ import { createServingAllocation, findIrPackageItem, formatIrQuantity, formatIrS
 import { EventOrderDescriptionEditor } from "./event-order-description";
 import IrServingLocationsFields from "./ir-serving-locations-fields";
 import EventOrderAttachments from "./event-order-attachments";
-import { ShoppingVoucherPanel } from "./shopping-vouchers";
+import { VoucherPanel } from "./shopping-vouchers";
 import { useEventOrderAttachments } from "../hooks/use-event-order-attachments";
 import { useEventOrderServingOptions } from "../hooks/use-event-order-serving-options";
 
@@ -101,29 +102,29 @@ type CreateEventOrderModalProps = {
     initialData?: EventOrderInitialData | null;
     submitting?: boolean;
 } & (
-    | {
-        mode?: "reservation-draft";
-        onSubmit: (payload: EventOrderFormData, attachments: File[], servingUpdates?: EventOrderServingUpdate[]) => Promise<void>;
-        departemenOptions: DepartemenOptions;
-        invoiceItems: InvoiceItem[];
-        irItems?: IrOrderItems;
-        irPackageDrafts?: IrPackageDraft[];
-    }
-    | {
-        mode: "serving-location";
-        initialData: EventOrderInitialData;
-        onSubmit: (locationId: number | null, locationDetail: string | null) => Promise<void>;
-        departemenOptions?: never;
-        invoiceItems?: never;
-        irItems?: never;
-        irPackageDrafts?: never;
-    }
-);
+        | {
+            mode?: "reservation-draft";
+            onSubmit: (payload: EventOrderFormData, attachments: File[], servingUpdates?: EventOrderServingUpdate[]) => Promise<void>;
+            departemenOptions: DepartemenOptions;
+            invoiceItems: InvoiceItem[];
+            irItems?: IrOrderItems;
+            irPackageDrafts?: IrPackageDraft[];
+        }
+        | {
+            mode: "serving-location";
+            initialData: EventOrderInitialData;
+            onSubmit: (locationId: number | null, locationDetail: string | null) => Promise<void>;
+            departemenOptions?: never;
+            invoiceItems?: never;
+            irItems?: never;
+            irPackageDrafts?: never;
+        }
+    );
 
 const emptyDepartemenOptions: DepartemenOptions = {
     items: [],
     search: "",
-    onSearchChange: () => {},
+    onSearchChange: () => { },
     loading: false,
     error: null,
 };
@@ -248,9 +249,12 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
     const [selectedInvoiceItemId, setSelectedInvoiceItemId] = useState("");
 
     const voucherFieldId = useId();
+    const [kuponMakan, setKuponMakan] = useState<MealVoucher[]>([]);
     const [kuponBelanja, setKuponBelanja] = useState<ShoppingVoucher[]>([
         { name: "", quantity: "", pecahan: "" },
     ]);
+    const totalKuponMakan = kuponMakan.reduce((sum, voucher) => sum + (Number(voucher.quantity) || 0), 0);
+    const hasGeneratedMealVouchers = Array.isArray(formData.meal_voucher);
 
     const isIR = formData.department_id === IR_DEPARTMENT_ID;
     const usesServingAllocations = isIR && Array.isArray(formData.serving_locations);
@@ -395,6 +399,17 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                 attachments: savedFiles,
             });
 
+            setKuponMakan(
+                Array.isArray(initialData.meal_voucher)
+                    ? initialData.meal_voucher.map((item) => ({
+                        ...item,
+                        quantity: String(item.quantity ?? ""),
+                    }))
+                    : initialData.meal_voucher != null
+                        ? [{ name: "Kupon Makan", quantity: String(initialData.meal_voucher) }]
+                        : [],
+            );
+
             setKuponBelanja(
                 Array.isArray(initialData.shopping_voucher) &&
                     initialData.shopping_voucher.length > 0
@@ -433,6 +448,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
             setSelectedInvoiceItemId("");
             replaceAttachments([]);
 
+            setKuponMakan([]);
             setKuponBelanja([
                 { name: "", quantity: "", pecahan: "" },
             ]);
@@ -448,6 +464,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
         setSelectedInvoiceItemId("");
         setSearchDepartemen("");
         setOpenDepartemen(false);
+        setKuponMakan([]);
         setKuponBelanja([]);
         replaceAttachments([]);
     };
@@ -477,6 +494,12 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
             ...current,
             { name: "", quantity: "", pecahan: "" },
         ]);
+    };
+
+    const handleChangeKuponMakan = (index: number, quantity: string) => {
+        setKuponMakan((current) =>
+            current.map((item, i) => i === index ? { ...item, quantity } : item),
+        );
     };
 
     const handleDeleteKuponBelanja = (index: number) => {
@@ -552,6 +575,28 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
         const primaryRequest = packageRequests?.find((request) => request.id === packageItem?.id)
             ?? packageRequests?.[0];
         const isRefund = isFA && formData.is_refund === 1;
+        const hasMealVoucherQuantity = kuponMakan.some((item) => String(item.quantity ?? "").trim() !== "");
+        if (isFA && (kuponMakan.some((item) =>
+            !Number.isSafeInteger(Number(item.quantity ?? 0)) || Number(item.quantity ?? 0) < 0,
+        ) || !Number.isSafeInteger(totalKuponMakan))) {
+            toast.add({
+                title: "Isi jumlah kupon makan dengan benar.",
+                description: "Jumlah kupon harus berupa bilangan bulat minimal 0.",
+                type: "warning",
+            });
+            return;
+        }
+
+        let mealVoucher = formData.meal_voucher;
+        if (isFA && hasGeneratedMealVouchers) {
+            mealVoucher = kuponMakan.map((item) => ({
+                ...item,
+                quantity: Number(item.quantity ?? 0),
+            }));
+        } else if (isFA && kuponMakan.length > 0) {
+            mealVoucher = hasMealVoucherQuantity ? totalKuponMakan : null;
+        }
+
         const payload: EventOrderFormData = {
             ...formData,
             ...(selectedPackage && {
@@ -590,6 +635,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
             refund_account_number: isFA ? (isRefund ? refundAccountNumber || null : null) : undefined,
             refund_account_name: isFA ? (isRefund ? formData.refund_account_name?.trim() || null : null) : undefined,
             refund_account_phone: isFA ? (isRefund ? refundAccountPhone || null : null) : undefined,
+            meal_voucher: mealVoucher,
             shopping_voucher: kuponBelanja
                 .filter(
                     (item) =>
@@ -714,8 +760,16 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
 
     if (servingLocationOnly) {
         return (
-            <AppModal open={open} onClose={handleClose} title="Edit Event Order" icon={<FaDatabase />} footer={footer} className="max-w-lg">
-                <AppModal.Section title="Lokasi Penyajian" showHeader={false}>
+            <AppModal
+                open={open}
+                onClose={handleClose}
+                title="Edit Event Order"
+                icon={<FaDatabase />}
+                footer={footer}
+                className="max-w-lg"
+                scrollContentOnly
+            >
+                <AppModal.Section title="Lokasi Penyajian" showHeader={false} scrollContent>
                     <div className="space-y-4">
                         {servingLocationField}
                         <Field>
@@ -741,8 +795,9 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
             title={isEdit ? "Edit Event Order" : "Create Event Order"}
             icon={<FaDatabase />}
             footer={footer}
+            scrollContentOnly
         >
-            <AppModal.Section title="Event Order" showHeader={false}>
+            <AppModal.Section title="Event Order" showHeader={false} scrollContent>
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                     <Field>
                         <FieldLabel>Date</FieldLabel>
@@ -1094,23 +1149,48 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                 />
                             </Field>
 
-                            <Field>
-                                <FieldLabel>Kupon Makan</FieldLabel>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    value={formData.meal_voucher ?? ""}
-                                    onChange={(event) =>
-                                        updateField(
-                                            "meal_voucher",
-                                            event.target.value ? Number(event.target.value) : null,
-                                        )
-                                    }
-                                    placeholder="Masukkan jumlah"
-                                />
-                            </Field>
+                            <VoucherPanel
+                                title="Kupon Makan"
+                                className="md:col-span-2"
+                            >
+                                <div className="divide-y px-3 sm:px-4">
+                                    {kuponMakan.length === 0 && (
+                                        <p className="py-3 text-sm text-muted-foreground">Belum ada kupon makan dari hasil generate Event Order.</p>
+                                    )}
+                                    {kuponMakan.map((item, index) => (
+                                        <div
+                                            key={index}
+                                            className="grid grid-cols-1 items-center gap-2 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] sm:gap-3"
+                                        >
+                                            <div className="min-w-0 space-y-1">
+                                                <p className="text-xs text-muted-foreground">Nama Kupon</p>
+                                                <p className="wrap-anywhere text-sm font-semibold">{item.name}</p>
+                                            </div>
+                                            <Field className="min-w-0">
+                                                <FieldLabel htmlFor={`${voucherFieldId}-meal-${index}-quantity`}>Jumlah</FieldLabel>
+                                                <Input
+                                                    id={`${voucherFieldId}-meal-${index}-quantity`}
+                                                    type="number"
+                                                    inputMode="numeric"
+                                                    min="0"
+                                                    step="1"
+                                                    value={item.quantity ?? ""}
+                                                    disabled={submitting}
+                                                    onChange={(event) => handleChangeKuponMakan(index, event.target.value)}
+                                                    placeholder="Jumlah"
+                                                />
+                                            </Field>
+                                        </div>
+                                    ))}
+                                </div>
+                                <div className="flex items-center justify-between gap-2 border-t px-3 py-3 text-sm font-semibold sm:px-4">
+                                    <span>Total Kupon Makan</span>
+                                    <span className="tabular-nums">{formatRupiah(totalKuponMakan, false)} kupon</span>
+                                </div>
+                            </VoucherPanel>
 
-                            <ShoppingVoucherPanel
+                            <VoucherPanel
+                                title="Kupon Belanja"
                                 className="md:col-span-2"
                                 action={
                                     <Button type="button" variant="success" size="sm" onClick={handleAddKuponBelanja}>
@@ -1153,16 +1233,27 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                             </Field>
 
                                             <Field className="min-w-0">
-                                                <FieldLabel htmlFor={`${voucherFieldId}-${index}-denomination`}>Pecahan</FieldLabel>
+                                                <FieldLabel htmlFor={`${voucherFieldId}-${index}-denomination`}>
+                                                    Pecahan
+                                                </FieldLabel>
+
                                                 <Select
                                                     value={item.pecahan}
                                                     onValueChange={(value) =>
                                                         handleChangeKuponBelanja(index, "pecahan", value ?? "")
                                                     }
                                                 >
-                                                    <SelectTrigger id={`${voucherFieldId}-${index}-denomination`} className="min-w-0 px-2.5">
-                                                        <SelectValue className="block min-w-0 truncate" placeholder="Pilih" />
+                                                    <SelectTrigger
+                                                        id={`${voucherFieldId}-${index}-denomination`}
+                                                        className="min-w-0 px-2.5"
+                                                    >
+                                                        <SelectValue placeholder="Pilih">
+                                                            {item.pecahan
+                                                                ? formatRupiah(Number(item.pecahan))
+                                                                : "Pilih"}
+                                                        </SelectValue>
                                                     </SelectTrigger>
+
                                                     <SelectContent>
                                                         {pecahanOptions.map((pecahan) => (
                                                             <SelectItem
@@ -1190,7 +1281,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                         </div>
                                     ))}
                                 </div>
-                            </ShoppingVoucherPanel>
+                            </VoucherPanel>
 
                             <Field>
                                 <FieldLabel>Voucher TL</FieldLabel>

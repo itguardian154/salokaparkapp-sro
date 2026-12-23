@@ -1,23 +1,41 @@
 import FilterBar from "@/components/Filter/filter-bar";
+import FilterSearchable from "@/components/Filter/filter-searchable";
 import FilterSelect from "@/components/Filter/filter-select";
 import ColumnVisibility from "@/components/data-table/column-visibility";
 import DataTable from "@/components/data-table/data-table";
 import MobileDataCard from "@/components/data-table/mobile-data-card";
 import { dataTableFeatures } from "@/components/data-table/table-features";
+import useCustomer from "@/features/customers/hooks/use-customer";
+import type { CustomerRecord } from "@/features/customers/types/customer";
+import useOptionAgent from "@/features/master/master-agen/hooks/use-option-agen";
+import type { OptionAgent } from "@/features/master/master-agen/types/master-agen";
 import TablePagination from "@/components/data-table/table-pagination";
 import { useTable, type ColumnVisibilityState } from "@tanstack/react-table";
 import { Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useErrorToast } from "../../hooks/use-error-toast";
 import { depositNumberHeader, getDepositColumns } from "../columns";
-import { useDepositSources } from "../hooks/use-deposit";
+import { useDeposits } from "../hooks/use-deposit";
 
 export default function DepositPage() {
   const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
+  const [openCustomerFilter, setOpenCustomerFilter] = useState(false);
+  const [openPartnerFilter, setOpenPartnerFilter] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(null);
+  const [selectedPartner, setSelectedPartner] = useState<OptionAgent | null>(null);
   const {
-    response, error, loading, search, status, statusOptions, pageSize,
-    setPage, setPageSize, setSearch, setStatus, resetFilters,
-  } = useDepositSources();
+    dataCustomer, searchData: customerSearch, setSearchData: setCustomerSearch,
+    loadingData: customerLoading, error: customerError,
+  } = useCustomer({ enabled: openCustomerFilter });
+  const {
+    optionAgents, search: partnerSearch, setSearch: setPartnerSearch,
+    loading: partnerLoading, error: partnerError,
+  } = useOptionAgent();
+  const partnerOptions = Array.from(new Map(optionAgents.map((agent) => [agent.partner_id, agent])).values());
+  const {
+    response, error, loading, search, status, customerId, partnerId, statusOptions, pageSize,
+    setPage, setPageSize, setSearch, setStatus, setCustomerId, setPartnerId, resetFilters,
+  } = useDeposits();
   useErrorToast(error);
   const data = useMemo(() => response?.data ?? [], [response]);
   const meta = response?.meta;
@@ -34,8 +52,8 @@ export default function DepositPage() {
     onColumnVisibilityChange: setColumnVisibility,
   });
 
-  const hasQuery = Boolean(search.trim() || status);
-  const emptyTitle = hasQuery ? "Tidak ada sumber deposit yang cocok" : "Belum ada sumber deposit";
+  const hasQuery = Boolean(search.trim() || status || customerId || partnerId);
+  const emptyTitle = hasQuery ? "Tidak ada deposit yang cocok" : "Belum ada deposit";
   const emptyDescription = hasQuery ? "Coba ubah pencarian atau filter." : "";
   const showMobileCards = !loading && !error;
 
@@ -63,8 +81,56 @@ export default function DepositPage() {
             placeholder="Cari data disini..."
             active={hasQuery}
             filterPanelClassName="w-64 max-w-[calc(100vw-2rem)]"
-            onReset={resetFilters}
+            onReset={() => {
+              resetFilters();
+              setSelectedCustomer(null);
+              setSelectedPartner(null);
+              setCustomerSearch("");
+              setPartnerSearch("");
+              setOpenCustomerFilter(false);
+              setOpenPartnerFilter(false);
+            }}
           >
+            <FilterSearchable<CustomerRecord>
+              label="Pelanggan"
+              open={openCustomerFilter}
+              onOpenChange={setOpenCustomerFilter}
+              search={customerSearch}
+              onSearchChange={setCustomerSearch}
+              placeholder="Semua"
+              selectedLabel={selectedCustomer?.name}
+              selectedKey={customerId || null}
+              items={dataCustomer}
+              getKey={(customer) => String(customer.id)}
+              renderItem={(customer) => customer.name}
+              emptyText={customerLoading ? "Memuat pelanggan..." : customerError ?? "Pelanggan tidak ditemukan."}
+              onSelect={(customer) => {
+                setSelectedCustomer(customer);
+                setCustomerId(customer ? String(customer.id) : "");
+                setCustomerSearch("");
+                setOpenCustomerFilter(false);
+              }}
+            />
+            <FilterSearchable<OptionAgent>
+              label="Partner"
+              open={openPartnerFilter}
+              onOpenChange={setOpenPartnerFilter}
+              search={partnerSearch}
+              onSearchChange={setPartnerSearch}
+              placeholder="Semua"
+              selectedLabel={selectedPartner?.name}
+              selectedKey={partnerId || null}
+              items={partnerOptions}
+              getKey={(agent) => agent.partner_id}
+              renderItem={(agent) => agent.name}
+              emptyText={partnerLoading ? "Memuat partner..." : partnerError ?? "Partner tidak ditemukan."}
+              onSelect={(agent) => {
+                setSelectedPartner(agent);
+                setPartnerId(agent?.partner_id ?? "");
+                setPartnerSearch("");
+                setOpenPartnerFilter(false);
+              }}
+            />
             <FilterSelect
               label="Status"
               value={status}
@@ -99,7 +165,7 @@ export default function DepositPage() {
           loading={loading}
           cellClassName="px-3 py-2"
           containerClassName="max-md:min-w-max"
-          getBodyCellClassName={(columnId) => columnId === "status" ? "min-w-72 text-center" : ""}
+          getBodyCellClassName={(columnId) => columnId === "status" ? "min-w-36 text-center" : ""}
         />
       </div>
       {showMobileCards && (

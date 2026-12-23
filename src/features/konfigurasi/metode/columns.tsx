@@ -14,6 +14,7 @@ import type { PaymentMethodRecord } from "./types/payment-method";
 export function getMethodColumns(
   onSelect: (id: number, mode: "detail" | "edit") => void,
   firstRowNumber = 1,
+  canEdit = false,
 ): ColumnDef<
   typeof dataTableFeatures,
   PaymentMethodRecord,
@@ -69,7 +70,7 @@ export function getMethodColumns(
     {
       id: "aksi",
       header: "Aksi",
-      cell: ({ row }) => (
+      cell: ({ row }) => canEdit ? (
         <div className="flex justify-center gap-2">
           <TooltipProvider>
             <Tooltip>
@@ -90,7 +91,7 @@ export function getMethodColumns(
             </Tooltip>
           </TooltipProvider>
         </div>
-      ),
+      ) : null,
     },
   ];
 }

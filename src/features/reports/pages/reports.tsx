@@ -29,8 +29,10 @@ import type { Karyawan } from "@/features/karyawan/types/karyawan";
 import type { CustomerRecord } from "@/features/customers/types/customer";
 import DateRangePicker from "@/components/date-range-picker";
 import FilterSelect from "@/components/Filter/filter-select";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 export default function ReportPage() {
+  const canExportReport = hasPermission("report.export");
   const [defaultDateRange] = useState(todayDateRange);
   const [arrivalDateRange, setArrivalDateRange] = useState<DateRange>(defaultDateRange);
   const [invoiceDateRange, setInvoiceDateRange] = useState<DateRange>();
@@ -94,7 +96,9 @@ export default function ReportPage() {
   const date_from = getReportDate(arrivalDateRange?.from) || today;
   const date_to = getReportDate(arrivalDateRange?.to) || date_from;
   const { exporting, handleExport } = useExportReport();
-  const exportCurrentReport = () => void handleExport({ date_from, date_to });
+  const exportCurrentReport = () => {
+    if (canExportReport) void handleExport({ date_from, date_to });
+  };
   const filters = useMemo(() => ({
     search,
     segment_id: selectedSegment ? String(selectedSegment.id) : "",
@@ -341,7 +345,7 @@ export default function ReportPage() {
                 </div>
               </FilterBar>
             </div>
-            <div className="hidden gap-2 md:flex">
+            {canExportReport && <div className="hidden gap-2 md:flex">
               <Button
                 variant="blue"
                 disabled={exporting}
@@ -350,7 +354,7 @@ export default function ReportPage() {
                 {exporting ? <Loader2 className="size-4 animate-spin" /> : <FaDownload className="text-[16px]" />}
                 {exporting ? "Exporting..." : "Export"}
               </Button>
-            </div>
+            </div>}
           </div>
         </div>
 
@@ -395,13 +399,13 @@ export default function ReportPage() {
           </div>
         </>
       </div>
-      <MobileFloatingActionButton
+      {canExportReport && <MobileFloatingActionButton
         ariaLabel="Export Report"
         colorClassName="bg-blue-600 hover:bg-blue-700"
         disabled={exporting}
         onClick={exportCurrentReport}
         icon={exporting ? <Loader2 className="size-5 animate-spin" /> : <FaDownload className="text-xl" />}
-      />
+      />}
     </section>
   );
 }

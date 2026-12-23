@@ -31,6 +31,7 @@ import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 export default function InvoicePage() {
   const canCreateInvoice = hasPermission("invoice.create");
+  const canExportInvoice = hasPermission("invoice.export");
   const navigate = useNavigate();
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
@@ -376,7 +377,7 @@ export default function InvoicePage() {
                 )}
               </div>
 
-              <ExportInvoiceFilter canCreateInvoice={canCreateInvoice} />
+              {canExportInvoice && <ExportInvoiceFilter canCreateInvoice={canCreateInvoice} />}
             </div>
           </div>
 
