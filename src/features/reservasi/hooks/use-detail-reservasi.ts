@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "@/components/ui/toast";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 import { getReservasiDetail } from "../service/reservasi-service";
 
@@ -60,12 +61,9 @@ export const useDetailReservasi = (id?: string) => {
 
                 console.error("Gagal mengambil detail reservasi:", err);
 
-                const message = axios.isAxiosError(err) ? err.response?.data?.message : undefined;
                 toast.add({
                     title: "Gagal memuat detail reservasi",
-                    description: typeof message === "string"
-                        ? message
-                        : err instanceof Error ? err.message : undefined,
+                    description: getApiErrorMessage(err, "") || undefined,
                     type: "error",
                 });
             } finally {

@@ -1,21 +1,16 @@
 import { toast } from "@/components/ui/toast";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
-import axios from "axios";
 import { useEffect, useRef, useState } from "react";
 import { createTicketAddition, previewTicketAddition } from "../service/ticket-additions-service";
 import type {
   CreateTicketAdditionPayload,
   TicketAdditionPreview,
-  TicketAdditionResponse,
 } from "../types/ticket-additions";
-import { getTicketErrorMessage } from "../utils/ticket-error";
+import { getTicketErrorMessage, getTicketResponseErrorMessage } from "../utils/ticket-error";
 
 type AdditionAction = "preview" | "submit";
 
-function showAdditionError(titleFallback: string, response?: TicketAdditionResponse, fallback?: string) {
-  const errors = [...new Set(Object.values(response?.errors ?? {}).flat())];
-  const title = response?.message || (errors.length ? "Validasi gagal." : titleFallback);
-  const description = errors.length ? errors.join(" ") : fallback;
+function showAdditionError(title: string, description: string) {
   toast.add({ title, description: description === title ? undefined : description, type: "error" });
 }
 
@@ -23,7 +18,7 @@ export function useCreateTicketAddition(
   salesOrderId: number,
   onSuccess: (signal: AbortSignal) => Promise<void>,
 ) {
-  const canCreateTicketAddition = hasPermission("ticket-addition.create");
+  const canCreateTicketAddition = hasPermission("sales-order-ticket-addtional.create");
   const [action, setAction] = useState<AdditionAction>();
   const [preview, setPreview] = useState<TicketAdditionPreview>();
   const requestLock = useRef(false);
@@ -50,7 +45,7 @@ export function useCreateTicketAddition(
           const response = await previewTicketAddition(salesOrderId, payload, signal);
           if (signal.aborted) return;
           if (response?.success === false || (!response?.data && response?.success !== true)) {
-            showAdditionError(failureMessage, response);
+            showAdditionError(failureMessage, getTicketResponseErrorMessage(response, failureMessage));
           } else {
             setPreview({ payload, data: response.data });
           }
@@ -60,13 +55,12 @@ export function useCreateTicketAddition(
         const response = await createTicketAddition(salesOrderId, payload);
         if (signal.aborted) return;
         if (response?.success === false) {
-          showAdditionError(failureMessage, response);
+          showAdditionError(failureMessage, getTicketResponseErrorMessage(response, failureMessage));
           return;
         }
       } catch (error) {
         if (!signal.aborted) {
-          const response = axios.isAxiosError<TicketAdditionResponse>(error) ? error.response?.data : undefined;
-          showAdditionError(failureMessage, response, getTicketErrorMessage(error, failureMessage));
+          showAdditionError(failureMessage, getTicketErrorMessage(error, failureMessage));
         }
         return;
       }

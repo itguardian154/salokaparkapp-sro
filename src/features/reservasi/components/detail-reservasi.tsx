@@ -21,7 +21,7 @@ import {
     HandCoins,
     Printer,
     RefreshCw,
-    Send,
+    Save,
     Signature,
     Ticket,
     TicketPlus,
@@ -106,6 +106,8 @@ const detailTabClassName = `
     dark:focus-visible:outline-primer-40 dark:data-active:bg-primer-40 dark:data-active:text-slate-950
 `;
 
+
+
 // ==============================
 // ACTIVITY LOG MAPPING
 // ==============================
@@ -161,13 +163,14 @@ const DetailReservasi = () => {
     );
 
     const departmentId = localStorage.getItem("idDepartemen");
+    const isSalesDepartment = departmentId === "DP008";
     const [openBackToDraft, setOpenBackToDraft] = useState(false);
     const [settlementReservationId, setSettlementReservationId] = useState<number | null>(null);
     const [settlementRefresh, setSettlementRefresh] = useState<{ reservationId: number; loading: boolean } | null>(null);
     const settlementRefreshController = useRef<AbortController | null>(null);
     useEffect(() => () => settlementRefreshController.current?.abort(), [id]);
     const {
-       
+
         canApprove,
         canAccept,
         canBackToDraft,
@@ -177,7 +180,7 @@ const DetailReservasi = () => {
         salesOrderId,
         salesOrderNumber: detail?.sales_order_number,
         status: detail?.status,
-        allowBackToDraft: hasPermission("sales-order.back-to-draft") && (departmentId === "DP013" || departmentId === "DP008"),
+        allowBackToDraft: isSalesDepartment,
         onSuccess: refreshDetail,
     });
 
@@ -346,12 +349,16 @@ const DetailReservasi = () => {
     // ACTIONS
     // ==============================
 
+    const isReservationTab = activeTab === "reservasi";
     const actions: DetailAction[] = [];
 
-    if (canBackToDraft) {
+    if (isReservationTab && isSalesDepartment) {
         actions.push({
             id: "back-to-draft",
-            label: processingApproval === "back-to-draft" ? "Memproses..." : "Back to Draft",
+            label:
+                processingApproval === "back-to-draft"
+                    ? "Memproses..."
+                    : "Back to Draft",
             icon: <FaUndo size={15} />,
             variant: "warning",
             mobileColor: "bg-amber-500",
@@ -361,11 +368,11 @@ const DetailReservasi = () => {
         });
     }
 
-    if (canCreateReservasi) {
+    if (isReservationTab && canCreateReservasi && detail?.status === "draft") {
         actions.push({
             id: "submit",
             label: processingApproval === "submit" ? "Memproses..." : "Submit",
-            icon: <Send size={15} />,
+            icon: <Save size={15} />,
             variant: "blue",
             mobileColor: "bg-blue-600",
             position: canApprove ? "left" : "right",
@@ -387,7 +394,7 @@ const DetailReservasi = () => {
         });
     }
 
-    if (canDownloadReservasi) actions.push({
+    if (isReservationTab && canDownloadReservasi) actions.push({
         id: "download",
         label: downloadingPdf ? "Mengunduh..." : "Download",
         icon: <FaDownload size={15} />,
@@ -464,7 +471,7 @@ const DetailReservasi = () => {
                 title="Detail Reservasi"
                 subtitle="Informasi detail reservasi"
                 onClose={() => navigate("/reservation")}
-                footer={<DetailActionFooter actions={actions} />}
+                footer={actions.length > 0 && <DetailActionFooter actions={actions} />}
             >
 
             </DetailPageLayout>
@@ -515,7 +522,7 @@ const DetailReservasi = () => {
                         "Informasi detail reservasi"
                     }
                     onClose={() => navigate("/reservation")}
-                    footer={<DetailActionFooter actions={actions} floatingOnShortScreen={activeTab === "tiket"} />}
+                    footer={actions.length > 0 && <DetailActionFooter actions={actions} floatingOnShortScreen={activeTab === "tiket"} />}
                     scrollContent={activeTab !== "tiket"}
                     headerNavigation={(showTabs || downloadHiddenInMobileFooter) && (
                         <>
@@ -543,7 +550,7 @@ const DetailReservasi = () => {
                                 </Tabs.List>
                             )}
                             {downloadHiddenInMobileFooter && (
-                                <div className={`mb-2 flex justify-end md:hidden ${activeTab === "tiket" ? "md:[@media(max-height:30rem)]:flex" : ""}`}>
+                                <div className="mb-2 flex justify-end md:hidden">
                                     <Button variant="blue" size="sm" disabled={downloadDisabled} onClick={() => void handleDownloadPdf()}>
                                         <FaDownload size={15} />
                                         {downloadingPdf ? "Mengunduh..." : "Download PDF"}

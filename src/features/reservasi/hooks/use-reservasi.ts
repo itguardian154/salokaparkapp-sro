@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/toast";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { formatTanggal } from "@/lib/utils";
 import type {
   ReservasiListParams,
@@ -123,7 +124,7 @@ const useReservasi = () => {
         setLoadFailed(true);
         toast.add({
           title: "Gagal memuat daftar reservasi",
-          description: fetchError instanceof Error ? fetchError.message : undefined,
+          description: getApiErrorMessage(fetchError, "") || undefined,
           type: "error",
         });
       } finally {

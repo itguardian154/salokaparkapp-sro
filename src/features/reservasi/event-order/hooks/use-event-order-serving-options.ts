@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/toast";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { getMasterLokasiPenyajian } from "@/features/master/lokasi-penyajian/service/lokasi-penyajian-service";
 import type { LokasiPenyajianRecord } from "@/features/master/lokasi-penyajian/types/lokasi-penyajian";
 import { getFoodServingTypes } from "../../service/reservasi-service";
@@ -48,6 +49,7 @@ export function useEventOrderServingOptions(open: boolean, servingLocationOnly: 
                     );
                     toast.add({
                         title: "Gagal memuat lokasi penyajian",
+                        description: getApiErrorMessage(error, "") || undefined,
                         type: "error",
                     });
                 }
@@ -72,9 +74,13 @@ export function useEventOrderServingOptions(open: boolean, servingLocationOnly: 
             try {
                 const options = await getFoodServingTypes(controller.signal);
                 if (!controller.signal.aborted) setFoodServingTypes(options);
-            } catch {
+            } catch (error) {
                 if (!controller.signal.aborted) {
-                    toast.add({ title: "Gagal memuat jenis penyajian", type: "error" });
+                    toast.add({
+                        title: "Gagal memuat jenis penyajian",
+                        description: getApiErrorMessage(error, "") || undefined,
+                        type: "error",
+                    });
                 }
             } finally {
                 if (!controller.signal.aborted) setLoadingFoodServingTypes(false);

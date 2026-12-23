@@ -298,7 +298,7 @@ export function useDaftarTiket({ salesOrderId, salesOrderNumber, ticketCreatedCo
     };
 
     const openConfirmation = () => setConfirmationOpen(true);
-    const isEmpty = !selection && candidatesReady && tickets.length === 0 && pagination.total === 0 && ticketCreatedCount === 0;
+    const isEmpty = !selection && result === null && tickets.length === 0 && pagination.total === 0 && ticketCreatedCount === 0;
 
     return {
         selection,

@@ -224,7 +224,10 @@ export default function PelunasanReservasiModal({ invoiceId, remainingAmount, on
                         setRefreshRequired(true);
                         toast.add({
                             title: "Status pembayaran " + number + " belum diketahui.",
-                            description: "Muat ulang detail dan periksa riwayat pembayaran sebelum melanjutkan.",
+                            description: [
+                                getApiErrorMessage(error, ""),
+                                "Muat ulang detail dan periksa riwayat pembayaran sebelum melanjutkan.",
+                            ].filter(Boolean).join("\n"),
                             type: "warning",
                         });
                     } else {

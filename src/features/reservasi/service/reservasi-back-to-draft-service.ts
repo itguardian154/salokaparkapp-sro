@@ -1,10 +1,12 @@
 import axios from "axios";
 import API_URLS from "@/config/env";
 import { getAuthEmployeeId } from "@/features/auth/utils/auth-storage";
+import { getApiResponseErrorMessage } from "@/lib/api-error";
 
 type BackToDraftResponse = {
   success: boolean;
   message?: string;
+  error?: string;
 };
 
 export const backToDraftReservasi = async (salesOrderId: number, notes: string) => {
@@ -13,28 +15,21 @@ export const backToDraftReservasi = async (salesOrderId: number, notes: string) 
     throw new Error("Token tidak ditemukan. Silakan login kembali.");
   }
 
-  try {
-    const { data } = await axios.post<BackToDraftResponse>(
-      `${API_URLS.sro}approval/back-to-draft`,
-      {
-        model: "SalesOrder",
-        form: "SalesOrder",
-        id: salesOrderId,
-        uid: getAuthEmployeeId(),
-        notes: notes.trim() || undefined,
-      },
-      { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
-    );
+  const { data } = await axios.post<BackToDraftResponse>(
+    `${API_URLS.sro}approval/back-to-draft`,
+    {
+      model: "SalesOrder",
+      form: "SalesOrder",
+      id: salesOrderId,
+      uid: getAuthEmployeeId(),
+      notes: notes.trim() || undefined,
+    },
+    { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
+  );
 
-    if (!data.success) {
-      throw new Error(data.message ?? "Reservasi gagal dikembalikan ke Draft.");
-    }
-
-    return data;
-  } catch (error) {
-    if (axios.isAxiosError<BackToDraftResponse>(error) && error.response?.data?.message) {
-      throw new Error(error.response.data.message);
-    }
-    throw error;
+  if (!data.success) {
+    throw new Error(getApiResponseErrorMessage(data, "Reservasi gagal dikembalikan ke Draft."));
   }
+
+  return data;
 };

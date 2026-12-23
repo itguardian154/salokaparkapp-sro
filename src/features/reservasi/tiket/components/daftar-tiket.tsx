@@ -97,6 +97,14 @@ const DaftarTiket = ({
                     <Ticket className="size-8 text-muted-foreground" aria-hidden="true" />
                     <p className="text-sm text-muted-foreground">Belum ada tiket untuk reservasi ini.</p>
                     {renderActions(false)}
+                    {!listLoading && !candidatesReady && (
+                        <div className="space-y-2">
+                            <p role="alert" className="text-xs text-muted-foreground">Daftar tiket gagal dimuat.</p>
+                            <Button type="button" variant="outline" size="sm" onClick={reloadTicketPage}>
+                                Coba Lagi
+                            </Button>
+                        </div>
+                    )}
                 </div>
             </DetailSection>
         );

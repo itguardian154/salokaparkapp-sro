@@ -21,6 +21,7 @@ export type CreateTicketAdditionPayload = {
 export type TicketAdditionResponse<T = unknown> = {
   success?: boolean;
   message?: string;
+  error?: string;
   errors?: Record<string, string | string[]>;
   data?: T;
 };

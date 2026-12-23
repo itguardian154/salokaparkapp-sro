@@ -28,7 +28,7 @@ export default function TambahTiketOts({
   showPrice,
   onSuccess,
 }: TambahTiketOtsProps) {
-  const canCreateTicketAddition = hasPermission("ticket-addition.create");
+  const canCreateTicketAddition = hasPermission("sales-order-ticket-addtional.create");
   const [modalOpen, setModalOpen] = useState(false);
   const [paymentMethodsResult, setPaymentMethodsResult] = useState<{ methods: PaymentMethodRecord[]; error?: string }>();
   const [paymentMethodsAttempt, setPaymentMethodsAttempt] = useState(0);

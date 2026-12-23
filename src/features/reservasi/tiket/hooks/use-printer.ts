@@ -1,5 +1,6 @@
 import { useState } from "react";
 import axios from "axios";
+import { getApiResponseErrorMessage } from "@/lib/api-error";
 
 import {
     printTickets,
@@ -41,8 +42,7 @@ export const usePrinter = () => {
                 }
 
                 throw new Error(
-                    error.response.data?.message ??
-                    "Aplikasi printer gagal memproses tiket.",
+                    getApiResponseErrorMessage(error.response.data, "Aplikasi printer gagal memproses tiket."),
                 );
             }
 

@@ -1,6 +1,7 @@
 import axios from "axios";
 import API_URLS from "@/config/env";
 import { getAuthEmployeeId } from "@/features/auth/utils/auth-storage";
+import { getApiResponseErrorMessage } from "@/lib/api-error";
 
 export type ReservasiApprovalAction = "submit" | "approve" | "reject";
 
@@ -9,6 +10,7 @@ type ReservasiApprovalResponse = {
   can_approve?: boolean;
   can_accept_event_order?: boolean;
   message?: unknown;
+  error?: unknown;
   next_approvers?: unknown;
 };
 
@@ -44,31 +46,25 @@ const postApproval = async (
   signal?: AbortSignal,
 ) => {
   const headers = getAuthHeaders();
-  try {
-    const { data } = await axios.post<ReservasiApprovalResponse>(
-      `${API_URLS.sro}approval/${endpoint}`,
-      {
-        ...document,
-        id: salesOrderId,
-        uid: getAuthEmployeeId(),
-      },
-      { headers, signal },
-    );
+  const { data } = await axios.post<ReservasiApprovalResponse>(
+    `${API_URLS.sro}approval/${endpoint}`,
+    {
+      ...document,
+      id: salesOrderId,
+      uid: getAuthEmployeeId(),
+    },
+    { headers, signal },
+  );
 
-    const message = readApprovalText(data.message);
-    if (!data.success) throw new Error(message ?? "Proses approval reservasi gagal.");
-
-    const nextApprovers = Array.isArray(data.next_approvers)
-      ? data.next_approvers.map(getApproverName).filter((name) => name !== undefined)
-      : [];
-    return { ...data, message, next_approvers: nextApprovers };
-  } catch (error) {
-    if (axios.isAxiosError<ReservasiApprovalResponse>(error)) {
-      const message = readApprovalText(error.response?.data?.message);
-      if (message) throw new Error(message);
-    }
-    throw error;
+  const message = readApprovalText(data.message);
+  if (!data.success) {
+    throw new Error(getApiResponseErrorMessage({ ...data, message }, "Proses approval reservasi gagal."));
   }
+
+  const nextApprovers = Array.isArray(data.next_approvers)
+    ? data.next_approvers.map(getApproverName).filter((name) => name !== undefined)
+    : [];
+  return { ...data, message, next_approvers: nextApprovers };
 };
 
 const salesOrderDocument = { model: "SalesOrder", form: "SalesOrder" } as const;

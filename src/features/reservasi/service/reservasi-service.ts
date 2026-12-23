@@ -1,6 +1,7 @@
 
 import axios from "axios";
 import API_URLS from "@/config/env";
+import { getApiResponseErrorMessage } from "@/lib/api-error";
 import type {
   ReservasiDetailResponse,
   ReservasiListResponse,
@@ -35,13 +36,13 @@ export async function createArrivalDaySettlement(
   invoiceId: number,
   payload: ArrivalDaySettlementPayload,
 ): Promise<void> {
-  const { data } = await axios.post<{ success?: boolean; message?: string }>(
+  const { data } = await axios.post<{ success?: boolean; message?: string; error?: string }>(
     `${API_URLS.sro}invoices/${invoiceId}/arrival-day-settlements`,
     payload,
     { headers: getAuthHeaders() },
   );
   if (data?.success === false) {
-    throw new Error(data.message || "Pelunasan gagal disimpan.");
+    throw new Error(getApiResponseErrorMessage(data, "Pelunasan gagal disimpan."));
   }
 }
 

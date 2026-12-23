@@ -38,6 +38,7 @@ import {
 } from "react";
 import type { ReservasiItem } from "../../types/reservasi";
 import { previewTicketAddition } from "../service/ticket-additions-service";
+import { getTicketErrorMessage, getTicketResponseErrorMessage } from "../utils/ticket-error";
 import type {
   CreateTicketAdditionPayload,
   TicketAdditionPayment,
@@ -253,7 +254,7 @@ export default function TambahTiketOtsModal({
           !response?.data
         ) {
           throw new Error(
-            "Gagal memuat nominal pembayaran tiket.",
+            getTicketResponseErrorMessage(response, "Gagal memuat nominal pembayaran tiket."),
           );
         }
 
@@ -276,10 +277,7 @@ export default function TambahTiketOtsModal({
 
         toast.add({
           title: "Gagal memuat nominal tiket",
-          description:
-            error instanceof Error
-              ? error.message
-              : "Silakan coba kembali.",
+          description: getTicketErrorMessage(error, "Silakan coba kembali."),
           type: "error",
         });
       }

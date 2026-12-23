@@ -1,6 +1,6 @@
 import type { Ticket } from "@/features/reservasi/tiket/types/tiket";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
-import axios from "axios";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createTicketDeposit, previewTicketDeposit } from "../service/deposit-service";
 import { MAX_DEPOSIT_BARCODES, type DepositTicketPreview, type DepositTicketSelection } from "../types/deposit";
@@ -10,14 +10,6 @@ type PreviewResult = { selection: DepositTicketSelection } & (
   | { error: string }
   | { submitted: true }
 );
-
-function getDepositError(error: unknown, fallback: string) {
-  if (axios.isAxiosError<{ message?: string; errors?: Record<string, string[]> }>(error)) {
-    const response = error.response?.data;
-    return Object.values(response?.errors ?? {}).flat()[0] || response?.message || fallback;
-  }
-  return error instanceof Error ? error.message : fallback;
-}
 
 export function useTicketDeposit(salesOrderId: number, tickets: Ticket[]) {
   const canCreateDeposit = hasPermission("deposit.create");
@@ -47,7 +39,7 @@ export function useTicketDeposit(salesOrderId: number, tickets: Ticket[]) {
         if (!controller.signal.aborted) setResult({ selection, preview });
       } catch (error) {
         if (!controller.signal.aborted) {
-          setResult({ selection, error: getDepositError(error, "Gagal memuat preview deposit.") });
+          setResult({ selection, error: getApiErrorMessage(error, "Gagal memuat preview deposit.") });
         }
       }
     }
@@ -79,7 +71,7 @@ export function useTicketDeposit(salesOrderId: number, tickets: Ticket[]) {
       setResult({ selection, submitted: true });
       return true;
     } catch (error) {
-      setResult({ selection, error: getDepositError(error, "Gagal membuat pengajuan deposit.") });
+      setResult({ selection, error: getApiErrorMessage(error, "Gagal membuat pengajuan deposit.") });
       return false;
     } finally {
       submitLock.current = false;

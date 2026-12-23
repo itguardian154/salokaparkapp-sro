@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
+import { getApiErrorMessage, getApiResponseErrorMessage } from "@/lib/api-error";
+import { isAxiosError } from "axios";
 import { downloadReservasiPdf } from "../service/reservasi-service";
 
 export function useDownloadReservasiPdf(
@@ -39,9 +41,15 @@ export function useDownloadReservasiPdf(
       }
     } catch (error) {
       if (!controller.signal.aborted) {
+        let message = getApiErrorMessage(error, "Terjadi kesalahan saat mengunduh PDF reservasi.");
+        if (isAxiosError<Blob>(error) && error.response?.data instanceof Blob) {
+          const response = await error.response.data.text().then(JSON.parse).catch(() => undefined);
+          message = getApiResponseErrorMessage(response, message);
+        }
+        if (controller.signal.aborted) return;
         toast.add({
           title: "Gagal mengunduh reservasi",
-          description: error instanceof Error ? error.message : "Terjadi kesalahan saat mengunduh PDF reservasi.",
+          description: message,
           type: "error",
         });
       }

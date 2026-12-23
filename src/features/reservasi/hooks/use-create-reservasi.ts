@@ -1,8 +1,7 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
 import { toast } from "@/components/ui/toast";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 import {
   getInvoices,
@@ -27,7 +26,10 @@ import type {
 } from "../types/reservasi";
 import { isEventOrderRefundEnabled } from "../utils/reservasi";
 import { formatIrPackageRequests } from "../event-order/utils/ir-package-requests";
-import { IR_DEPARTMENT_ID, mergeGeneratedIrOrders } from "../event-order/utils/ir-serving-locations";
+import {
+  IR_DEPARTMENT_ID,
+  mergeGeneratedIrOrders,
+} from "../event-order/utils/ir-serving-locations";
 
 export type ReservasiInvoiceDetail = InvoiceDetail & {
   partner_name?: string | null;
@@ -46,24 +48,13 @@ export type InvoiceSearchRecord = InvoiceApiRecord & {
   status_label?: string;
 };
 
-export type EventOrderForm = Omit<
-  CreateReservasiEventOrder,
-  "attachments"
-> & {
+export type EventOrderForm = Omit<CreateReservasiEventOrder, "attachments"> & {
   attachments?: (string | File)[] | null;
   packageRequests?: EventOrderPackageRequest[];
 };
 
-const getErrorMessage = (error: unknown): string => {
-  if (axios.isAxiosError(error)) {
-    const { message, error: detail } = error.response?.data ?? {};
-    if (typeof message === "string" && message.trim()) return message;
-    if (typeof detail === "string" && detail.trim()) return detail;
-    return error.message;
-  }
-
-  return error instanceof Error ? error.message : "Terjadi kesalahan.";
-};
+const getErrorMessage = (error: unknown): string =>
+  getApiErrorMessage(error, "Terjadi kesalahan.");
 
 const isInvoiceDone = (invoice: InvoiceApiRecord) => {
   const record = invoice as InvoiceSearchRecord;
@@ -200,10 +191,13 @@ export default function useCreateReservasi() {
         mergeGeneratedIrOrders(generated.event_orders ?? []).map((item) => ({
           department_id: item.department_id,
           department_name: item.department_name,
-          description: item.department_id === IR_DEPARTMENT_ID && item.product_id != null &&
-            item.product_description?.trim() && item.description?.trim() === item.product_description.trim()
-            ? null
-            : item.description,
+          description:
+            item.department_id === IR_DEPARTMENT_ID &&
+            item.product_id != null &&
+            item.product_description?.trim() &&
+            item.description?.trim() === item.product_description.trim()
+              ? null
+              : item.description,
           ...(item.department_id === "DP013" && {
             is_refund: isEventOrderRefundEnabled(item.is_refund) ? 1 : 0,
             refund_amount: item.refund_amount ?? 0,
@@ -219,7 +213,7 @@ export default function useCreateReservasi() {
                 ...voucher,
                 quantity: Number(voucher.quantity ?? 0),
               }))
-            : item.meal_voucher ?? null,
+            : (item.meal_voucher ?? null),
           voucher_tour_leader: item.voucher_tour_leader ?? null,
           shopping_voucher: Array.isArray(item.shopping_voucher)
             ? item.shopping_voucher
@@ -227,9 +221,10 @@ export default function useCreateReservasi() {
           product_id: item.product_id ?? null,
           product_code: item.product_code ?? null,
           product_description: item.product_description ?? null,
-          serving_locations: item.department_id === IR_DEPARTMENT_ID && item.product_id != null
-            ? item.serving_locations ?? null
-            : null,
+          serving_locations:
+            item.department_id === IR_DEPARTMENT_ID && item.product_id != null
+              ? (item.serving_locations ?? null)
+              : null,
           quantity: item.quantity ?? null,
           unit_price: item.unit_price ?? null,
           total_price: item.total_price ?? null,
@@ -237,9 +232,7 @@ export default function useCreateReservasi() {
           status_label: item.status_label,
 
           // Data attachment dari API tetap dipertahankan.
-          attachments: Array.isArray(item.attachments)
-            ? item.attachments
-            : [],
+          attachments: Array.isArray(item.attachments) ? item.attachments : [],
 
           sub_department_id: null,
           sub_department_name: null,
@@ -331,19 +324,18 @@ export default function useCreateReservasi() {
 
     const updatedEventOrder: EventOrderForm = {
       ...payload,
-      attachments:
-        selectedFiles.length > 0
-          ? selectedFiles
-          : attachments,
+      attachments: selectedFiles.length > 0 ? selectedFiles : attachments,
     };
 
     if (editingEventOrderIndex === null) {
       setEventOrders((prev) => [...prev, updatedEventOrder]);
     } else {
-      const servingByIndex = new Map(servingUpdates.map(({ orderIndex, ...changes }) => [
-        orderIndex,
-        changes,
-      ]));
+      const servingByIndex = new Map(
+        servingUpdates.map(({ orderIndex, ...changes }) => [
+          orderIndex,
+          changes,
+        ]),
+      );
       setEventOrders((prev) =>
         prev.map((item, index) => {
           if (index === editingEventOrderIndex) return updatedEventOrder;
@@ -371,7 +363,10 @@ export default function useCreateReservasi() {
     if (submitting) return;
 
     if (!selectedInvoice) {
-      toast.add({ title: "Silakan pilih invoice terlebih dahulu.", type: "warning" });
+      toast.add({
+        title: "Silakan pilih invoice terlebih dahulu.",
+        type: "warning",
+      });
       return;
     }
 
@@ -386,7 +381,10 @@ export default function useCreateReservasi() {
     }
 
     if (eventOrders.length === 0) {
-      toast.add({ title: "Minimal harus ada satu Event Order.", type: "warning" });
+      toast.add({
+        title: "Minimal harus ada satu Event Order.",
+        type: "warning",
+      });
       return;
     }
 
@@ -398,7 +396,12 @@ export default function useCreateReservasi() {
 
         return {
           ...order,
-          description: [order.description, formatIrPackageRequests(packageRequests)].filter(Boolean).join("\n\n"),
+          description: [
+            order.description,
+            formatIrPackageRequests(packageRequests),
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
         };
       }),
 
@@ -410,10 +413,16 @@ export default function useCreateReservasi() {
     try {
       setSubmitting(true);
 
-      await createReservasi(payload);
+      const result = await createReservasi(payload);
 
-      toast.add({ title: "Reservasi berhasil dibuat.", type: "success" });
-      navigate("/reservation");
+      toast.add({
+        title: "Reservasi berhasil dibuat.",
+        type: "success",
+      });
+
+      navigate(`/reservation/detail/${result.id}`, {
+        replace: true,
+      });
     } catch (error) {
       toast.add({
         title: "Reservasi gagal dibuat",

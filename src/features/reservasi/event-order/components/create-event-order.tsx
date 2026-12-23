@@ -1,6 +1,5 @@
 import type { IrOrderItem, IrOrderItems } from "../hooks/use-ir-order-items";
 import { servingTypeOptions as penyajianOptions } from "../utils/ir-package-requests";
-import axios from "axios";
 import AppModal from "@/components/base-modal";
 import SearchablePopover from "@/components/searchable-popover";
 import DateRangePicker from "@/components/date-range-picker";
@@ -24,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 import type { Departemen } from "@/features/departemen/types/departemen";
 import type {
@@ -530,9 +530,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                 toast.add({ title: "Lokasi penyajian berhasil diperbarui", type: "success" });
                 onClose();
             } catch (error) {
-                const message = axios.isAxiosError<{ message?: string }>(error)
-                    ? error.response?.data?.message ?? error.message
-                    : error instanceof Error ? error.message : undefined;
+                const message = getApiErrorMessage(error, "") || undefined;
                 toast.add({ title: "Submit lokasi penyajian gagal", description: message, type: "error" });
             } finally {
                 setSavingLocation(false);
@@ -678,7 +676,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
         } catch (error) {
             toast.add({
                 title: "Event Order gagal disimpan",
-                description: error instanceof Error ? error.message : undefined,
+                description: getApiErrorMessage(error, "") || undefined,
                 type: "error",
             });
         }
@@ -1151,6 +1149,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
 
                             <VoucherPanel
                                 title="Kupon Makan"
+                                variant="emerald"
                                 className="md:col-span-2"
                             >
                                 <div className="divide-y px-3 sm:px-4">
@@ -1191,6 +1190,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
 
                             <VoucherPanel
                                 title="Kupon Belanja"
+                                variant="amber"
                                 className="md:col-span-2"
                                 action={
                                     <Button type="button" variant="success" size="sm" onClick={handleAddKuponBelanja}>

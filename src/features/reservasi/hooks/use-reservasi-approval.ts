@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
 import { toast } from "@/components/ui/toast";
+import { getApiErrorMessage } from "@/lib/api-error";
 import {
     acceptReservasiEventOrders,
     checkEventOrderAcceptPermission,
@@ -65,7 +66,7 @@ const useReservasiApproval = ({
                     setAllowedKey(null);
                     toast.add({
                         title: errorTitle,
-                        description: error instanceof Error ? error.message : undefined,
+                        description: getApiErrorMessage(error, "") || undefined,
                         type: "error",
                     });
                 }
@@ -129,7 +130,7 @@ const useReservasiApproval = ({
             } catch (error) {
                 toast.add({
                     title: "Gagal memperbarui detail reservasi",
-                    description: error instanceof Error ? error.message : undefined,
+                    description: getApiErrorMessage(error, "") || undefined,
                     type: "error",
                 });
             } finally {
@@ -139,7 +140,7 @@ const useReservasiApproval = ({
         } catch (error) {
             toast.add({
                 title: `${label} ${documentLabel} gagal`,
-                description: error instanceof Error ? error.message : undefined,
+                description: getApiErrorMessage(error, "") || undefined,
                 type: "error",
             });
             return false;

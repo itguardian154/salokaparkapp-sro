@@ -78,12 +78,4 @@ export async function updatePaymentMethod(id: number, payload: PaymentMethodPayl
   return response.data.data;
 }
 
-export function getPaymentMethodErrorMessage(error: unknown, fallback: string) {
-  if (axios.isAxiosError<{ message?: string; errors?: Record<string, string[]> }>(error)) {
-    const response = error.response?.data;
-    const errors = Object.values(response?.errors ?? {}).flat();
-    if (errors.length) return errors.join(" ");
-    if (response?.message) return response.message;
-  }
-  return error instanceof Error ? error.message : fallback;
-}
+export { getApiErrorMessage as getPaymentMethodErrorMessage } from "@/lib/api-error";
