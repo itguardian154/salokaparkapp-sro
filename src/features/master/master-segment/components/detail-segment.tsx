@@ -83,7 +83,7 @@ const DetailMasterSegment = ({
                 icon={Layers}
                 title="Informasi Master Segmen"
                 variant="blue"
-                action={
+                action={(
                     <Button
                         onClick={() => setOpenActivity(true)}
                         variant="amberBorder"
@@ -93,7 +93,7 @@ const DetailMasterSegment = ({
                         <MdWorkHistory size={16} />
                         Log Aktivitas
                     </Button>
-                }
+                )}
             >
                 <div className="grid grid-cols-1 gap-5 p-5 md:grid-cols-2 lg:grid-cols-3">
                     {/* Nama Segment */}

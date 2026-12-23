@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { CalendarClock, CirclePlus, Loader2, Printer, RotateCcw, ScanBarcode, Ticket, Timer, Wallet } from "lucide-react";
+import { CirclePlus, Loader2, Printer, RotateCcw, ScanBarcode, Ticket, Timer, Wallet } from "lucide-react";
 
 import TablePagination from "@/components/data-table/table-pagination";
 import DetailSection from "@/components/detail-page/detail-section";
@@ -7,9 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import DepositTiketModal from "@/features/ticket-adjustment/deposit/components/deposit-tiket";
 import { MAX_DEPOSIT_BARCODES } from "@/features/ticket-adjustment/deposit/types/deposit";
-import RescheduleTiketModal from "@/features/ticket-adjustment/reschedule/components/reschedule-tiket";
+// import RescheduleTiketModal from "@/features/ticket-adjustment/reschedule/components/reschedule-tiket";
 import { useDaftarTiket } from "../hooks/use-daftar-tiket";
 import type { TicketStatusSummary } from "../types/tiket";
 import { formatDate } from "../../utils/reservasi";
@@ -30,19 +31,22 @@ const DaftarTiket = ({
     renderActions,
     salesOrderId,
     salesOrderNumber,
-    arrivalDate,
+    // arrivalDate,
     ticketCreatedCount,
     remainingCreateCount,
     ticketPrintedCount,
     onSuccess,
 }: DaftarTiketProps) => {
+    // const canCreateReschedule = hasPermission("ticket-reschedule.create");
+    const canCreateDeposit = hasPermission("deposit.create");
+    const canReprintTicket = hasPermission("sales-order-ticket.reset-printed-status");
     const scannerId = useId();
     const {
         selection,
         actionLabel,
         busy,
         reprinting,
-        rescheduling,
+        // rescheduling,
         depositing,
         confirmationOpen,
         confirmationTickets,
@@ -80,6 +84,11 @@ const DaftarTiket = ({
         isEmpty,
     } = useDaftarTiket({ salesOrderId, salesOrderNumber, ticketCreatedCount, onSuccess });
     const TicketRow = selection ? "label" : "div";
+    const canContinueSelection = reprinting
+        ? canReprintTicket
+        : depositing
+            ? canCreateDeposit
+            : false;
 
     if (isEmpty) {
         return (
@@ -126,9 +135,8 @@ const DaftarTiket = ({
             ) : "Daftar Tiket"}
             variant="orange"
             className="flex max-h-full min-h-0 flex-col"
-            headerClassName={`shrink-0 [&>div]:px-3 [&>div]:py-2 max-sm:[&>div>div]:gap-2 max-sm:[&>div>div>div:first-child]:gap-1.5 sm:[&>div]:px-6 sm:[&>div]:py-3 sm:[@media(max-height:30rem)]:[&>div]:py-1.5 ${
-                selection ? "" : "max-sm:[&>div>div]:flex-col max-sm:[&>div>div]:items-stretch"
-            }`}
+            headerClassName={`shrink-0 [&>div]:px-3 [&>div]:py-2 max-sm:[&>div>div]:gap-2 max-sm:[&>div>div>div:first-child]:gap-1.5 sm:[&>div]:px-6 sm:[&>div]:py-3 sm:[@media(max-height:30rem)]:[&>div]:py-1.5 ${selection ? "" : "max-sm:[&>div>div]:flex-col max-sm:[&>div>div]:items-stretch"
+                }`}
             action={selection ? (
                 <div className="flex max-w-[75%] shrink-0 flex-wrap items-center justify-end gap-1.5 sm:max-w-none sm:gap-2 max-sm:[&>button]:px-2 max-sm:[&>button]:text-xs">
                     <Button type="button" size="lg" variant="destructive" onClick={clearSelection} disabled={busy}>
@@ -139,7 +147,7 @@ const DaftarTiket = ({
                         size="lg"
                         variant={reprinting ? "amberBorder" : depositing ? "slate" : "purple"}
                         onClick={openConfirmation}
-                        disabled={!canContinue}
+                        disabled={!canContinue || !canContinueSelection}
                     >
                         <span>
                             Lanjutkan ({selectionCount.toLocaleString("id-ID")}<span className="hidden sm:inline"> tiket</span>)
@@ -149,38 +157,42 @@ const DaftarTiket = ({
             ) : (
                 <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2 max-sm:[&>button]:text-xs">
                     {renderActions(busy || result !== null)}
-                    <Button
-                        type="button"
-                        size="lg"
-                        variant="purple"
-                        aria-label="Reschedule"
-                        title="Reschedule"
-                        className="max-sm:size-10 max-sm:px-0"
-                        disabled={busy || result !== null}
-                        onClick={() => startSelection("reschedule")}
-                    >
-                        <CalendarClock size={16} aria-hidden="true" />
-                        <span className="hidden sm:inline">Reschedule</span>
-                    </Button>
-                    <Button
-                        type="button"
-                        size="lg"
-                        variant="slate"
-                        aria-label="Deposit"
-                        title="Deposit"
-                        className="max-sm:size-10 max-sm:px-0"
-                        disabled={busy || result !== null}
-                        onClick={() => startSelection("deposit")}
-                    >
-                        <Wallet size={16} aria-hidden="true" />
-                        <span className="hidden sm:inline">Deposit</span>
-                    </Button>
+                    {/* {canCreateReschedule && (
+                        <Button
+                            type="button"
+                            size="lg"
+                            variant="purple"
+                            aria-label="Reschedule"
+                            title="Reschedule"
+                            className="max-sm:size-10 max-sm:px-0"
+                            disabled={busy || result !== null}
+                            onClick={() => startSelection("reschedule")}
+                        >
+                            <CalendarClock size={16} aria-hidden="true" />
+                            <span className="hidden sm:inline">Reschedule</span>
+                        </Button>
+                    )} */}
+                    {canCreateDeposit && (
+                        <Button
+                            type="button"
+                            size="lg"
+                            variant="slate"
+                            aria-label="Deposit"
+                            title="Deposit"
+                            className="max-sm:size-10 max-sm:px-0"
+                            disabled={busy || result !== null}
+                            onClick={() => startSelection("deposit")}
+                        >
+                            <Wallet size={16} aria-hidden="true" />
+                            <span className="hidden sm:inline">Deposit</span>
+                        </Button>
+                    )}
                     {result !== null ? (
                         <Button type="button" size="lg" onClick={() => void refreshData()} disabled={busy} className="gap-2">
                             {refreshing && <Loader2 className="h-4 w-4 animate-spin" />}
                             {refreshing ? "Memperbarui..." : "Perbarui Data"}
                         </Button>
-                    ) : (
+                    ) : canReprintTicket && (
                         <Button
                             type="button"
                             size="lg"
@@ -354,7 +366,7 @@ const DaftarTiket = ({
                 </div>
             </div>
 
-            {confirmationOpen && rescheduling && (
+            {/* {confirmationOpen && rescheduling && (
                 <RescheduleTiketModal
                     salesOrderId={salesOrderId}
                     salesOrderNumber={salesOrderNumber}
@@ -363,8 +375,8 @@ const DaftarTiket = ({
                     onClose={closeConfirmation}
                     onSuccess={handleTicketAdjustmentSuccess}
                 />
-            )}
-            {confirmationOpen && depositing && (
+            )} */}
+            {confirmationOpen && depositing && canCreateDeposit && (
                 <DepositTiketModal
                     salesOrderId={salesOrderId}
                     tickets={confirmationTickets}
@@ -372,7 +384,7 @@ const DaftarTiket = ({
                     onSuccess={handleTicketAdjustmentSuccess}
                 />
             )}
-            {confirmationOpen && reprinting && (
+            {confirmationOpen && reprinting && canReprintTicket && (
                 <ReprintTiketModal
                     tickets={confirmationTickets}
                     submitting={submitting}

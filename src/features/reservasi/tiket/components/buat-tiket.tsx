@@ -17,6 +17,7 @@ const CreateTicketModal = ({
 }: CreateTicketModalProps) => {
   const { remainingTickets } = options;
   const {
+    canCreateTicket,
     quantity,
     setQuantity,
     parsedQuantity,
@@ -51,7 +52,7 @@ const CreateTicketModal = ({
               type="button"
               variant="primer"
               onClick={handleSubmit}
-              disabled={loading || !quantity}
+              disabled={!canCreateTicket || loading || !quantity}
             >
               <Ticket size={14} />
               Buat Tiket
@@ -115,7 +116,7 @@ const CreateTicketModal = ({
               type="button"
               variant="primer"
               onClick={() => void handleConfirmCreate()}
-              disabled={loading}
+              disabled={!canCreateTicket || loading}
             >
               {loading ? (
                 <>

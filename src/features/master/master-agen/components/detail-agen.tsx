@@ -20,7 +20,6 @@ import { MdWorkHistory } from "react-icons/md";
 import DetailSection from "@/components/detail-page/detail-section";
 import type { AgentDetail } from "../types/master-agen";
 import { Button } from "@/components/ui/button";
-
 type DetailMasterAgentProps = {
   open: boolean;
   agent: AgentDetail | null;
@@ -114,7 +113,7 @@ const DetailMasterAgen = ({
         icon={Package}
         title="Informasi Agen"
         variant="blue"
-        action={
+        action={(
           <Button
             onClick={() => setOpenActivity(true)}
             variant="amberBorder"
@@ -124,7 +123,7 @@ const DetailMasterAgen = ({
             <MdWorkHistory size={16} />
             Log Aktivitas
           </Button>
-        }
+        )}
       >
         <div className="space-y-5 p-5">
           {agent.logo_url && (

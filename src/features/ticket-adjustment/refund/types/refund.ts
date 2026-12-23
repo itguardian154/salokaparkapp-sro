@@ -1,3 +1,5 @@
+import type { MealVoucherValue } from "@/features/reservasi/types/reservasi";
+
 export type RefundStatus = string;
 
 export type SearchableOptions<T> = {
@@ -212,7 +214,7 @@ export type RefundEventOrder = {
   // Voucher information
   shopping_voucher: RefundShoppingVoucher[] | null;
   voucher_tour_leader: number | null;
-  meal_voucher: number | null;
+  meal_voucher: MealVoucherValue;
 
   // Schedule information
   ticket_print_date: string | null;

@@ -1,6 +1,8 @@
 import DetailPageLayout from "@/components/detail-page/detail-page-ayout";
 import DetailSection from "@/components/detail-page/detail-section";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import { formatDateTime, formatRupiah } from "@/lib/utils";
 import {
   ListChecks,
@@ -8,13 +10,18 @@ import {
   Wallet,
   SlidersHorizontal,
   Receipt,
+  Plus,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import TicketAdjustmentApprovalFooter from "../../components/ticket-adjustment-approval-footer";
 import { useErrorToast } from "../../hooks/use-error-toast";
 import { useTicketAdjustmentDetail } from "../../hooks/use-ticket-adjustment-detail";
+import DepositAdjustmentList from "../components/deposit-adjustment-list";
+import DepositAdjustmentModal from "../components/deposit-adjustment-modal";
+import DepositSourceTickets from "../components/deposit-source-tickets";
 import { getDepositDetail } from "../service/deposit-service";
+import { depositSourceTypeLabels } from "../types/deposit";
 
 type DepositDetailFieldsProps = {
   fields: readonly (readonly [string, ReactNode])[];
@@ -28,6 +35,7 @@ const statusLabels: Record<string, string> = {
   pending: "Menunggu Persetujuan",
   cancelled: "Dibatalkan",
   completed: "Selesai",
+  done: "Selesai",
   waiting_finance_supervisor:
     "Menunggu Persetujuan Supervisor FA",
 };
@@ -47,6 +55,7 @@ function DepositStatusBadge({
     "active",
     "approved",
     "completed",
+    "done",
   ].includes(normalizedStatus);
 
   const isPending =
@@ -117,128 +126,22 @@ function DepositEmptyState({
   );
 }
 
-function getDepositRecords(
-  detail: unknown,
-  key: string,
-): Record<string, unknown>[] {
-  if (!detail || typeof detail !== "object") {
-    return [];
-  }
-
-  const records = (
-    detail as Record<string, unknown>
-  )[key];
-
-  if (!Array.isArray(records)) return [];
-
-  return records.filter(
-    (item): item is Record<string, unknown> =>
-      item !== null &&
-      typeof item === "object" &&
-      !Array.isArray(item),
-  );
+function formatReference(name: string | null, id: number | null) {
+  return name || (id == null ? "-" : `ID ${id}`);
 }
 
-const depositFieldLabels: Record<string, string> = {
-  deposit_number: "Nomor Deposit",
-  sales_order_number: "Sales Order",
-  adjustment_number: "Nomor Penyesuaian",
-  allocation_number: "Nomor Penggunaan",
-  adjustment_type: "Jenis Penyesuaian",
-  allocation_type: "Jenis Penggunaan",
-  transaction_type: "Jenis Transaksi",
-  amount: "Nominal",
-  balance: "Saldo",
-  balance_before: "Saldo Sebelum",
-  balance_after: "Saldo Sesudah",
-  total_amount: "Total Nominal",
-  description: "Deskripsi",
-  reason: "Alasan",
-  notes: "Catatan",
-  status: "Status",
-  approval_status: "Status Persetujuan",
-  transaction_date: "Tanggal Transaksi",
-};
-
-function formatDepositField(
-  key: string,
-  value: unknown,
-  record: Record<string, unknown>,
-): ReactNode {
-  if (
-    value === null ||
-    value === undefined ||
-    value === ""
-  ) {
-    return "-";
-  }
-
-  if (
-    key === "status" ||
-    key === "approval_status"
-  ) {
-    const label = record[`${key}_label`];
-
-    return (
-      <DepositStatusBadge
-        status={String(value)}
-        label={
-          typeof label === "string"
-            ? label
-            : undefined
-        }
-      />
-    );
-  }
-
-  const currencyFields = [
-    "amount",
-    "balance",
-    "balance_before",
-    "balance_after",
-    "unit_price",
-    "total_amount",
-  ];
-
-  if (
-    currencyFields.includes(key) &&
-    (typeof value === "string" ||
-      typeof value === "number")
-  ) {
-    return formatRupiah(value);
-  }
-
-  if (
-    (key.endsWith("_at") ||
-      key.endsWith("_date") ||
-      key === "date") &&
-    (typeof value === "string" ||
-      typeof value === "number")
-  ) {
-    return formatDateTime(value);
-  }
-
-  if (typeof value === "boolean") {
-    return value ? "Ya" : "Tidak";
-  }
-
-  if (typeof value === "object") {
-    return (
-      <span className="whitespace-pre-wrap break-all text-xs">
-        {JSON.stringify(value, null, 2)}
-      </span>
-    );
-  }
-
-  return String(value);
+function formatDepositType(value: string | null) {
+  return value?.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase()) || "-";
 }
 
-function DepositRecordList({
+function DepositRecordList<T extends { id: number }>({
   records,
   emptyMessage,
+  getFields,
 }: {
-  records: Record<string, unknown>[];
+  records: T[];
   emptyMessage: string;
+  getFields: (record: T) => DepositDetailFieldsProps["fields"];
 }) {
   if (records.length === 0) {
     return (
@@ -248,56 +151,19 @@ function DepositRecordList({
 
   return (
     <div className="space-y-3">
-      {records.map((record, index) => {
-        const fields = Object.entries(record)
-          .filter(([key]) => {
-            if (
-              key === "id" ||
-              key.endsWith("_id")
-            ) {
-              return false;
-            }
-
-            if (
-              key.endsWith("_label") &&
-              Object.prototype.hasOwnProperty.call(
-                record,
-                key.slice(0, -6),
-              )
-            ) {
-              return false;
-            }
-
-            return true;
-          })
-          .map(
-            ([key, value]) =>
-              [
-                depositFieldLabels[key] ||
-                  key.replaceAll("_", " "),
-                formatDepositField(
-                  key,
-                  value,
-                  record,
-                ),
-              ] as const,
-          );
-
-        return (
-          <article
-            key={String(record.id ?? index)}
-            className="rounded-xl border"
-          >
-            <DepositDetailFields fields={fields} />
-          </article>
-        );
-      })}
+      {records.map((record) => (
+        <article key={record.id} className="rounded-xl border">
+          <DepositDetailFields fields={getFields(record)} />
+        </article>
+      ))}
     </div>
   );
 }
 
 export default function DepositDetailPage() {
   const navigate = useNavigate();
+  const [adjustmentDepositId, setAdjustmentDepositId] = useState<number | null>(null);
+  const canCreateAdjustment = hasPermission("deposit.create");
 
   const { detail, error, retry } =
     useTicketAdjustmentDetail(
@@ -310,15 +176,7 @@ export default function DepositDetailPage() {
 
   const sources = detail?.sources ?? [];
 
-  const adjustments = getDepositRecords(
-    detail,
-    "adjustments",
-  );
-
-  const allocations = getDepositRecords(
-    detail,
-    "allocations",
-  );
+  const allocations = detail?.allocations ?? [];
 
   const ledgers = detail?.ledgers ?? [];
 
@@ -330,15 +188,6 @@ export default function DepositDetailPage() {
       onClose={() =>
         navigate("/ticket-adjustment/deposit")
       }
-      footer={detail && (
-        <TicketAdjustmentApprovalFooter
-          key={detail.id}
-          document="DepositSource"
-          id={detail.id}
-          referenceNumber={detail.deposit_number}
-          onRefresh={retry}
-        />
-      )}
     >
       {/* LOADING START */}
       {!detail && !error && (
@@ -383,25 +232,27 @@ export default function DepositDetailPage() {
                 ],
                 [
                   "Saldo Deposit",
-                  <span className="text-lg font-bold text-green-600 dark:text-green-400">
+                  <span key="balance" className="text-lg font-bold text-green-600 dark:text-green-400">
                     {formatRupiah(detail.balance)}
                   </span>,
                 ],
                 [
                   "Pelanggan",
-                  detail.customer_name,
+                  formatReference(detail.customer_name, detail.customer_id),
                 ],
                 [
                   "Partner",
-                  detail.partner_name,
+                  formatReference(detail.partner_name, detail.partner_id),
                 ],
                 [
                   "Cabang Partner",
-                  detail.partner_branch_name,
+                  formatReference(detail.partner_branch_name, detail.partner_branch_id),
                 ],
+                ["Tanggal Dibuat", formatDateTime(detail.created_at)],
                 [
                   "Status",
                   <DepositStatusBadge
+                    key="status"
                     status={detail.status}
                   />,
                 ],
@@ -423,18 +274,7 @@ export default function DepositDetailPage() {
                 />
               ) : (
                 sources.map((source) => {
-                  const tickets =
-                    source.tickets ?? [];
-
-                  const totalTicketPrice =
-                    tickets.reduce(
-                      (total, ticket) =>
-                        total +
-                        Number(
-                          ticket.unit_price ?? 0,
-                        ),
-                      0,
-                    );
+                  const tickets = source.tickets ?? [];
 
                   return (
                     <article
@@ -445,8 +285,11 @@ export default function DepositDetailPage() {
                         fields={[
                           [
                             "Sales Order",
-                            source.sales_order_number,
+                            formatReference(source.sales_order_number, source.sales_order_id),
                           ],
+                          ["Jenis Sumber", depositSourceTypeLabels[source.source_type] ?? formatDepositType(source.source_type)],
+                          ["ID Sumber", source.id],
+                          ["Nomor Deposit", formatReference(source.deposit_number, source.deposit_id)],
                           [
                             "Nominal",
                             formatRupiah(
@@ -456,114 +299,28 @@ export default function DepositDetailPage() {
                           [
                             "Status",
                             <DepositStatusBadge
+                              key="status"
                               status={source.status}
                               label={
                                 source.status_label
                               }
                             />,
                           ],
-                          ...(tickets.length > 0
-                            ? [
-                                [
-                                  "Jumlah Tiket",
-                                  `${tickets.length} Tiket`,
-                                ] as const,
-                              ]
-                            : []),
+                          ["Tanggal Dibuat", formatDateTime(source.created_at)],
                         ]}
                       />
 
-                      {/* DAFTAR TIKET START */}
+                      <TicketAdjustmentApprovalFooter
+                        document="DepositSource"
+                        id={source.id}
+                        referenceNumber={`${source.sales_order_number || source.deposit_number} (Sumber ${source.id})`}
+                        onRefresh={retry}
+                        inline
+                      />
+
                       {tickets.length > 0 && (
-                        <div className="border-t p-5">
-                          <div className="mb-3 flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-2">
-                              <Ticket className="size-4 text-muted-foreground" />
-
-                              <h4 className="text-sm font-semibold">
-                                Daftar Tiket
-                              </h4>
-                            </div>
-
-                            <Badge variant="muted">
-                              {tickets.length} Tiket
-                            </Badge>
-                          </div>
-
-                          <div className="overflow-x-auto rounded-lg border">
-                            <table className="w-full text-left text-sm">
-                              <thead className="bg-muted text-xs text-muted-foreground">
-                                <tr>
-                                  <th
-                                    scope="col"
-                                    className="w-12 px-4 py-3 text-center"
-                                  >
-                                    No.
-                                  </th>
-
-                                  <th
-                                    scope="col"
-                                    className="whitespace-nowrap px-4 py-3"
-                                  >
-                                    Barcode
-                                  </th>
-
-                                  <th
-                                    scope="col"
-                                    className="whitespace-nowrap px-4 py-3 text-right"
-                                  >
-                                    Harga Satuan
-                                  </th>
-                                </tr>
-                              </thead>
-
-                              <tbody className="divide-y">
-                                {tickets.map(
-                                  (ticket, index) => (
-                                    <tr
-                                      key={`${ticket.barcode}-${index}`}
-                                      className="transition-colors hover:bg-muted/30"
-                                    >
-                                      <td className="px-4 py-3 text-center text-muted-foreground">
-                                        {index + 1}
-                                      </td>
-
-                                      <td className="whitespace-nowrap px-4 py-3 font-mono font-medium">
-                                        {ticket.barcode ||
-                                          "-"}
-                                      </td>
-
-                                      <td className="whitespace-nowrap px-4 py-3 text-right font-medium">
-                                        {formatRupiah(
-                                          ticket.unit_price,
-                                        )}
-                                      </td>
-                                    </tr>
-                                  ),
-                                )}
-                              </tbody>
-
-                              <tfoot className="border-t bg-muted/40">
-                                <tr>
-                                  <td
-                                    colSpan={2}
-                                    className="px-4 py-3 font-semibold"
-                                  >
-                                    Total Harga Tiket
-                                  </td>
-
-                                  <td className="whitespace-nowrap px-4 py-3 text-right font-bold">
-                                    {formatRupiah(
-                                      totalTicketPrice,
-                                    )}
-                                  </td>
-                                </tr>
-                              </tfoot>
-                            </table>
-                          </div>
-                        </div>
+                        <DepositSourceTickets tickets={tickets} className="border-t" />
                       )}
-                      {/* DAFTAR TIKET END */}
                     </article>
                   );
                 })
@@ -576,13 +333,31 @@ export default function DepositDetailPage() {
           <DetailSection
             icon={SlidersHorizontal}
             title="Penyesuaian Deposit"
+            action={canCreateAdjustment && (
+              <Button
+                type="button"
+                variant="success"
+                size="sm"
+                disabled={!(Number(detail.balance) > 0)}
+                onClick={() => setAdjustmentDepositId(detail.id)}
+              >
+                <Plus aria-hidden="true" /> Gunakan Deposit
+              </Button>
+            )}
           >
             <div className="p-5">
-              <DepositRecordList
-                records={adjustments}
-                emptyMessage="Belum ada penyesuaian deposit."
-              />
+              <DepositAdjustmentList key={detail.id} depositId={detail.id} />
             </div>
+            {canCreateAdjustment && adjustmentDepositId === detail.id && (
+              <DepositAdjustmentModal
+                deposit={detail}
+                onClose={() => setAdjustmentDepositId(null)}
+                onSaved={() => {
+                  setAdjustmentDepositId(null);
+                  retry();
+                }}
+              />
+            )}
           </DetailSection>
           {/* PENYESUAIAN DEPOSIT END */}
 
@@ -595,6 +370,19 @@ export default function DepositDetailPage() {
               <DepositRecordList
                 records={allocations}
                 emptyMessage="Belum ada penggunaan deposit."
+                getFields={(allocation) => [
+                  ["Nomor Penggunaan", allocation.allocation_reference],
+                  ["Nomor Invoice", formatReference(allocation.invoice_number, allocation.invoice_id)],
+                  ["ID Pembayaran", allocation.payment_id],
+                  ["Nominal", formatRupiah(allocation.amount)],
+                  ["Saldo Deposit Sebelum", formatRupiah(allocation.deposit_balance_before)],
+                  ["Saldo Deposit Sesudah", formatRupiah(allocation.deposit_balance_after)],
+                  ["Sisa Tagihan Sebelum", formatRupiah(allocation.invoice_outstanding_before)],
+                  ["Sisa Tagihan Sesudah", formatRupiah(allocation.invoice_outstanding_after)],
+                  ["Sumber Penggunaan", formatDepositType(allocation.trigger_source)],
+                  ["Tanggal Dibuat", formatDateTime(allocation.created_at)],
+                  ["Status", <DepositStatusBadge key="status" status={allocation.status} />],
+                ]}
               />
             </div>
           </DetailSection>
@@ -637,6 +425,14 @@ export default function DepositDetailPage() {
                           Transaksi
                         </th>
 
+                        <th scope="col" className="whitespace-nowrap px-4 py-3">
+                          Referensi
+                        </th>
+
+                        <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
+                          Jumlah
+                        </th>
+
                         <th
                           scope="col"
                           className="whitespace-nowrap px-4 py-3 text-right"
@@ -662,7 +458,13 @@ export default function DepositDetailPage() {
                           scope="col"
                           className="whitespace-nowrap px-4 py-3"
                         >
-                          Status
+                          Status Persetujuan
+                        </th>
+                        <th scope="col" className="whitespace-nowrap px-4 py-3">
+                          ID Petugas
+                        </th>
+                        <th scope="col" className="whitespace-nowrap px-4 py-3">
+                          Tanggal Dibuat
                         </th>
                       </tr>
                     </thead>
@@ -685,9 +487,18 @@ export default function DepositDetailPage() {
                             </td>
 
                             <td className="whitespace-nowrap px-4 py-3 capitalize">
-                              {ledger.transaction_type
-                                ?.replaceAll("_", " ")
-                                .toLowerCase() || "-"}
+                              {formatDepositType(ledger.transaction_type)}
+                            </td>
+
+                            <td className="whitespace-nowrap px-4 py-3">
+                              {[
+                                ledger.reference_type ? formatDepositType(ledger.reference_type) : null,
+                                ledger.reference_id != null ? `ID ${ledger.reference_id}` : null,
+                              ].filter(Boolean).join(" · ") || "-"}
+                            </td>
+
+                            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                              {formatRupiah(ledger.quantity, false)}
                             </td>
 
                             <td className="whitespace-nowrap px-4 py-3 text-right font-semibold">
@@ -714,6 +525,12 @@ export default function DepositDetailPage() {
                                   ledger.approval_status
                                 }
                               />
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
+                              {ledger.actor_id ?? "-"}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
+                              {formatDateTime(ledger.created_at)}
                             </td>
                           </tr>
                         ),

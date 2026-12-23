@@ -214,7 +214,12 @@ export default function useCreateReservasi() {
             refund_account_name: item.refund_account_name ?? null,
             refund_account_phone: item.refund_account_phone ?? null,
           }),
-          meal_voucher: item.meal_voucher ?? null,
+          meal_voucher: Array.isArray(item.meal_voucher)
+            ? item.meal_voucher.map((voucher) => ({
+                ...voucher,
+                quantity: Number(voucher.quantity ?? 0),
+              }))
+            : item.meal_voucher ?? null,
           voucher_tour_leader: item.voucher_tour_leader ?? null,
           shopping_voucher: Array.isArray(item.shopping_voucher)
             ? item.shopping_voucher

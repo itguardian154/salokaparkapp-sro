@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import type {
   ArrivalConfirmationAction,
   ArrivalGroup,
@@ -71,6 +72,7 @@ export default function ArrivalGroupCard({
   onConfirmArrival,
   onConfirmServing,
 }: ArrivalGroupCardProps) {
+  const canConfirmArrival = hasPermission("arrival-control.update");
   const actionsDisabled = confirmingArrival || confirmingServing || refreshing;
   const { arrivalStatus } = group;
   const statusStyle = Object.hasOwn(arrivalPresentation, arrivalStatus)
@@ -138,7 +140,7 @@ export default function ArrivalGroupCard({
               )}
             </div>
           </div>
-          {confirmationButton && (
+          {canConfirmArrival && confirmationButton && (
             <Button
               type="button"
               className="h-10 w-full shrink-0 gap-1.5 px-3 text-xs sm:w-auto"

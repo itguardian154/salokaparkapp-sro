@@ -14,8 +14,11 @@ import { getMethodColumns } from "../columns";
 import PaymentMethodDetailModal from "../components/payment-method-detail";
 import PaymentMethodForm from "../components/payment-method-form";
 import usePaymentMethods from "../hooks/use-payment-methods";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 export default function PaymentMetodePage() {
+  const canCreatePaymentMethod = hasPermission("payment-method.create");
+  const canUpdatePaymentMethod = hasPermission("payment-method.update");
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
   const [creating, setCreating] = useState(false);
@@ -42,8 +45,8 @@ export default function PaymentMetodePage() {
   const firstRowNumber = meta?.from ?? 1;
   const columns = useMemo(
     () =>
-      getMethodColumns((id, mode) => setSelected({ id, mode }), firstRowNumber),
-    [firstRowNumber],
+      getMethodColumns((id, mode) => setSelected({ id, mode }), firstRowNumber, canUpdatePaymentMethod),
+    [firstRowNumber, canUpdatePaymentMethod],
   );
   const table = useTable({
     features: dataTableFeatures,
@@ -114,14 +117,14 @@ export default function PaymentMetodePage() {
                   </div>
                 </FilterBar>
               </div>
-              <Button
+              {canCreatePaymentMethod && <Button
                 variant="primer"
                 className="hidden xl:inline-flex"
                 onClick={() => setCreating(true)}
               >
                 <FaPlus />
                 Tambah
-              </Button>
+              </Button>}
             </div>
           </div>
 
@@ -180,17 +183,17 @@ export default function PaymentMetodePage() {
           )}
         </div>
       </section>
-      <MobileFloatingActionButton
+      {canCreatePaymentMethod && <MobileFloatingActionButton
         ariaLabel="Tambah Metode Pembayaran"
         onClick={() => setCreating(true)}
-      />
-      {creating && (
+      />}
+      {canCreatePaymentMethod && creating && (
         <PaymentMethodForm
           onClose={() => setCreating(false)}
           onSaved={handleSaved}
         />
       )}
-      {selected && (
+      {selected && (selected.mode === "detail" || canUpdatePaymentMethod) && (
         <PaymentMethodDetailModal
           key={selected.id}
           id={selected.id}

@@ -372,14 +372,14 @@ const SegmentFields = ({
   return (
     <>
       <Field>
-        <FieldLabel>Segment <span className="text-xs text-red-500">*</span></FieldLabel>
+        <FieldLabel>Segmen<span className="text-xs text-red-500">*</span></FieldLabel>
 
         <SearchablePopover<SegmentOption>
           open={openSegment}
           onOpenChange={setOpenSegment}
           search={searchSegment}
           onSearchChange={setSearchSegment}
-          placeholder={segmentsLoading ? "Memuat segment..." : "Pilih segment"}
+          placeholder={segmentsLoading ? "Memuat segment..." : "Pilih segmen"}
           selectedLabel={selectedSegment?.name ?? null}
           selectedKey={segmentId !== null ? String(segmentId) : null}
           items={filteredSegments}

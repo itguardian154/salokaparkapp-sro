@@ -1,7 +1,12 @@
 import API_URLS from "@/config/env";
 import axios from "axios";
 import type {
+  CreateDepositAdjustmentPayload,
+  DepositAdjustmentListParams,
+  DepositAdjustmentListResponse,
   DepositDetail,
+  DepositListParams,
+  DepositListResponse,
   DepositSourceListParams,
   DepositSourceListResponse,
   DepositTicketPreview,
@@ -10,12 +15,30 @@ import type {
 
 const depositUrl = `${API_URLS.sro}deposits`;
 const depositSourcesUrl = `${API_URLS.sro}deposit-sources`;
+const depositAdjustmentsUrl = `${API_URLS.sro}deposit-adjustments`;
 
 function getAuthHeaders() {
   const token = localStorage.getItem("token");
   if (!token) throw new Error("Token tidak ditemukan. Silakan login kembali.");
 
   return { Authorization: `Bearer ${token}`, Accept: "application/json" };
+}
+
+export async function getDeposits(
+  params: DepositListParams,
+  signal: AbortSignal,
+): Promise<DepositListResponse> {
+  const { data } = await axios.get<DepositListResponse>(depositUrl, {
+    headers: getAuthHeaders(),
+    params,
+    signal,
+  });
+
+  if (!Array.isArray(data?.data)) {
+    throw new Error("Format respons daftar deposit tidak sesuai.");
+  }
+
+  return data;
 }
 
 export async function getDepositSources(
@@ -35,17 +58,47 @@ export async function getDepositSources(
   return data;
 }
 
+export async function getDepositAdjustments(
+  params: DepositAdjustmentListParams,
+  signal: AbortSignal,
+): Promise<DepositAdjustmentListResponse> {
+  const { data } = await axios.get<DepositAdjustmentListResponse>(depositAdjustmentsUrl, {
+    headers: getAuthHeaders(),
+    params,
+    signal,
+  });
+
+  if (!Array.isArray(data?.data)) {
+    throw new Error("Format respons daftar penyesuaian deposit tidak sesuai.");
+  }
+
+  return data;
+}
+
+export async function createDepositAdjustment(payload: CreateDepositAdjustmentPayload): Promise<void> {
+  await axios.post(depositAdjustmentsUrl, payload, {
+    headers: getAuthHeaders(),
+  });
+}
+
 export async function getDepositDetail(id: string, signal: AbortSignal): Promise<DepositDetail> {
   const { data } = await axios.get<{ data: DepositDetail }>(`${depositUrl}/${id}`, {
     headers: getAuthHeaders(),
     signal,
   });
 
-  if (typeof data?.data?.deposit_number !== "string") {
+  const detail = data?.data;
+  if (typeof detail?.deposit_number !== "string") {
     throw new Error("Format respons detail deposit tidak sesuai.");
   }
 
-  return data.data;
+  return {
+    ...detail,
+    sources: Array.isArray(detail.sources) ? detail.sources : [],
+    adjustments: Array.isArray(detail.adjustments) ? detail.adjustments : [],
+    allocations: Array.isArray(detail.allocations) ? detail.allocations : [],
+    ledgers: Array.isArray(detail.ledgers) ? detail.ledgers : [],
+  };
 }
 
 export async function previewTicketDeposit(

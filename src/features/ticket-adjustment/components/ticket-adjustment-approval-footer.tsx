@@ -23,6 +23,7 @@ type TicketAdjustmentApprovalFooterProps = {
   referenceNumber: string;
   actions?: DetailAction[];
   checkApproval?: boolean;
+  inline?: boolean;
   onRefresh: () => void;
 };
 
@@ -37,6 +38,7 @@ export default function TicketAdjustmentApprovalFooter({
   referenceNumber,
   actions = [],
   checkApproval = true,
+  inline = false,
   onRefresh,
 }: TicketAdjustmentApprovalFooterProps) {
   const label = documentLabels[document];
@@ -100,6 +102,22 @@ export default function TicketAdjustmentApprovalFooter({
   }
 
   const footerActions = [...actions];
+  const renderActions = (availableActions: DetailAction[]) => inline ? (
+    <div className="flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3">
+      {availableActions.map((action) => (
+        <Button
+          key={action.id}
+          type="button"
+          variant={action.variant || "blue"}
+          disabled={action.disabled}
+          onClick={action.onClick}
+        >
+          {action.icon}
+          {action.label}
+        </Button>
+      ))}
+    </div>
+  ) : <DetailActionFooter actions={availableActions} />;
   if (checkApproval && permission === "error") {
     footerActions.push({
       id: "retry-approval-permission",
@@ -114,7 +132,7 @@ export default function TicketAdjustmentApprovalFooter({
   }
 
   if (!checkApproval || permission !== "allowed") {
-    return footerActions.length > 0 ? <DetailActionFooter actions={footerActions} /> : null;
+    return footerActions.length > 0 ? renderActions(footerActions) : null;
   }
 
   footerActions.push({
@@ -129,7 +147,7 @@ export default function TicketAdjustmentApprovalFooter({
 
   return (
     <>
-      <DetailActionFooter actions={footerActions} />
+      {renderActions(footerActions)}
       <Dialog open={open} onOpenChange={(nextOpen) => {
         if (!submitLock.current) setOpen(nextOpen);
       }}>

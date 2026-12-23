@@ -50,20 +50,20 @@ export function getMasterLokasiPenyajianColumns(
     {
       id: "aksi",
       header: "Aksi",
-      cell: ({ row }) => (
+      cell: ({ row }) => canEdit ? (
         <div className="flex justify-center gap-2">
           <Tooltip>
             <Button
               variant="litleSekunder"
               size="litle"
-              onClick={canEdit ? () => onEdit(row.original) : undefined}
+              onClick={() => onEdit(row.original)}
               aria-label="Edit Lokasi Penayajian"
             >
               <FaUserEdit />
             </Button>
           </Tooltip>
         </div>
-      ),
+      ) : null,
     },
   ];
 }

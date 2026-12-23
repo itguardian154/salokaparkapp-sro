@@ -14,6 +14,7 @@ import { FaUserEdit } from "react-icons/fa";
 
 export function getHolidayColumns(
   setIsEditHolidayOpen: (open: boolean) => void,
+  canEdit: boolean,
 ): ColumnDef<
   typeof dataTableFeatures,
   HolidayRecord,
@@ -50,7 +51,7 @@ export function getHolidayColumns(
     {
       id: "aksi",
       header: "Aksi",
-      cell: () => (
+      cell: () => canEdit ? (
         <div className="flex justify-center gap-2">
           <TooltipProvider>
             <Tooltip>
@@ -71,7 +72,7 @@ export function getHolidayColumns(
             </Tooltip>
           </TooltipProvider>
         </div>
-      ),
+      ) : null,
     },
   ];
 }

@@ -13,8 +13,11 @@ import CreateHoliday from "../components/create-holiday";
 import MobileFloatingActionButton from "@/components/mobile-floating-action-button";
 import FilterDate, { type FilterDateValue } from "@/components/Filter/filter-date";
 import EditHoliday from "../components/edit-holiday";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 export default function HolidayPage() {
+  const canCreateHoliday = hasPermission("holiday.create");
+  const canUpdateHoliday = hasPermission("holiday.update");
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
 
@@ -39,8 +42,8 @@ export default function HolidayPage() {
   );
 
   const columns = useMemo(
-    () => getHolidayColumns(setIsEditHolidayOpen),
-    [setIsEditHolidayOpen],
+    () => getHolidayColumns(setIsEditHolidayOpen, canUpdateHoliday),
+    [setIsEditHolidayOpen, canUpdateHoliday],
   );
 
   const table = useTable({
@@ -113,7 +116,7 @@ export default function HolidayPage() {
                   </div>
                 </FilterBar>
               </div>
-              <div className="hidden gap-2 xl:flex">
+              {canCreateHoliday && <div className="hidden gap-2 xl:flex">
                 <Button
                   variant="primer"
                   onClick={() => setIsCreateHolidayOpen(true)}
@@ -121,7 +124,7 @@ export default function HolidayPage() {
                   <FaPlus className="text-[16px]" />
                   Tambah
                 </Button>
-              </div>
+              </div>}
             </div>
           </div>
 
@@ -167,17 +170,17 @@ export default function HolidayPage() {
         </div>
       </section>
 
-      <MobileFloatingActionButton
+      {canCreateHoliday && <MobileFloatingActionButton
         ariaLabel="Tambah Hari Libur"
         onClick={() => setIsCreateHolidayOpen(true)}
-      />
+      />}
 
       <CreateHoliday
-        open={isCreateHolidayOpen}
+        open={canCreateHoliday && isCreateHolidayOpen}
         onClose={handleCloseCreateHoliday}
       />
 
-      <EditHoliday open={isEditHolidayOpen} onClose={handleCloseEditHoliday} />
+      <EditHoliday open={canUpdateHoliday && isEditHolidayOpen} onClose={handleCloseEditHoliday} />
     </>
   );
 }

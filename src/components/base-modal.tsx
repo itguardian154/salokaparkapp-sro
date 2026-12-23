@@ -18,6 +18,7 @@ type AppModalProps = {
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  scrollContentOnly?: boolean;
 };
 
 type AppModalSectionProps = {
@@ -26,6 +27,7 @@ type AppModalSectionProps = {
   children: ReactNode;
   showHeader?: boolean;
   headerAction?: ReactNode;
+  scrollContent?: boolean;
 };
 
 type AppModalComponent = ((
@@ -42,6 +44,7 @@ const AppModal: AppModalComponent = ({
   children,
   footer,
   className = "",
+  scrollContentOnly = false,
 }) => {
   // Kunci scroll halaman belakang ketika modal terbuka
   useEffect(() => {
@@ -59,11 +62,13 @@ const AppModal: AppModalComponent = ({
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center overflow-y-auto bg-black/60 p-4 font-poppins backdrop-blur-sm">
+    <div
+      className={`fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 p-4 font-poppins backdrop-blur-sm ${scrollContentOnly ? "overflow-clip" : "overflow-y-auto"}`}
+    >
       <div
         className={`
           flex min-h-0 w-full max-w-4xl flex-col
-          overflow-hidden rounded-3xl
+          ${scrollContentOnly ? "overflow-clip" : "overflow-hidden"} rounded-3xl
           bg-slate-50 shadow-2xl
           dark:bg-slate-900
           max-h-full
@@ -93,7 +98,9 @@ const AppModal: AppModalComponent = ({
         </div>
 
         {/* CONTENT MODAL */}
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+        <div
+          className={`min-h-0 flex-1 p-4 ${scrollContentOnly ? "flex flex-col overflow-clip" : "custom-scrollbar overflow-y-auto overscroll-contain"}`}
+        >
           {children}
         </div>
 
@@ -115,12 +122,13 @@ AppModal.Section = function Section({
   children,
   showHeader = true,
   headerAction,
+  scrollContent = false,
 }: AppModalSectionProps) {
   return (
-    <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+    <Card className={`rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800 ${scrollContent ? "min-h-0 min-w-0 flex-auto overflow-clip" : "overflow-hidden"}`}>
       {/* HEADER SECTION */}
       {showHeader && (
-        <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-900/20">
+        <CardHeader className={`flex flex-row items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-900/20 ${scrollContent ? "shrink-0" : ""}`}>
           <CardTitle className="flex min-w-0 items-center gap-3 text-base font-semibold text-slate-800 dark:text-white">
             {icon && (
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400">
@@ -140,7 +148,7 @@ AppModal.Section = function Section({
       )}
 
       {/* CONTENT SECTION */}
-      <CardContent className="px-4 py-2">
+      <CardContent className={`px-4 py-2 ${scrollContent ? "custom-scrollbar min-h-0 min-w-0 flex-auto overflow-y-auto overscroll-contain" : ""}`}>
         {children}
       </CardContent>
     </Card>

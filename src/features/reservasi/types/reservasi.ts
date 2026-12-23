@@ -151,7 +151,7 @@ export type GenerateReservasiEventOrder = EventOrderRefund & {
     department_name: string;
     description: string;
 
-    meal_voucher?: number | null;
+    meal_voucher?: MealVoucherValue;
     voucher_tour_leader?: number | null;
     shopping_voucher?: number | null;
 
@@ -182,6 +182,13 @@ export type ShoppingVoucher = {
     quantity: string;
     pecahan: string;
 };
+
+export type MealVoucher = {
+    name: string;
+    quantity?: number | string | null;
+};
+
+export type MealVoucherValue = MealVoucher[] | number | null;
 
 // ==============================
 // CREATE EVENT ORDER
@@ -219,7 +226,7 @@ export type CreateReservasiEventOrder = Omit<EventOrderRefund, "is_refund"> & {
 
     shopping_voucher: ShoppingVoucher[];
     voucher_tour_leader: number | null;
-    meal_voucher: number | null;
+    meal_voucher: MealVoucherValue;
 
     ticket_print_date: string | null;
     serving_time: string | null;
@@ -261,7 +268,7 @@ export type EditReservasiEventOrder = EventOrderRefund & {
 
     shopping_voucher: ShoppingVoucher[];
     voucher_tour_leader: number | null;
-    meal_voucher: number | null;
+    meal_voucher: MealVoucherValue;
 
     ticket_print_date: string | null;
     serving_time: string | null;
@@ -370,7 +377,7 @@ export type ReservasiDetailEO = EventOrderRefund & {
     shopping_voucher: ShoppingVoucher[];
 
     voucher_tour_leader: number | null;
-    meal_voucher: number | null;
+    meal_voucher: MealVoucherValue;
 
     ticket_print_date: string | null;
     serving_time: string | null;

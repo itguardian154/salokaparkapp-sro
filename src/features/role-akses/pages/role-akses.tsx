@@ -31,8 +31,11 @@ import CreateRoleAkses from "../components/create-role-akses";
 import UpdateRoleAkses from "../components/update-role-akses";
 import DetailRoleAkses from "../components/detail-role-akses";
 import MobileFloatingActionButton from "@/components/mobile-floating-action-button";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 export default function RoleAksesPage() {
+  const canCreateRoleAkses = hasPermission("role.create");
+  const canUpdateRoleAkses = hasPermission("role.update");
   const {
     dataRoleAkses,
     loadingData,
@@ -93,18 +96,20 @@ export default function RoleAksesPage() {
 
   // Buka modal tambah
   const handleOpenCreate = useCallback(() => {
+    if (!canCreateRoleAkses) return;
     clearCreateError();
     setCreateOpen(true);
-  }, [clearCreateError]);
+  }, [clearCreateError, canCreateRoleAkses]);
 
   // Buka modal edit
   const handleOpenEdit = useCallback(
     (role: RoleAksesRecord) => {
+      if (!canUpdateRoleAkses) return;
       clearUpdateError();
       setSelectedRole(role);
       setUpdateOpen(true);
     },
-    [clearUpdateError],
+    [clearUpdateError, canUpdateRoleAkses],
   );
 
   // Buka detail
@@ -122,8 +127,8 @@ export default function RoleAksesPage() {
   // Kolom tabel
   const firstRowNumber = fromPage ?? 1;
   const columns = useMemo(
-    () => getRoleAksesColumns(handleDetail, handleOpenEdit, true),
-    [handleDetail, handleOpenEdit, firstRowNumber],
+    () => getRoleAksesColumns(handleDetail, handleOpenEdit, canUpdateRoleAkses),
+    [handleDetail, handleOpenEdit, firstRowNumber, canUpdateRoleAkses],
   );
 
   const table = useTable({
@@ -146,6 +151,7 @@ export default function RoleAksesPage() {
   const handleCreateRoleAkses = async (
     payload: CreateRoleAksesPayload,
   ) => {
+    if (!canCreateRoleAkses) return;
     try {
       await submitRoleAkses(payload);
 
@@ -177,6 +183,7 @@ export default function RoleAksesPage() {
     id: number,
     payload: UpdateRoleAksesPayload,
   ) => {
+    if (!canUpdateRoleAkses) return;
     try {
       await submitUpdateRoleAkses(id, payload);
 
@@ -228,7 +235,7 @@ export default function RoleAksesPage() {
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {createOpen ? (
+      {canCreateRoleAkses && createOpen ? (
         <CreateRoleAkses
           open={createOpen}
           onClose={handleCloseCreate}
@@ -236,7 +243,7 @@ export default function RoleAksesPage() {
           submitting={submittingCreate}
           submitError={createError}
         />
-      ) : updateOpen && selectedRole ? (
+      ) : canUpdateRoleAkses && updateOpen && selectedRole ? (
         <UpdateRoleAkses
           record={selectedRole}
           onClose={handleCloseEdit}
@@ -283,7 +290,7 @@ export default function RoleAksesPage() {
                 />
               </div>
 
-              <Button
+              {canCreateRoleAkses && <Button
                 type="button"
                 variant="primer"
                 onClick={handleOpenCreate}
@@ -291,7 +298,7 @@ export default function RoleAksesPage() {
               >
                 <FaPlus size={14} />
                 Tambah
-              </Button>
+              </Button>}
             </div>
           </div>
 
@@ -349,10 +356,10 @@ export default function RoleAksesPage() {
                   emptyDescription="Data role akses akan ditampilkan di sini."
                 />
               </div> {/* FLOATING BUTTON TAMBAH ROLE AKSES - MOBILE */}
-              <MobileFloatingActionButton
+              {canCreateRoleAkses && <MobileFloatingActionButton
                 ariaLabel="Tambah Role Akses"
                 onClick={handleOpenCreate}
-              />
+              />}
             </>
           )}
         </div>

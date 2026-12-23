@@ -131,8 +131,8 @@ export function getInvoiceColumns(): ColumnDef<
               : "muted";
 
         return (
-          <div className="flex lg:justify-center capitalize">
-            <Badge variant={variant}>{row.original.payment_status}</Badge>
+          <div className="flex lg:justify-center capitalize whitespace-nowrap">
+            <Badge variant={variant}>{row.original.payment_status == "partially_paid" ? "Dibayar Sebagian" : row.original.payment_status == "paid" ? "Lunas" : row.original.payment_status}</Badge>
           </div>
         );
       },

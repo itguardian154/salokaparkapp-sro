@@ -52,11 +52,11 @@ export function getReservasiColumns(
       header: "Group",
     },
     {
-      accessorKey: "kedatangan",
+      accessorKey: "arrival_date",
       header: "Kedatangan",
     },
     {
-      accessorKey: "ticket",
+      accessorKey: "total_ticket_count",
       header: "Tiket",
     },
     ...(isEligibleReservasi(departmentId, subDepartmentId)

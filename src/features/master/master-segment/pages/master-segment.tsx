@@ -59,6 +59,7 @@ export default function MasterSegmentPage({
   canEdit = true,
 }: MasterSegmentPageProps) {
   const canCreateSegment = hasPermission("segment.create");
+  const canUpdateSegment = canEdit && hasPermission("segment.update");
 
   const {
     segments,
@@ -133,6 +134,7 @@ export default function MasterSegmentPage({
 
   // AMBIL DATA TERBARU UNTUK EDIT
   const handleOpenEdit = useCallback(async (segment: Segment) => {
+    if (!canUpdateSegment) return;
     setSelectedEditSegment(null);
     setIsEditOpen(true);
     setLoadingEdit(true);
@@ -157,18 +159,19 @@ export default function MasterSegmentPage({
     } finally {
       setLoadingEdit(false);
     }
-  }, []);
+  }, [canUpdateSegment]);
 
   // COLUMNS
   const columns = useMemo(
-    () => getMasterSegmentColumns(handleOpenDetail, handleOpenEdit, canEdit),
-    [handleOpenDetail, handleOpenEdit, canEdit],
+    () => getMasterSegmentColumns(handleOpenDetail, handleOpenEdit, canUpdateSegment),
+    [handleOpenDetail, handleOpenEdit, canUpdateSegment],
   );
 
   // CREATE SEGMENT
   const handleCreateSegment = async (
     payload: CreateSegmentPayload,
   ): Promise<void> => {
+    if (!canCreateSegment) return;
     try {
       setSubmitting(true);
 
@@ -210,6 +213,7 @@ export default function MasterSegmentPage({
     id: number,
     payload: UpdateSegmentPayload,
   ): Promise<void> => {
+    if (!canUpdateSegment) return;
     try {
       setUpdating(true);
 
@@ -248,6 +252,7 @@ export default function MasterSegmentPage({
 
   // BUKA MODAL TAMBAH
   const handleOpenCreate = () => {
+    if (!canCreateSegment) return;
     setIsCreateOpen(true);
   };
 
@@ -415,7 +420,7 @@ export default function MasterSegmentPage({
 
       {/* CREATE SEGMENT */}
       <CreateMasterSegment
-        open={isCreateOpen}
+        open={canCreateSegment && isCreateOpen}
         onClose={handleCloseCreate}
         onSubmit={handleCreateSegment}
         submitting={submitting}
@@ -443,7 +448,7 @@ export default function MasterSegmentPage({
 
       {/* EDIT SEGMENT */}
       <UpdateMasterSegment
-        open={isEditOpen}
+        open={canUpdateSegment && isEditOpen}
         onClose={handleCloseEdit}
         segment={selectedEditSegment}
         submitting={updating || loadingEdit}

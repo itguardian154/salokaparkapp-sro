@@ -1,3 +1,5 @@
+import type { MealVoucherValue } from "@/features/reservasi/types/reservasi";
+
 export type ArrivalGroup = {
   id: number;
   customerName: string;
@@ -82,7 +84,7 @@ type ArrivalEventOrder = {
   total_price: number;
   shopping_voucher: number | null;
   voucher_tour_leader: number | null;
-  meal_voucher: number | null;
+  meal_voucher: MealVoucherValue;
   ticket_print_date: string | null;
   serving_time: string | null;
   serving_type: string | null;

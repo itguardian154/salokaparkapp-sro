@@ -26,6 +26,7 @@ import MobileFloatingActionButton from "@/components/mobile-floating-action-butt
 
 export default function MasterKategoriProdukPage() {
   const canCreateKategori = hasPermission("product-category.create");
+  const canUpdateKategori = hasPermission("product-category.update");
 
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
@@ -86,11 +87,12 @@ export default function MasterKategoriProdukPage() {
   const columns = useMemo(
     () =>
       getMasterKategoriProdukColumns((kategori) => {
+        if (!canUpdateKategori) return;
         setSelectedEditProdukId(kategori.id);
         clearEditProdukError();
         setIsEditMasterOpen(true);
-      }, true),
-    [],
+      }, canUpdateKategori),
+    [canUpdateKategori, clearEditProdukError],
   );
 
   const table = useTable({
@@ -108,6 +110,7 @@ export default function MasterKategoriProdukPage() {
   const handleCreateKategoriProduk = async (
     payload: CreateKategoriProdukPayload,
   ) => {
+    if (!canCreateKategori) return;
     try {
       await createKategoriProduk(payload);
       setIsCreateMasterOpen(false);
@@ -139,7 +142,7 @@ export default function MasterKategoriProdukPage() {
   const handleUpdateKategoriProduk = async (
     payload: UpdateKategoriProdukPayload,
   ) => {
-    if (selectedEditProdukId === null) return;
+    if (!canUpdateKategori || selectedEditProdukId === null) return;
 
     try {
       await editProduk(selectedEditProdukId, payload);
@@ -289,14 +292,14 @@ export default function MasterKategoriProdukPage() {
       )}
 
       <CreateMasterKategoriProduk
-        open={isCreateMasterOpen}
+        open={canCreateKategori && isCreateMasterOpen}
         onClose={handleCloseCreateProduk}
         onSubmit={handleCreateKategoriProduk}
         submitting={submittingProduk}
       />
 
       <EditMasterKategoriProduk
-        open={isEditMasterOpen}
+        open={canUpdateKategori && isEditMasterOpen}
         produk={editProdukDetail}
         loadingProduk={loadingEditProduk}
         produkError={loadEditProdukError}

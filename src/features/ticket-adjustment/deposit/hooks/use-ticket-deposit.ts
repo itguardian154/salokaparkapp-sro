@@ -1,4 +1,5 @@
 import type { Ticket } from "@/features/reservasi/tiket/types/tiket";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import axios from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createTicketDeposit, previewTicketDeposit } from "../service/deposit-service";
@@ -19,6 +20,7 @@ function getDepositError(error: unknown, fallback: string) {
 }
 
 export function useTicketDeposit(salesOrderId: number, tickets: Ticket[]) {
+  const canCreateDeposit = hasPermission("deposit.create");
   const [result, setResult] = useState<PreviewResult>();
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
@@ -36,7 +38,7 @@ export function useTicketDeposit(salesOrderId: number, tickets: Ticket[]) {
     barcodes.every(Boolean) && new Set(barcodes).size === barcodes.length;
 
   useEffect(() => {
-    if (!validSelection) return;
+    if (!canCreateDeposit || !validSelection) return;
 
     const controller = new AbortController();
     async function loadPreview() {
@@ -52,7 +54,7 @@ export function useTicketDeposit(salesOrderId: number, tickets: Ticket[]) {
 
     void loadPreview();
     return () => controller.abort();
-  }, [selection, validSelection]);
+  }, [selection, validSelection, canCreateDeposit]);
 
   const current = result?.selection === selection ? result : undefined;
   const preview = current && "preview" in current ? current.preview : undefined;
@@ -65,7 +67,7 @@ export function useTicketDeposit(salesOrderId: number, tickets: Ticket[]) {
     : preview?.eligible && preview.valid_count > 0 && !confirmationToken
       ? "Token konfirmasi deposit tidak tersedia."
       : undefined;
-  const canSubmit = Boolean(preview?.eligible && preview.valid_count > 0 && confirmationToken && !submitting);
+  const canSubmit = canCreateDeposit && Boolean(preview?.eligible && preview.valid_count > 0 && confirmationToken && !submitting);
 
   async function submitDeposit() {
     if (!canSubmit || !confirmationToken || submitLock.current) return false;
@@ -90,7 +92,7 @@ export function useTicketDeposit(salesOrderId: number, tickets: Ticket[]) {
     submitted,
     submitting,
     canSubmit,
-    loading: validSelection && !current,
+    loading: canCreateDeposit && validSelection && !current,
     error: validSelection ? error : `Pilih 1–${MAX_DEPOSIT_BARCODES} tiket dengan barcode yang berbeda.`,
     submitDeposit,
   };

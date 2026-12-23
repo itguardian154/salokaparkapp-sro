@@ -10,11 +10,11 @@ import {
     formatRupiah,
     formatTanggal,
 } from "@/lib/utils";
-import type { EventOrderLocation, EventOrderPackageRequest, EventOrderRefund, EventOrderServingAllocation } from "../../types/reservasi";
+import type { EventOrderLocation, EventOrderPackageRequest, EventOrderRefund, EventOrderServingAllocation, MealVoucherValue } from "../../types/reservasi";
 import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../../utils/reservasi";
 import { EventOrderDescription } from "./event-order-description";
 import { findIrPackageItem, formatIrServingTime, IR_DEPARTMENT_ID } from "../utils/ir-serving-locations";
-import { ShoppingVoucherList, type ShoppingVoucherView } from "./shopping-vouchers";
+import { MealVoucherList, ShoppingVoucherList, type ShoppingVoucherView } from "./shopping-vouchers";
 
 // Bentuk attachment dari response GET Detail Reservasi.
 type EventOrderApiAttachment = {
@@ -44,7 +44,7 @@ export type EventOrderDisplayData = EventOrderRefund & {
     location_id?: number | null;
     packageRequests?: EventOrderPackageRequest[];
     ticket_print_date: string | null;
-    meal_voucher: number | null;
+    meal_voucher: MealVoucherValue;
     voucher_tour_leader: number | null;
     shopping_voucher: ShoppingVoucherView[] | null;
     attachments?: (
@@ -383,15 +383,10 @@ const EventOrderContent = ({
                 {/* FINANCE */}
                 {isFinance && (
                     <div className="border-t border-slate-100 pt-4 dark:border-slate-700">
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <InfoItem
                                 label="Tanggal Cetak Tiket"
                                 value={formatTanggal(item.ticket_print_date)}
-                            />
-
-                            <InfoItem
-                                label="Kupon Makan"
-                                value={formatRupiah(item.meal_voucher, false)}
                             />
 
                             <InfoItem
@@ -399,6 +394,7 @@ const EventOrderContent = ({
                                 value={formatRupiah(item.voucher_tour_leader, false)}
                             />
                         </div>
+                        <MealVoucherList vouchers={item.meal_voucher} />
                         <ShoppingVoucherList vouchers={item.shopping_voucher} />
                         {isEventOrderRefundEnabled(item.is_refund) && (
                             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

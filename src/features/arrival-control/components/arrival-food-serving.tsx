@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import { FaUtensils } from "react-icons/fa6";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import type { ArrivalGroup, FoodServingPayload } from "../types/arrival-control";
 
 const cateringPresentation = new Map<
@@ -27,6 +28,7 @@ export default function ArrivalFoodServing({
   actionsDisabled,
   onConfirmServing,
 }: ArrivalFoodServingProps) {
+  const canConfirmServing = hasPermission("arrival-control.update");
   const cateringStyle = cateringPresentation.get(group.cateringStatus ?? "");
   const nextServingStatus = cateringStyle?.nextStatus;
 
@@ -49,7 +51,7 @@ export default function ArrivalFoodServing({
           </Badge>
         </div>
       </div>
-      {nextServingStatus && (
+      {canConfirmServing && nextServingStatus && (
         <Button
           type="button"
           variant={nextServingStatus === "Siap" ? "blue" : "primer"}

@@ -133,6 +133,7 @@ export default function MasterProdukPage() {
           navigate(`/master/produk/detail/${produk.id}`);
         },
         (produk) => {
+          if (!canUpdateProduk) return;
           setSearchDepartemen("");
           setKategoriSearch("");
           clearEditProdukError();
@@ -179,6 +180,7 @@ export default function MasterProdukPage() {
     payload: CreateProdukPayload,
     attachments: File[],
   ) => {
+    if (!canCreateProduk) return;
     try {
       await createProduk(payload, attachments);
       setIsCreateMasterOpen(false);
@@ -210,6 +212,7 @@ export default function MasterProdukPage() {
   };
 
   const handleOpenCreateProduk = () => {
+    if (!canCreateProduk) return;
     setSearchDepartemen("");
     setKategoriSearch("");
     setIsCreateMasterOpen(true);
@@ -219,7 +222,7 @@ export default function MasterProdukPage() {
     payload: UpdateProdukPayload,
     referenceFile: File | null,
   ) => {
-    if (selectedEditProdukId === null) return;
+    if (!canUpdateProduk || selectedEditProdukId === null) return;
 
     try {
       await editProduk(selectedEditProdukId, payload, referenceFile);
@@ -564,7 +567,7 @@ export default function MasterProdukPage() {
         onClose={() => navigate("/master/produk")}
       />
       <CreateMasterProduk
-        open={isCreateMasterOpen}
+        open={canCreateProduk && isCreateMasterOpen}
         onClose={handleCloseCreateProduk}
         onSubmit={handleCreateProduk}
         submitting={submittingProduk}
@@ -573,7 +576,7 @@ export default function MasterProdukPage() {
         departemenOptions={departemenOptions}
       />
       <EditMasterProduk
-        open={isEditMasterOpen}
+        open={canUpdateProduk && isEditMasterOpen}
         produk={editProdukDetail}
         loadingProduk={loadingEditProduk}
         produkError={loadEditProdukError}

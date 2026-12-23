@@ -18,8 +18,11 @@ import type { AkunBankRecord, CreateAkunBankPayload, UpdateAkunBankPayload } fro
 import { toast } from "@/components/ui/toast";
 import useCreateAkunBank from "../hooks/use-create-akun";
 import useEditAkunBank from "../hooks/use-edit-akun";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 export default function MasterAkunBankPage() {
+  const canCreateAkunBank = hasPermission("bank-account.create");
+  const canUpdateAkunBank = hasPermission("bank-account.update");
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
   const [isCreateMasterOpen, setIsCreateMasterOpen] = useState(false);
@@ -72,10 +75,11 @@ export default function MasterAkunBankPage() {
   const columns = useMemo(
     () =>
       getMasterAkunBankColumns((akun) => {
+        if (!canUpdateAkunBank) return;
         clearUpdateError();
         setEditingAkun(akun);
-      }, true),
-    [clearUpdateError],
+      }, canUpdateAkunBank),
+    [clearUpdateError, canUpdateAkunBank],
   );
 
   const table = useTable({
@@ -94,6 +98,7 @@ export default function MasterAkunBankPage() {
     const handleCreateAkunBank = async (
       payload: CreateAkunBankPayload,
     ) => {
+      if (!canCreateAkunBank) return;
       try {
         await createMasterAkunBank(payload);
         setIsCreateMasterOpen(false);
@@ -128,7 +133,7 @@ export default function MasterAkunBankPage() {
 
   // Handle Update Akun Bank
   const handleUpdateAkunBank = async (payload: UpdateAkunBankPayload) => {
-    if (!editingAkun) return;
+    if (!canUpdateAkunBank || !editingAkun) return;
 
     try {
       await updateAkunBank(editingAkun.id, payload);
@@ -203,7 +208,7 @@ export default function MasterAkunBankPage() {
                   </div>
                 </FilterBar>
               </div>
-              <div className="hidden gap-2 xl:flex">
+              {canCreateAkunBank && <div className="hidden gap-2 xl:flex">
                 <Button
                   variant="primer"
                   onClick={() => setIsCreateMasterOpen(true)}
@@ -211,7 +216,7 @@ export default function MasterAkunBankPage() {
                   <FaPlus className="text-[16px]" />
                   Tambah
                 </Button>
-              </div>
+              </div>}
             </div>
           </div>
 
@@ -259,20 +264,20 @@ export default function MasterAkunBankPage() {
       </section>
 
       {/* FLOATING BUTTON MOBILE */}
-      <MobileFloatingActionButton
+      {canCreateAkunBank && <MobileFloatingActionButton
         ariaLabel="Tambah Akun Bank"
         onClick={() => setIsCreateMasterOpen(true)}
-      />
+      />}
 
       {/* MOdal create akun bank */}
       <CreateMasterAkunBank
-        open={isCreateMasterOpen}
+        open={canCreateAkunBank && isCreateMasterOpen}
         onClose={handleCloseCreateAkunBank}
         onSubmit={handleCreateAkunBank}
         submitting={submittingAkunBank}
       />
 
-      {editingAkun && (
+      {canUpdateAkunBank && editingAkun && (
         <EditMasterAkunBank
           key={editingAkun.id}
           akun={editingAkun}

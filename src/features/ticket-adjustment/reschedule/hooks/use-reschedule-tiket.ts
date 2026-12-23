@@ -3,6 +3,7 @@ import axios from "axios";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import { toast } from "@/components/ui/toast";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import type { Ticket } from "@/features/reservasi/tiket/types/tiket";
 import { getTicketVisitDate } from "@/features/reservasi/tiket/utils/ticket-date";
 import { formatTanggal } from "@/lib/utils";
@@ -40,13 +41,14 @@ export interface UseRescheduleTiketOptions {
 }
 
 export function useRescheduleTiket({ salesOrderId, arrivalDate, tickets, onClose, onSuccess }: UseRescheduleTiketOptions) {
+  const canCreateReschedule = hasPermission("ticket-reschedule.create");
   const [datePlan, setDatePlan] = useState<Date>();
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
   const previewRows = useMemo(() => groupTickets(tickets), [tickets]);
   const minDate = parseDate(arrivalDate);
   const selectedDate = minDate && datePlan && datePlan >= minDate ? datePlan : undefined;
-  const canSubmit = !submitting && Boolean(selectedDate) && tickets.length > 0;
+  const canSubmit = canCreateReschedule && !submitting && Boolean(selectedDate) && tickets.length > 0;
 
   const close = () => {
     if (!submitLock.current) onClose();

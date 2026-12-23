@@ -33,6 +33,7 @@ import type {
   UpdateCustomerPayload,
 } from "../types/customer";
 import MobileFloatingActionButton from "@/components/mobile-floating-action-button";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 interface RegionOption {
   id: string;
@@ -70,6 +71,8 @@ function getUniqueRegions(
 }
 
 export default function CustomerPage() {
+  const canCreateCustomer = hasPermission("customer.create");
+  const canUpdateCustomer = hasPermission("customer.update");
   const {
     dataCustomer,
     loadingData,
@@ -199,11 +202,12 @@ export default function CustomerPage() {
 
   const handleOpenEdit = useCallback(
     (customer: CustomerRecord) => {
+      if (!canUpdateCustomer) return;
       clearUpdateError();
       setSelectedCustomer(customer);
       setUpdateOpen(true);
     },
-    [clearUpdateError],
+    [clearUpdateError, canUpdateCustomer],
   );
 
   // Callback membuka detail customer
@@ -219,8 +223,8 @@ export default function CustomerPage() {
   }, []);
 
   const columns = useMemo(
-    () => getCustomerColumns(handleDetail, handleOpenEdit, true),
-    [handleDetail, handleOpenEdit],
+    () => getCustomerColumns(handleDetail, handleOpenEdit, canUpdateCustomer),
+    [handleDetail, handleOpenEdit, canUpdateCustomer],
   );
 
   const table = useTable({
@@ -239,11 +243,13 @@ export default function CustomerPage() {
   });
 
   const handleOpenCreate = () => {
+    if (!canCreateCustomer) return;
     clearCreateError();
     setCreateOpen(true);
   };
 
   const handleCreateCustomer = async (payload: CreateCustomerPayload) => {
+    if (!canCreateCustomer) return;
     try {
       await submitCustomer(payload);
 
@@ -274,6 +280,7 @@ export default function CustomerPage() {
     id: number,
     payload: UpdateCustomerPayload,
   ) => {
+    if (!canUpdateCustomer) return;
     try {
       await submitUpdateCustomer(id, payload);
 
@@ -488,7 +495,7 @@ export default function CustomerPage() {
                 </FilterBar>
               </div>
 
-              <Button
+              {canCreateCustomer && <Button
                 type="button"
                 variant="primer"
                 onClick={handleOpenCreate}
@@ -496,7 +503,7 @@ export default function CustomerPage() {
               >
                 <FaPlus size={14} />
                 Tambah
-              </Button>
+              </Button>}
             </div>
           </div>
 
@@ -543,7 +550,7 @@ export default function CustomerPage() {
         </div>
 
         <CreateCustomer
-          open={createOpen}
+          open={canCreateCustomer && createOpen}
           onClose={handleCloseCreate}
           onSubmit={handleCreateCustomer}
           submitting={submittingCreate}
@@ -551,7 +558,7 @@ export default function CustomerPage() {
         />
 
         <UpdateCustomer
-          open={updateOpen}
+          open={canUpdateCustomer && updateOpen}
           onClose={handleCloseEdit}
           customer={selectedCustomer}
           onSubmit={handleUpdateCustomer}
@@ -569,10 +576,10 @@ export default function CustomerPage() {
       </section>
 
       {/* FLOATING BUTTON TAMBAH CUSTOMER - MOBILE */}
-      <MobileFloatingActionButton
+      {canCreateCustomer && <MobileFloatingActionButton
         ariaLabel="Tambah Customer"
         onClick={handleOpenCreate}
-      />
+      />}
     </>
   );
 }

@@ -31,6 +31,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 import DetailActionFooter, {
     type DetailAction,
@@ -135,6 +136,15 @@ const DetailReservasi = () => {
     const navigate = useNavigate();
     const { id } = useParams<{ id: string }>();
 
+    const canCreateReservasi = hasPermission("sales-order.create");
+    const canCreateTicket = hasPermission("sales-order-ticket.create");
+    const canPrintTicket = hasPermission("sales-order-ticket.print");
+    const canViewTicket = hasPermission("sales-order-ticket.view");
+    const canDownloadReservasi = hasPermission("sales-order.download");
+    const canCreateSettlement = hasPermission("payment.create_on_arrival");
+    const canViewAddTicket = hasPermission("sales-order-ticket-addtional.view");
+
+
     const {
         detail,
         setDetail,
@@ -157,7 +167,7 @@ const DetailReservasi = () => {
     const settlementRefreshController = useRef<AbortController | null>(null);
     useEffect(() => () => settlementRefreshController.current?.abort(), [id]);
     const {
-        canSubmit,
+       
         canApprove,
         canAccept,
         canBackToDraft,
@@ -167,7 +177,7 @@ const DetailReservasi = () => {
         salesOrderId,
         salesOrderNumber: detail?.sales_order_number,
         status: detail?.status,
-        allowBackToDraft: departmentId === "DP013" || departmentId === "DP008",
+        allowBackToDraft: hasPermission("sales-order.back-to-draft") && (departmentId === "DP013" || departmentId === "DP008"),
         onSuccess: refreshDetail,
     });
 
@@ -326,7 +336,7 @@ const DetailReservasi = () => {
     // ==============================
 
     const handlePrintTicket = () => {
-        if (!showPrintTicket) return;
+        if (!canPrintTicket || !showPrintTicket) return;
         setOpenPrintTicket(true);
     };
 
@@ -351,7 +361,7 @@ const DetailReservasi = () => {
         });
     }
 
-    if (canSubmit) {
+    if (canCreateReservasi) {
         actions.push({
             id: "submit",
             label: processingApproval === "submit" ? "Memproses..." : "Submit",
@@ -377,7 +387,7 @@ const DetailReservasi = () => {
         });
     }
 
-    actions.push({
+    if (canDownloadReservasi) actions.push({
         id: "download",
         label: downloadingPdf ? "Mengunduh..." : "Download",
         icon: <FaDownload size={15} />,
@@ -466,16 +476,22 @@ const DetailReservasi = () => {
     const arrivalTypeBadge = arrivalTypeBadges.get(arrivalTypeKey);
     const statusLabel = detail.status_label?.trim() || detail.status?.trim();
     const hasArrivalInfo = Boolean(hasValue(detail.arrival_date) || arrivalType || hasValue(detail.arrival_time) || statusLabel);
-    const canAddTickets = Number(detail.id) === Number(id) && detail.status?.trim().toLowerCase() === "done";
+    const canAddTickets = canViewAddTicket && Number(detail.id) === Number(id) && detail.status?.trim().toLowerCase() === "done";
+    const showTabs = canViewTicket || canAddTickets;
     const reservationId = Number(detail.id);
     const settlementInvoiceId = Number(detail.invoice?.id ?? detail.invoice_id);
-    const canSettleInvoice = eligibleReservasi && reservationId === Number(id) &&
+    const canSettleInvoice = canCreateSettlement && eligibleReservasi && reservationId === Number(id) &&
         Number.isSafeInteger(settlementInvoiceId) && settlementInvoiceId > 0 && Number.isFinite(remainingAmount);
     const paymentRefresh = settlementRefresh?.reservationId === reservationId ? settlementRefresh : null;
 
     if (!canAddTickets && additionTabVisited) {
         setAdditionTabVisited(false);
-        if (activeTab === "add-tiket") setActiveTab("reservasi");
+    }
+    if (!canViewTicket && ticketTabVisited) {
+        setTicketTabVisited(false);
+    }
+    if ((activeTab === "tiket" && !canViewTicket) || (activeTab === "add-tiket" && !canAddTickets)) {
+        setActiveTab("reservasi");
     }
 
     return (
@@ -484,6 +500,7 @@ const DetailReservasi = () => {
                 value={activeTab}
                 onValueChange={(value) => {
                     if (value !== "reservasi" && value !== "tiket" && value !== "add-tiket") return;
+                    if (value === "tiket" && !canViewTicket) return;
                     if (value === "add-tiket" && !canAddTickets) return;
                     setActiveTab(value);
                     if (value === "tiket") setTicketTabVisited(true);
@@ -500,27 +517,31 @@ const DetailReservasi = () => {
                     onClose={() => navigate("/reservation")}
                     footer={<DetailActionFooter actions={actions} floatingOnShortScreen={activeTab === "tiket"} />}
                     scrollContent={activeTab !== "tiket"}
-                    headerNavigation={
+                    headerNavigation={(showTabs || downloadHiddenInMobileFooter) && (
                         <>
-                            <Tabs.List
-                                aria-label="Detail Reservasi"
-                                className={`mb-2 grid w-full gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1 sm:flex sm:w-fit dark:border-slate-700 dark:bg-slate-800 ${canAddTickets ? "grid-cols-[1fr_1fr_1.45fr]" : "grid-cols-2"}`}
-                            >
-                                <Tabs.Tab value="reservasi" className={detailTabClassName}>
-                                    <ClipboardList size={20} className="shrink-0" aria-hidden="true" />
-                                    Reservasi
-                                </Tabs.Tab>
-                                <Tabs.Tab value="tiket" className={detailTabClassName}>
-                                    <Ticket size={20} className="shrink-0" aria-hidden="true" />
-                                    Daftar Tiket
-                                </Tabs.Tab>
-                                {canAddTickets && (
-                                    <Tabs.Tab value="add-tiket" className={detailTabClassName}>
-                                        <TicketPlus size={20} className="shrink-0" aria-hidden="true" />
-                                        Tambah Tiket
+                            {showTabs && (
+                                <Tabs.List
+                                    aria-label="Detail Reservasi"
+                                    className={`mb-2 grid w-full gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1 sm:flex sm:w-fit dark:border-slate-700 dark:bg-slate-800 ${canViewTicket && canAddTickets ? "grid-cols-[1fr_1fr_1.45fr]" : "grid-cols-2"}`}
+                                >
+                                    <Tabs.Tab value="reservasi" className={detailTabClassName}>
+                                        <ClipboardList size={20} className="shrink-0" aria-hidden="true" />
+                                        Reservasi
                                     </Tabs.Tab>
-                                )}
-                            </Tabs.List>
+                                    {canViewTicket && (
+                                        <Tabs.Tab value="tiket" className={detailTabClassName}>
+                                            <Ticket size={20} className="shrink-0" aria-hidden="true" />
+                                            Daftar Tiket
+                                        </Tabs.Tab>
+                                    )}
+                                    {canAddTickets && (
+                                        <Tabs.Tab value="add-tiket" className={detailTabClassName}>
+                                            <TicketPlus size={20} className="shrink-0" aria-hidden="true" />
+                                            Tambah Tiket
+                                        </Tabs.Tab>
+                                    )}
+                                </Tabs.List>
+                            )}
                             {downloadHiddenInMobileFooter && (
                                 <div className={`mb-2 flex justify-end md:hidden ${activeTab === "tiket" ? "md:[@media(max-height:30rem)]:flex" : ""}`}>
                                     <Button variant="blue" size="sm" disabled={downloadDisabled} onClick={() => void handleDownloadPdf()}>
@@ -530,16 +551,22 @@ const DetailReservasi = () => {
                                 </div>
                             )}
                         </>
-                    }
+                    )}
                 >
-                    <Tabs.Panel value="reservasi" className="space-y-6">
+                    <Tabs.Panel
+                        value="reservasi"
+                        role={showTabs ? "tabpanel" : "region"}
+                        aria-label={showTabs ? undefined : "Detail Reservasi"}
+                        tabIndex={showTabs ? 0 : -1}
+                        className="space-y-6"
+                    >
                         {/* INFORMASI RESERVASI */}
 
                         <DetailSection
                             icon={CalendarDays}
                             title="Informasi Reservasi"
                             variant="blue"
-                            action={
+                            action={(
                                 <Button
                                     onClick={() => setOpenActivity(true)}
                                     variant="amberBorder"
@@ -549,7 +576,7 @@ const DetailReservasi = () => {
                                     <MdWorkHistory size={16} />
                                     Log Aktivitas
                                 </Button>
-                            }
+                            )}
                         >
                             <ReservasiInvoiceInfo
                                 invoice={{ ...detail, invoice_date: detail.invoice?.invoice_date || detail.invoice_date }}
@@ -694,52 +721,54 @@ const DetailReservasi = () => {
                         </DetailSection>
                     </Tabs.Panel>
 
-                    <Tabs.Panel value="tiket" keepMounted className="h-full min-h-0">
-                        {ticketTabVisited && (
-                            <DaftarTiket
-                                key={`${detail.id}-${ticketListVersion}`}
-                                salesOrderId={Number(detail.id)}
-                                salesOrderNumber={detail.sales_order_number}
-                                arrivalDate={detail.arrival_date}
-                                ticketCreatedCount={ticketCreatedCount}
-                                remainingCreateCount={remainingCreateCount}
-                                ticketPrintedCount={ticketPrintedCount}
-                                onSuccess={refreshTickets}
-                                renderActions={(disabled) =>
-                                    <>
-                                        {showCreateTicket && (
-                                            <Button
-                                                type="button"
-                                                variant="success"
-                                                size="lg"
-                                                className="gap-2"
-                                                disabled={disabled}
-                                                onClick={() => setOpenCreateTicket(true)}
-                                            >
-                                                <Ticket size={16} />
-                                                Buat Tiket
-                                            </Button>
-                                        )}
-                                        {showPrintTicket && (
-                                            <Button
-                                                type="button"
-                                                size="lg"
-                                                className="gap-2 max-sm:size-10 max-sm:px-0"
-                                                aria-label="Cetak Tiket"
-                                                title="Cetak Tiket"
-                                                disabled={disabled}
-                                                variant={"blue"}
-                                                onClick={handlePrintTicket}
-                                            >
-                                                <Printer size={16} aria-hidden="true" />
-                                                <span className="hidden sm:inline">Cetak Tiket</span>
-                                            </Button>
-                                        )}
-                                    </>
-                                }
-                            />
-                        )}
-                    </Tabs.Panel>
+                    {canViewTicket && (
+                        <Tabs.Panel value="tiket" keepMounted className="h-full min-h-0">
+                            {ticketTabVisited && (
+                                <DaftarTiket
+                                    key={`${detail.id}-${ticketListVersion}`}
+                                    salesOrderId={Number(detail.id)}
+                                    salesOrderNumber={detail.sales_order_number}
+                                    arrivalDate={detail.arrival_date}
+                                    ticketCreatedCount={ticketCreatedCount}
+                                    remainingCreateCount={remainingCreateCount}
+                                    ticketPrintedCount={ticketPrintedCount}
+                                    onSuccess={refreshTickets}
+                                    renderActions={(disabled) =>
+                                        <>
+                                            {canCreateTicket && showCreateTicket && (
+                                                <Button
+                                                    type="button"
+                                                    variant="success"
+                                                    size="lg"
+                                                    className="gap-2"
+                                                    disabled={disabled}
+                                                    onClick={() => setOpenCreateTicket(true)}
+                                                >
+                                                    <Ticket size={16} />
+                                                    Buat Tiket
+                                                </Button>
+                                            )}
+                                            {canPrintTicket && showPrintTicket && (
+                                                <Button
+                                                    type="button"
+                                                    size="lg"
+                                                    className="gap-2 max-sm:size-10 max-sm:px-0"
+                                                    aria-label="Cetak Tiket"
+                                                    title="Cetak Tiket"
+                                                    disabled={disabled}
+                                                    variant={"blue"}
+                                                    onClick={handlePrintTicket}
+                                                >
+                                                    <Printer size={16} aria-hidden="true" />
+                                                    <span className="hidden sm:inline">Cetak Tiket</span>
+                                                </Button>
+                                            )}
+                                        </>
+                                    }
+                                />
+                            )}
+                        </Tabs.Panel>
+                    )}
 
                     {canAddTickets && (
                         <Tabs.Panel value="add-tiket" keepMounted>
@@ -795,7 +824,6 @@ const DetailReservasi = () => {
             )}
 
             {/* ACTIVITY SHEET */}
-
             <ActivitySheet
                 open={openActivity}
                 onOpenChange={setOpenActivity}
@@ -804,7 +832,7 @@ const DetailReservasi = () => {
 
             {/* MODAL BUAT TIKET */}
 
-            {openCreateTicket && (
+            {canCreateTicket && openCreateTicket && (
                 <CreateTicketModal
                     onClose={() => setOpenCreateTicket(false)}
                     salesOrderId={Number(detail.id)}
@@ -817,7 +845,7 @@ const DetailReservasi = () => {
 
             {/* MODAL CETAK TIKET */}
 
-            <CetakTiketModal
+            {canPrintTicket && <CetakTiketModal
                 open={openPrintTicket}
                 onClose={() => setOpenPrintTicket(false)}
                 salesOrderId={Number(detail.id)}
@@ -825,7 +853,7 @@ const DetailReservasi = () => {
                 ticket_printed_count={ticketPrintedCount}
                 items={detail.items ?? []}
                 onSuccess={refreshTickets}
-            />
+            />}
 
         </>
     );

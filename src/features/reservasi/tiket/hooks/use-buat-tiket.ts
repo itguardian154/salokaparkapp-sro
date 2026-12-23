@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import { createTickets } from "../service/tiket-service";
+import { getTicketErrorMessage, getTicketResponseErrorMessage } from "../utils/ticket-error";
 
 export interface UseBuatTiketOptions {
   salesOrderId: number;
@@ -10,6 +12,7 @@ export interface UseBuatTiketOptions {
 }
 
 export function useBuatTiket({ salesOrderId, remainingTickets, onClose, onSuccess }: UseBuatTiketOptions) {
+  const canCreateTicket = hasPermission("sales-order-ticket.create");
   const [quantity, setQuantity] = useState(String(remainingTickets));
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -21,7 +24,7 @@ export function useBuatTiket({ salesOrderId, remainingTickets, onClose, onSucces
   };
 
   const handleSubmit = () => {
-    if (submitLock.current) return;
+    if (!canCreateTicket || submitLock.current) return;
     if (!Number.isInteger(parsedQuantity) || parsedQuantity <= 0) {
       toast.add({ title: "Jumlah tiket harus berupa angka bulat lebih dari 0.", type: "warning" });
       return;
@@ -38,7 +41,7 @@ export function useBuatTiket({ salesOrderId, remainingTickets, onClose, onSucces
   };
 
   const handleConfirmCreate = async () => {
-    if (submitLock.current || !showConfirmation) return;
+    if (!canCreateTicket || submitLock.current || !showConfirmation) return;
 
     submitLock.current = true;
     setLoading(true);
@@ -46,13 +49,13 @@ export function useBuatTiket({ salesOrderId, remainingTickets, onClose, onSucces
       try {
         const response = await createTickets(salesOrderId, { quantity: parsedQuantity });
         if (!response?.data?.sales_order_id) {
-          throw new Error(response?.message || "Pembuatan tiket belum terkonfirmasi.");
+          throw new Error(getTicketResponseErrorMessage(response, "Pembuatan tiket belum terkonfirmasi."));
         }
       } catch (error) {
         setShowConfirmation(false);
         toast.add({
           title: "Gagal membuat tiket",
-          description: error instanceof Error ? error.message : undefined,
+          description: getTicketErrorMessage(error, "Pembuatan tiket belum berhasil."),
           type: "error",
         });
         return;
@@ -77,6 +80,7 @@ export function useBuatTiket({ salesOrderId, remainingTickets, onClose, onSucces
   };
 
   return {
+    canCreateTicket,
     quantity,
     setQuantity,
     parsedQuantity,

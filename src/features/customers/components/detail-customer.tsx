@@ -218,7 +218,7 @@ const DetailCustomer = ({
           icon={Building2}
           title="Informasi Customer"
           variant="blue"
-          action={
+          action={(
             <Button
               onClick={() => setOpenActivity(true)}
               variant="amberBorder"
@@ -228,7 +228,7 @@ const DetailCustomer = ({
               <MdWorkHistory size={16} />
               Log Aktivitas
             </Button>
-          }
+          )}
         >
           <div className="p-5">
             {loading ? (

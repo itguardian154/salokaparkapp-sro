@@ -33,12 +33,11 @@ import useOptionAgent from "@/features/master/master-agen/hooks/use-option-agen"
 import type { OptionAgent } from "@/features/master/master-agen/types/master-agen";
 
 import { toLocalDateString } from "@/features/invoice/utils/invoice-form-utils";
-import { getAuthSession } from "@/features/auth/utils/auth-storage";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 
 export default function ReservasiPage() {
 
-  const permissions = getAuthSession()?.permissions ?? [];
-  const canCreateReservasi = permissions.includes("sales-order.create");
+  const canCreateReservasi = hasPermission("sales-order.create");
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
 

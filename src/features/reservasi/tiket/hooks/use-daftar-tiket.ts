@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "@/components/ui/toast";
+import { hasPermission } from "@/features/auth/utils/auth-storage";
 import { MAX_DEPOSIT_BARCODES } from "@/features/ticket-adjustment/deposit/types/deposit";
 import { getUnusedSalesOrderTickets, isPrintedAndUnused, resetPrintedStatus } from "../service/tiket-service";
 import type { Ticket as TicketData, TicketStatusSummary } from "../types/tiket";
@@ -209,7 +210,7 @@ export function useDaftarTiket({ salesOrderId, salesOrderNumber, ticketCreatedCo
     };
 
     const handleReset = async () => {
-        if (selection?.action !== "reprint" || !confirmationOpen || !canContinue || submitLock.current) return;
+        if (!hasPermission("sales-order-ticket.reset-printed-status") || selection?.action !== "reprint" || !confirmationOpen || !canContinue || submitLock.current) return;
 
         submitLock.current = true;
         setSubmitting(true);
