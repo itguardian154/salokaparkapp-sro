@@ -1,7 +1,7 @@
 import AppModal from "@/components/base-modal";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
-import RingkasanTiketTerpilih from "@/features/reservasi/tiket/components/ringkasan-tiket-terpilih";
+// import RingkasanTiketTerpilih from "@/features/reservasi/tiket/components/ringkasan-tiket-terpilih";
 import type { Ticket } from "@/features/reservasi/tiket/types/tiket";
 import { Loader2, Wallet } from "lucide-react";
 import { useErrorToast } from "../../hooks/use-error-toast";
