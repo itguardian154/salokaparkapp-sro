@@ -1,3 +1,4 @@
+
 import AppModal from "@/components/base-modal";
 import DateRangePicker from "@/components/date-range-picker";
 import { Button } from "@/components/ui/button";
@@ -25,11 +26,8 @@ import {
   Trash2,
   CalendarX,
   TicketCheck,
-  // Wallet,
-  // Receipt,
   StickyNote,
   CheckCircle2,
-  // AlertCircle,
   CalendarDays,
 } from "lucide-react";
 import {
@@ -228,11 +226,11 @@ export default function DepositAdjustmentModal({
     ? calculateAdjustmentAmount(rows)
     : isTicketPurchase
       ? calculateAdjustmentAmount([
-          {
-            unitAmount: ticketPrice,
-            quantity: ticketQuantity,
-          },
-        ])
+        {
+          unitAmount: ticketPrice,
+          quantity: ticketQuantity,
+        },
+      ])
       : balance;
 
   const validDetails =
@@ -251,9 +249,9 @@ export default function DepositAdjustmentModal({
   const validSelection = isVoucher
     ? validDetails && Number.isSafeInteger(voucherCount)
     : !isTicketPurchase ||
-      (Boolean(ticketProduct) &&
-        Number.isSafeInteger(ticketCount) &&
-        ticketCount > 0);
+    (Boolean(ticketProduct) &&
+      Number.isSafeInteger(ticketCount) &&
+      ticketCount > 0);
 
   const canSubmit =
     !submitting &&
@@ -392,25 +390,15 @@ export default function DepositAdjustmentModal({
         onSubmit={(event) => void handleSubmit(event)}
         className="space-y-4"
       >
-        <dl className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
-          <div>
-            <dt className="text-xs text-muted-foreground">
-              Nomor Deposit
-            </dt>
-            <dd className="text-sm font-semibold">
-              {deposit.deposit_number}
-            </dd>
-          </div>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
+          <p className="text-xs text-muted-foreground">
+            Saldo Deposit
+          </p>
 
-          <div>
-            <dt className="text-xs text-muted-foreground">
-              Saldo Deposit
-            </dt>
-            <dd className="text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
-              {formatRupiah(deposit.balance)}
-            </dd>
-          </div>
-        </dl>
+          <p className="mt-1 text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+            {formatRupiah(deposit.balance)}
+          </p>
+        </div>
 
         <fieldset
           disabled={submitting}
@@ -440,45 +428,37 @@ export default function DepositAdjustmentModal({
                     }}
                     aria-pressed={selected}
                     className={`
-                      group flex min-h-32 flex-col items-start
+                      group flex min-h-20 items-center gap-3
                       rounded-xl border p-3 text-left transition-all
                       hover:border-emerald-500 hover:bg-emerald-50/50
                       dark:hover:bg-emerald-950/20
                       disabled:cursor-not-allowed disabled:opacity-60
-                      ${
-                        selected
-                          ? "border-emerald-600 bg-emerald-50 shadow-sm ring-1 ring-emerald-600 dark:bg-emerald-950/30"
-                          : "border-border bg-background"
+                      ${selected
+                        ? "border-emerald-600 bg-emerald-50 shadow-sm ring-1 ring-emerald-600 dark:bg-emerald-950/30"
+                        : "border-border bg-background"
                       }
                     `}
                   >
-                    <div className="mb-3 flex w-full items-center justify-between">
-                      <div
-                        className={`
-                          flex size-10 items-center justify-center
-                          rounded-lg transition-colors
-                          ${
-                            selected
-                              ? "bg-emerald-600 text-white"
-                              : "bg-muted text-muted-foreground group-hover:bg-emerald-100 group-hover:text-emerald-700"
-                          }
-                        `}
-                      >
-                        <Icon className="size-5" />
-                      </div>
-
-                      {selected && (
-                        <CheckCircle2 className="size-5 text-emerald-600" />
-                      )}
+                    <div
+                      className={`
+                        flex size-10 shrink-0 items-center justify-center
+                        rounded-lg transition-colors
+                        ${selected
+                          ? "bg-emerald-600 text-white"
+                          : "bg-muted text-muted-foreground group-hover:bg-emerald-100 group-hover:text-emerald-700"
+                        }
+                      `}
+                    >
+                      <Icon className="size-5" />
                     </div>
 
-                    <span className="text-sm font-semibold leading-tight">
+                    <span className="min-w-0 flex-1 text-sm font-semibold leading-tight">
                       {depositAdjustmentTypeLabels[type]}
                     </span>
 
-                    <span className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      {config.description}
-                    </span>
+                    {selected && (
+                      <CheckCircle2 className="size-5 shrink-0 text-emerald-600" />
+                    )}
                   </button>
                 );
               })}
@@ -532,95 +512,102 @@ export default function DepositAdjustmentModal({
               </Button>
             </div>
 
-            {rows.map((row) => (
-              <div
-                key={row.id}
-                className="space-y-3 rounded-xl border bg-background p-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold">
-                    {depositVoucherTypeLabels.FOOD}
-                  </span>
+            <div className="space-y-3">
+              {rows.map((row, index) => (
+                <div
+                  key={row.id}
+                  className="space-y-3 rounded-xl border bg-background p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold">
+                      {depositVoucherTypeLabels.FOOD} {index + 1}
+                    </span>
 
-                  {rows.length > 1 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="Hapus rincian voucher"
-                      className="text-destructive"
-                      onClick={() =>
-                        setRows((current) =>
-                          current.filter(
-                            (item) => item.id !== row.id,
-                          ),
-                        )
-                      }
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </Button>
-                  )}
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel htmlFor={`${formId}-unit-${row.id}`}>
-                      Nominal Satuan
-                      <RequiredMark />
-                    </FieldLabel>
-
-                    <Input
-                      id={`${formId}-unit-${row.id}`}
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="Rp 0"
-                      required
-                      value={formatRupiahInput(row.unitAmount)}
-                      onChange={(event) => {
-                        const unitAmount = parseRupiahInput(
-                          event.currentTarget.value,
-                        );
-
-                        if (unitAmount !== null) {
-                          updateRow(row.id, { unitAmount });
+                    {rows.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Hapus rincian voucher"
+                        className="text-destructive"
+                        onClick={() =>
+                          setRows((current) =>
+                            current.filter(
+                              (item) => item.id !== row.id,
+                            ),
+                          )
                         }
-                      }}
-                    />
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor={`${formId}-quantity-${row.id}`}>
-                      Jumlah Voucher
-                      <RequiredMark />
-                    </FieldLabel>
-
-                    <Input
-                      id={`${formId}-quantity-${row.id}`}
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      step={1}
-                      required
-                      value={row.quantity}
-                      onChange={(event) =>
-                        updateRow(row.id, {
-                          quantity: event.currentTarget.value,
-                        })
-                      }
-                    />
-                  </Field>
-                </div>
-
-                <p className="text-right text-xs text-muted-foreground">
-                  Subtotal{" "}
-                  <span className="font-semibold text-foreground">
-                    {formatRupiah(
-                      calculateAdjustmentAmount([row]),
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
                     )}
-                  </span>
-                </p>
-              </div>
-            ))}
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor={`${formId}-unit-${row.id}`}>
+                        Nominal Satuan
+                        <RequiredMark />
+                      </FieldLabel>
+
+                      <Input
+                        id={`${formId}-unit-${row.id}`}
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="Rp 0"
+                        required
+                        value={formatRupiahInput(row.unitAmount)}
+                        onChange={(event) => {
+                          const unitAmount = parseRupiahInput(
+                            event.currentTarget.value,
+                          );
+
+                          if (unitAmount !== null) {
+                            updateRow(row.id, { unitAmount });
+                          }
+                        }}
+                      />
+                    </Field>
+
+                    <Field>
+                      <FieldLabel
+                        htmlFor={`${formId}-quantity-${row.id}`}
+                      >
+                        Jumlah Voucher
+                        <RequiredMark />
+                      </FieldLabel>
+
+                      <Input
+                        id={`${formId}-quantity-${row.id}`}
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        step={1}
+                        required
+                        placeholder="Masukkan jumlah"
+                        value={row.quantity}
+                        onChange={(event) =>
+                          updateRow(row.id, {
+                            quantity: event.currentTarget.value,
+                          })
+                        }
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="flex justify-end border-t pt-2">
+                    <p className="text-xs text-muted-foreground">
+                      Subtotal{" "}
+                      <span className="font-semibold text-foreground">
+                        {formatRupiah(
+                          calculateAdjustmentAmount([row]),
+                        )}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </fieldset>
 
           {isTicketPurchase && (

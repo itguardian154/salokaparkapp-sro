@@ -53,7 +53,6 @@ export default function DepositTiketModal({ salesOrderId, tickets, onClose, onSu
       }
     >
       <div className="space-y-4">
-        <RingkasanTiketTerpilih tickets={tickets} />
         {loading && (
           <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
