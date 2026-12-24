@@ -1,5 +1,5 @@
 import { useIrOrderItems } from "../event-order/hooks/use-ir-order-items";
-import { IR_DEPARTMENT_ID, isIrMerchandiseOrder } from "../event-order/utils/ir-serving-locations";
+import { IR_DEPARTMENT_ID, isSavedIrMerchandiseOrder } from "../event-order/utils/ir-serving-locations";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ComponentProps } from "react";
@@ -66,6 +66,7 @@ import type {
     ReservasiItem,
     ReservasiDetailEO,
     ReservasiActivity,
+    UpdateEventOrderServingLocationPayload,
 } from "../types/reservasi";
 
 import CreateEventOrderModal from "../event-order/components/create-event-order";
@@ -202,7 +203,7 @@ const DetailReservasi = () => {
     } = useReservasiTiket({ id, detail, setDetail, refreshDetail });
 
     // Modal Event Order
-    const [editingEventOrderId, setEditingEventOrderId] = useState<number | null>(null);
+    const [editingIrOrders, setEditingIrOrders] = useState<ReservasiDetailEO[]>([]);
 
     // ==============================
     // DEPARTEMEN
@@ -256,43 +257,52 @@ const DetailReservasi = () => {
 
     const irOrders = eventOrders.filter((item) => item.department_id === IR_DEPARTMENT_ID);
     const firstIrOrder = irOrders[0];
-    const irItems = useIrOrderItems(detail?.items, eventOrders);
+    const irItems = useIrOrderItems(detail?.items, eventOrders, isSavedIrMerchandiseOrder);
     const canEditEventOrder = (eventOrder: ReservasiDetailEO) =>
         departmentId === IR_DEPARTMENT_ID && eventOrder.department_id === IR_DEPARTMENT_ID &&
-        !isIrMerchandiseOrder(eventOrder) && !eventOrder.serving_locations?.length;
-    const editIrOrder = irOrders.find(canEditEventOrder);
-
-    const editingEventOrder = eventOrders.find((eventOrder) => eventOrder.id === editingEventOrderId);
+        !isSavedIrMerchandiseOrder(eventOrder);
+    const editableIrOrders = irOrders.filter(canEditEventOrder);
+    const [editingEventOrder] = editingIrOrders;
 
     const handleSubmitServingLocation = async (
-        locationId: number | null,
-        locationDetail: string | null,
+        changes: { id: number; payload: UpdateEventOrderServingLocationPayload }[],
     ) => {
-        if (!editingEventOrder || !canEditEventOrder(editingEventOrder)) {
-            throw new Error("Hanya departemen IR yang dapat mengubah lokasi penyajian Event Order IR.");
-        }
-
-        const updated = await updateEventOrderServingLocation(editingEventOrder.id, {
-            location_id: locationId,
-            location_detail: locationDetail,
+        const updates = changes.map(({ id, payload }) => {
+            const order = eventOrders.find((item) => item.id === id);
+            if (!order || !canEditEventOrder(order)) {
+                throw new Error("Hanya departemen IR yang dapat mengubah lokasi penyajian Event Order IR.");
+            }
+            return { order, payload };
         });
 
-        setDetail((current) => {
-            if (!current || current.id !== detail?.id) return current;
+        for (const { order, payload } of updates) {
+            const savedLocations = order.serving_locations?.length ? order.serving_locations : [{
+                location_id: order.location_id ?? order.location?.id ?? null,
+                location_detail: order.location_detail,
+            }];
+            const requestedLocations = "serving_locations" in payload ? payload.serving_locations : [payload];
+            if (requestedLocations.length === savedLocations.length && requestedLocations.every((location, index) =>
+                location.location_id === savedLocations[index].location_id &&
+                (location.location_detail ?? "") === (savedLocations[index].location_detail?.trim() ?? "")
+            )) continue;
 
-            return {
+            const updated = await updateEventOrderServingLocation(order.id, payload);
+            const locationChanges = updated.serving_locations?.length
+                ? { serving_locations: updated.serving_locations }
+                : {
+                    location_id: updated.location_id ?? null,
+                    location_detail: updated.location_detail ?? null,
+                    location: updated.location,
+                    serving_location: updated.location?.name ?? null,
+                };
+
+            setDetail((current) => current?.id === detail?.id && current ? {
                 ...current,
                 event_orders: current.event_orders.map((eventOrder) =>
-                    eventOrder.id === editingEventOrder.id ? {
-                        ...eventOrder,
-                        location_id: updated.location_id,
-                        location_detail: updated.location_detail,
-                        location: updated.location,
-                        serving_location: updated.location?.name ?? null,
-                    } : eventOrder,
+                    eventOrder.id === order.id ? { ...eventOrder, ...locationChanges } : eventOrder,
                 ),
-            };
-        });
+            } : current);
+        }
     };
 
     // ==============================
@@ -381,7 +391,7 @@ const DetailReservasi = () => {
         });
     }
 
-    if (canAccept) {
+    if (isReservationTab && canAccept) {
         actions.push({
             id: "accept",
             label: processingApproval === "accept" ? "Memproses..." : "Accept",
@@ -405,7 +415,7 @@ const DetailReservasi = () => {
         onClick: handleDownloadPdf,
     });
 
-    if (canApprove) {
+    if (isReservationTab && canApprove) {
         // The mobile footer shows the first four actions, from left to right.
         actions.splice(
             2,
@@ -522,7 +532,7 @@ const DetailReservasi = () => {
                         "Informasi detail reservasi"
                     }
                     onClose={() => navigate("/reservation")}
-                    footer={actions.length > 0 && <DetailActionFooter actions={actions} floatingOnShortScreen={activeTab === "tiket"} />}
+                    footer={actions.length > 0 && <DetailActionFooter actions={actions} />}
                     scrollContent={activeTab !== "tiket"}
                     headerNavigation={(showTabs || downloadHiddenInMobileFooter) && (
                         <>
@@ -721,7 +731,10 @@ const DetailReservasi = () => {
                                         item={item}
                                         irItems={irItems}
                                         irOrders={item === firstIrOrder ? irOrders : undefined}
-                                        onEdit={item === firstIrOrder && editIrOrder ? () => setEditingEventOrderId(editIrOrder.id) : undefined}
+                                        isMerchandise={isSavedIrMerchandiseOrder}
+                                        onEdit={item === firstIrOrder && editableIrOrders.length
+                                            ? () => setEditingIrOrders(editableIrOrders)
+                                            : undefined}
                                     />
                                 ))}
                             </div>
@@ -809,13 +822,15 @@ const DetailReservasi = () => {
                 />
             )}
 
-            {editingEventOrder && canEditEventOrder(editingEventOrder) && (
+            {editingEventOrder && Number(editingEventOrder.sales_order_id) === reservationId && canEditEventOrder(editingEventOrder) && (
                 <CreateEventOrderModal
                     open
                     mode="serving-location"
                     key={editingEventOrder.id}
                     initialData={editingEventOrder}
-                    onClose={() => setEditingEventOrderId(null)}
+                    irOrders={editingIrOrders}
+                    irItems={irItems}
+                    onClose={() => setEditingIrOrders([])}
                     onSubmit={handleSubmitServingLocation}
                 />
             )}
@@ -858,7 +873,6 @@ const DetailReservasi = () => {
                 salesOrderId={Number(detail.id)}
                 ticket_created_count={ticketCreatedCount}
                 ticket_printed_count={ticketPrintedCount}
-                items={detail.items ?? []}
                 onSuccess={refreshTickets}
             />}
 

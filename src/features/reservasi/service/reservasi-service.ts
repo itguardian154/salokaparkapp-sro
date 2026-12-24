@@ -11,6 +11,7 @@ import type {
   FoodServingType,
   ReservasiDetailEO,
   ArrivalDaySettlementPayload,
+  UpdateEventOrderServingLocationPayload,
 } from "../types/reservasi";
 import { getServingAllocations, IR_DEPARTMENT_ID, isIrMerchandiseOrder, isValidServingId } from "../event-order/utils/ir-serving-locations";
 import { formatEventOrderDescription } from "../utils/reservasi";
@@ -63,12 +64,13 @@ export async function getFoodServingTypes(signal?: AbortSignal): Promise<FoodSer
   return options;
 }
 
-type ServingLocationPayload = Pick<ReservasiDetailEO, "location_id" | "location_detail">;
-type EventOrderServingLocation = ServingLocationPayload & Pick<ReservasiDetailEO, "location">;
+type EventOrderServingLocation = Partial<Pick<
+  ReservasiDetailEO, "location_id" | "location_detail" | "location" | "serving_locations"
+>>;
 
 export const updateEventOrderServingLocation = async (
   eventOrderId: number,
-  payload: ServingLocationPayload,
+  payload: UpdateEventOrderServingLocationPayload,
 ): Promise<EventOrderServingLocation> => {
   const response = await axios.put<{ data: EventOrderServingLocation }>(
     `${API_URLS.sro}event-orders/${eventOrderId}/serving-location`,

@@ -1,11 +1,14 @@
 import { toast } from "@/components/ui/toast";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
 import { useEffect, useRef, useState } from "react";
+import { checkPrinterConnection } from "../service/printer-service";
 import { createTicketAddition, previewTicketAddition } from "../service/ticket-additions-service";
 import type {
   CreateTicketAdditionPayload,
   TicketAdditionPreview,
+  TicketAdditionResult,
 } from "../types/ticket-additions";
+import type { Ticket } from "../types/tiket";
 import { getTicketErrorMessage, getTicketResponseErrorMessage } from "../utils/ticket-error";
 
 type AdditionAction = "preview" | "submit";
@@ -14,9 +17,27 @@ function showAdditionError(title: string, description: string) {
   toast.add({ title, description: description === title ? undefined : description, type: "error" });
 }
 
+function getAddedTickets(addition: TicketAdditionResult | undefined, salesOrderId: number, quantity: number): Ticket[] {
+  if (!addition || addition.sales_order_id !== salesOrderId ||
+      !Number.isSafeInteger(addition.id) || addition.id <= 0 ||
+      addition.quantity !== quantity || !Array.isArray(addition.tickets) ||
+      addition.tickets.length !== quantity) return [];
+
+  const { tickets } = addition;
+  const matchesAddition = tickets.every((ticket) =>
+    ticket?.sales_order_id === salesOrderId && ticket.sales_order_ticket_addition_id === addition.id &&
+    Number.isSafeInteger(ticket.id) && ticket.id > 0 && typeof ticket.barcode === "string" &&
+    Boolean(ticket.barcode.trim()) && ticket.is_printed === false && ticket.date_used == null,
+  );
+  const uniqueIds = new Set(tickets.map((ticket) => ticket?.id)).size === tickets.length;
+  const uniqueBarcodes = new Set(tickets.map((ticket) => ticket?.barcode)).size === tickets.length;
+  return matchesAddition && uniqueIds && uniqueBarcodes ? tickets : [];
+}
+
 export function useCreateTicketAddition(
   salesOrderId: number,
-  onSuccess: (signal: AbortSignal) => Promise<void>,
+  printAfterSave: boolean,
+  onCreated: (signal: AbortSignal, additionId: number | undefined, tickets: Ticket[]) => Promise<void>,
 ) {
   const canCreateTicketAddition = hasPermission("sales-order-ticket-addtional.create");
   const [action, setAction] = useState<AdditionAction>();
@@ -40,6 +61,7 @@ export function useCreateTicketAddition(
     requestLock.current = true;
     setAction(nextAction);
     try {
+      let addition: TicketAdditionResult | undefined;
       try {
         if (nextAction === "preview") {
           const response = await previewTicketAddition(salesOrderId, payload, signal);
@@ -52,12 +74,29 @@ export function useCreateTicketAddition(
           return;
         }
 
+        if (printAfterSave) {
+          try {
+            await checkPrinterConnection();
+          } catch {
+            if (!signal.aborted) {
+              toast.add({
+                title: "Gagal terhubung ke aplikasi printer",
+                description: "Jalankan aplikasi printer, lalu coba Tambah & Cetak Tiket lagi.",
+                type: "warning",
+              });
+            }
+            return;
+          }
+          if (signal.aborted) return;
+        }
+
         const response = await createTicketAddition(salesOrderId, payload);
         if (signal.aborted) return;
         if (response?.success === false) {
           showAdditionError(failureMessage, getTicketResponseErrorMessage(response, failureMessage));
           return;
         }
+        addition = response?.data;
       } catch (error) {
         if (!signal.aborted) {
           showAdditionError(failureMessage, getTicketErrorMessage(error, failureMessage));
@@ -66,9 +105,12 @@ export function useCreateTicketAddition(
       }
 
       setPreview(undefined);
-      toast.add({ title: "Tiket OTS berhasil ditambahkan.", type: "success" });
+      const additionId = addition?.sales_order_id === salesOrderId &&
+        Number.isSafeInteger(addition.id) && addition.id > 0
+        ? addition.id
+        : undefined;
       try {
-        await onSuccess(signal);
+        await onCreated(signal, additionId, getAddedTickets(addition, salesOrderId, payload.quantity));
       } catch {
         if (!signal.aborted) {
           toast.add({ title: "Detail reservasi belum berhasil diperbarui.", type: "warning" });

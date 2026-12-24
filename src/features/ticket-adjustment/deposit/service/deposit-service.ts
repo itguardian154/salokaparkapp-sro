@@ -4,6 +4,7 @@ import type {
   CreateDepositAdjustmentPayload,
   DepositAdjustmentListParams,
   DepositAdjustmentListResponse,
+  DepositAdjustmentProduct,
   DepositDetail,
   DepositListParams,
   DepositListResponse,
@@ -79,6 +80,19 @@ export async function createDepositAdjustment(payload: CreateDepositAdjustmentPa
   await axios.post(depositAdjustmentsUrl, payload, {
     headers: getAuthHeaders(),
   });
+}
+
+export async function getDepositAdjustmentProducts(signal: AbortSignal): Promise<DepositAdjustmentProduct[]> {
+  const { data } = await axios.get<{ data: DepositAdjustmentProduct[] }>(`${depositAdjustmentsUrl}/products`, {
+    headers: getAuthHeaders(),
+    signal,
+  });
+
+  if (!Array.isArray(data?.data)) {
+    throw new Error("Format respons produk tiket tidak sesuai.");
+  }
+
+  return data.data;
 }
 
 export async function getDepositDetail(id: string, signal: AbortSignal): Promise<DepositDetail> {

@@ -1,17 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { getDepositAdjustments } from "../service/deposit-service";
-import type { DepositAdjustmentListResponse, DepositAdjustmentRecord } from "../types/deposit";
+import type { DepositAdjustmentRecord } from "../types/deposit";
 
 type AdjustmentListResult = {
   depositId: number;
+  refreshVersion: number;
   records?: DepositAdjustmentRecord[];
   error?: string;
 };
 
-export function useDepositAdjustments(depositId: number) {
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+export function useDepositAdjustments(depositId: number, refreshVersion: number) {
   const [result, setResult] = useState<AdjustmentListResult>();
 
   useEffect(() => {
@@ -35,47 +34,21 @@ export function useDepositAdjustments(depositId: number) {
           records.push(...next.data.filter(belongsToDeposit));
         }
 
-        setResult({ depositId, records });
+        setResult({ depositId, refreshVersion, records });
       } catch (error) {
         if (controller.signal.aborted) return;
-        setResult({ depositId, error: getApiErrorMessage(error, "Gagal memuat daftar penyesuaian deposit.") });
+        setResult({ depositId, refreshVersion, error: getApiErrorMessage(error, "Gagal memuat daftar penyesuaian deposit.") });
       }
     }
 
     void loadAdjustments();
     return () => controller.abort();
-  }, [depositId]);
+  }, [depositId, refreshVersion]);
 
-  const current = result?.depositId === depositId ? result : undefined;
-  const response = useMemo<DepositAdjustmentListResponse | undefined>(() => {
-    if (!current?.records) return undefined;
-
-    const total = current.records.length;
-    const lastPage = Math.max(1, Math.ceil(total / pageSize));
-    const currentPage = Math.min(page, lastPage);
-    const offset = (currentPage - 1) * pageSize;
-
-    return {
-      data: current.records.slice(offset, offset + pageSize),
-      meta: {
-        current_page: currentPage,
-        last_page: lastPage,
-        from: total ? offset + 1 : null,
-        to: total ? Math.min(offset + pageSize, total) : null,
-        total,
-      },
-    };
-  }, [current, page, pageSize]);
-
+  const current = result?.depositId === depositId && result.refreshVersion === refreshVersion ? result : undefined;
   return {
-    response,
+    records: current?.records,
     error: current?.error,
     loading: !current,
-    pageSize,
-    setPage,
-    setPageSize: (size: number) => {
-      setPage(1);
-      setPageSize(size);
-    },
   };
 }

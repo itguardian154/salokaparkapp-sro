@@ -1,7 +1,7 @@
 import DetailActionFooter, { type DetailAction } from "@/components/detail-page/detail-action-footer";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
-import { Check, RotateCw } from "lucide-react";
+import { RotateCw, Signature } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Swal from "sweetalert2";
 import {
@@ -10,29 +10,36 @@ import {
   type TicketAdjustmentApprovalDocument,
 } from "../service/ticket-adjustment-approval";
 
+type ApprovalLayout = "footer" | "inline" | "compact";
+
 type TicketAdjustmentApprovalFooterProps = {
   document: TicketAdjustmentApprovalDocument;
   id: number | string;
   referenceNumber: string;
   actions?: DetailAction[];
   checkApproval?: boolean;
-  inline?: boolean;
+  layout?: ApprovalLayout;
   onRefresh: () => void;
 };
 
 const documentLabels: Record<TicketAdjustmentApprovalDocument, string> = {
   TicketRescheduleRequest: "Reschedule",
   DepositSource: "Deposit",
+  DepositAdjustment: "Penyesuaian Deposit",
 };
 
-function ApprovalFooterActions({ actions, inline }: { actions: DetailAction[]; inline: boolean }) {
-  return inline ? (
-    <div className="flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3">
+function ApprovalFooterActions({ actions, layout }: { actions: DetailAction[]; layout: ApprovalLayout }) {
+  if (layout === "footer") return <DetailActionFooter actions={actions} />;
+
+  const compact = layout === "compact";
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
       {actions.map((action) => (
         <Button
           key={action.id}
           type="button"
           variant={action.variant || "blue"}
+          size={compact ? "sm" : undefined}
           disabled={action.disabled}
           onClick={action.onClick}
         >
@@ -41,7 +48,7 @@ function ApprovalFooterActions({ actions, inline }: { actions: DetailAction[]; i
         </Button>
       ))}
     </div>
-  ) : <DetailActionFooter actions={actions} />;
+  );
 }
 
 export default function TicketAdjustmentApprovalFooter({
@@ -50,7 +57,7 @@ export default function TicketAdjustmentApprovalFooter({
   referenceNumber,
   actions = [],
   checkApproval = true,
-  inline = false,
+  layout = "footer",
   onRefresh,
 }: TicketAdjustmentApprovalFooterProps) {
   const label = documentLabels[document];
@@ -72,17 +79,19 @@ export default function TicketAdjustmentApprovalFooter({
       } catch (error) {
         if (controller.signal.aborted) return;
         setPermission("error");
-        toast.add({
-          title: `Gagal memeriksa izin approval ${label}`,
-          description: error instanceof Error ? error.message : undefined,
-          type: "error",
-        });
+        if (layout !== "compact") {
+          toast.add({
+            title: `Gagal memeriksa izin approval ${label}`,
+            description: error instanceof Error ? error.message : undefined,
+            type: "error",
+          });
+        }
       }
     }
 
     void checkPermission();
     return () => controller.abort();
-  }, [checkApproval, document, id, label, attempt]);
+  }, [checkApproval, document, id, label, layout, attempt]);
 
   async function handleApprove() {
     const signal = permissionRequest.current?.signal;
@@ -108,6 +117,7 @@ export default function TicketAdjustmentApprovalFooter({
       setSubmitting(true);
       const result = await approveTicketAdjustment(document, id);
       if (!signal.aborted) {
+        setPermission("denied");
         toast.add({ title: `Approval ${label} berhasil`, description: result.message, type: "success" });
       }
     } catch (error) {
@@ -120,8 +130,8 @@ export default function TicketAdjustmentApprovalFooter({
       }
     } finally {
       submitLock.current = false;
-      if (confirmed && !signal.aborted) {
-        setSubmitting(false);
+      if (confirmed && (!signal.aborted || layout === "compact")) {
+        if (!signal.aborted) setSubmitting(false);
         onRefresh();
       }
     }
@@ -142,18 +152,18 @@ export default function TicketAdjustmentApprovalFooter({
   }
 
   if (!checkApproval || permission !== "allowed") {
-    return footerActions.length > 0 ? <ApprovalFooterActions actions={footerActions} inline={inline} /> : null;
+    return footerActions.length > 0 ? <ApprovalFooterActions actions={footerActions} layout={layout} /> : null;
   }
 
   const approveAction: DetailAction = {
     id: "approve-ticket-adjustment",
     label: submitting ? "Memproses..." : "Approve",
-    icon: <Check size={15} aria-hidden="true" />,
+    icon: <Signature size={15} aria-hidden="true" />,
     variant: "success",
     mobileColor: "bg-emerald-600",
     disabled: submitting,
     onClick: () => void handleApprove(),
   };
 
-  return <ApprovalFooterActions actions={[...footerActions, approveAction]} inline={inline} />;
+  return <ApprovalFooterActions actions={[...footerActions, approveAction]} layout={layout} />;
 }

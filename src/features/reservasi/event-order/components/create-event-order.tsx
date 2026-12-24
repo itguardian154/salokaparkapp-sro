@@ -34,8 +34,11 @@ import type {
     EventOrderRefund,
     EventOrderServingAllocation,
     EventOrderServingUpdate,
+    FoodServingType,
     MealVoucher,
+    ReservasiDetailEO,
     ShoppingVoucher,
+    UpdateEventOrderServingLocationPayload,
 } from "../../types/reservasi";
 import { isEventOrderRefundEnabled, readEventOrderDescriptions } from "../../utils/reservasi";
 import { createServingAllocation, findIrPackageItem, formatIrQuantity, formatIrServingTime, getServingAllocations, isValidServingId, IR_DEPARTMENT_ID, isIrMerchandiseOrder } from "../utils/ir-serving-locations";
@@ -85,14 +88,17 @@ type EventOrderInitialData = Omit<
 > & Pick<EventOrderRefund, "is_refund"> & {
     sub_department_id: string | number | null;
     location?: EventOrderLocation | null;
+    serving_type_id?: number | null;
     attachments?: (string | File | EventOrderAttachment)[] | null;
 };
 
 type IrPackageDraft = {
     orderIndex: number;
-    order: EventOrderFormData;
+    order: EventOrderInitialData;
     selected: boolean;
 };
+
+type SavedIrOrder = EventOrderInitialData & Pick<ReservasiDetailEO, "id" | "created_at" | "created_by">;
 
 type IrServingChanges = Omit<EventOrderServingUpdate, "orderIndex">;
 
@@ -112,11 +118,12 @@ type CreateEventOrderModalProps = {
         }
         | {
             mode: "serving-location";
-            initialData: EventOrderInitialData;
-            onSubmit: (locationId: number | null, locationDetail: string | null) => Promise<void>;
+            initialData: SavedIrOrder;
+            irOrders?: SavedIrOrder[];
+            onSubmit: (changes: { id: number; payload: UpdateEventOrderServingLocationPayload }[]) => Promise<void>;
             departemenOptions?: never;
             invoiceItems?: never;
-            irItems?: never;
+            irItems?: IrOrderItems;
             irPackageDrafts?: never;
         }
     );
@@ -131,7 +138,7 @@ const emptyDepartemenOptions: DepartemenOptions = {
 
 const emptyInvoiceItems: InvoiceItem[] = [];
 
-function matchesIrPackage(order: EventOrderFormData, item: IrOrderItem) {
+function matchesIrPackage(order: EventOrderInitialData, item: IrOrderItem) {
     return order.product_id != null && String(order.product_id) === String(item.product_id) &&
         Number(order.unit_price) === Number(item.unit_price) &&
         (!order.product_description || !item.product_description ||
@@ -150,6 +157,44 @@ function hasValidServingQuantities(
     return Number.isFinite(totalQuantity) &&
         quantities.every((quantity) => Number.isFinite(quantity) && quantity > 0) &&
         Math.abs(allocatedQuantity - totalQuantity) <= 1e-8;
+}
+
+function getServingLocationPayload(
+    form: Pick<EventOrderInitialData, "serving_locations" | "location_id" | "location_detail">,
+    saved: EventOrderInitialData,
+    servingTypes: FoodServingType[],
+): UpdateEventOrderServingLocationPayload {
+    if (saved.serving_locations?.length) {
+        return {
+            serving_locations: saved.serving_locations.map((allocation, index) => {
+                const edited = form.serving_locations?.[index] ?? allocation;
+                const { location_id, location_detail } = edited;
+                const { serving_type_id } = allocation;
+                const quantity = Number(allocation.quantity);
+                if (location_id == null || !isValidServingId(location_id) ||
+                    serving_type_id == null || !isValidServingId(serving_type_id) ||
+                    !Number.isFinite(quantity) || quantity < 0.01) {
+                    throw new Error(`Periksa tempat penyajian, jenis penyajian, dan jumlah pax pada lokasi ${index + 1}.`);
+                }
+                return { location_id, location_detail: location_detail?.trim() || null, quantity, serving_type_id };
+            }),
+        };
+    }
+
+    const edited = form.serving_locations?.[0] ?? form;
+    const location_id = edited.location_id;
+    const location_detail = edited.location_detail?.trim() || null;
+    const serving_type_id = saved.serving_type_id ?? servingTypes.find(({ name }) =>
+        name.trim().toLowerCase() === saved.serving_type?.trim().toLowerCase(),
+    )?.id;
+    const quantity = Number(saved.quantity);
+    if (location_id != null && isValidServingId(location_id) &&
+        serving_type_id != null && isValidServingId(serving_type_id) &&
+        Number.isFinite(quantity) && quantity >= 0.01) {
+        return { serving_locations: [{ location_id, location_detail, quantity, serving_type_id }] };
+    }
+
+    return { location_id, location_detail };
 }
 
 const EMPTY_FORM: CreateReservasiEventOrder = {
@@ -215,8 +260,11 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
         irItems,
         irPackageDrafts,
     } = props;
-    const servingLocationOnly = props.mode === "serving-location";
+    const savedIrOrder = props.mode === "serving-location" ? props.initialData : null;
+    const savedIrOrders = props.mode === "serving-location" ? props.irOrders ?? [props.initialData] : [];
+    const servingLocationOnly = savedIrOrder !== null;
     const [savingLocation, setSavingLocation] = useState(false);
+    const [selectedLocationEdited, setSelectedLocationEdited] = useState(false);
     const submitting = Boolean(props.submitting || savingLocation);
     const {
         items: departemen,
@@ -257,22 +305,46 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
     const hasGeneratedMealVouchers = Array.isArray(formData.meal_voucher);
 
     const isIR = formData.department_id === IR_DEPARTMENT_ID;
-    const merchandiseOrder = isIrMerchandiseOrder(formData);
+    const merchandiseOrder = !servingLocationOnly && isIrMerchandiseOrder(formData);
     const showFoodFields = isIR && !merchandiseOrder;
-    const usesServingAllocations = showFoodFields && Array.isArray(formData.serving_locations);
+    const usesServingAllocations = showFoodFields && (servingLocationOnly
+        ? savedIrOrders.length > 1 || Boolean(formData.serving_locations?.length)
+        : Array.isArray(formData.serving_locations));
+    const loadServingTypes = savedIrOrder
+        ? savedIrOrders.some((order) =>
+            !order.serving_locations?.length && Boolean(order.serving_type) && order.serving_type_id == null)
+        : usesServingAllocations;
     const {
         lokasiPenyajianOptions, loadingLokasiPenyajian, locationLoadFailed, foodServingTypes, loadingFoodServingTypes,
-    } = useEventOrderServingOptions(open && (servingLocationOnly || showFoodFields), servingLocationOnly, usesServingAllocations);
+    } = useEventOrderServingOptions(open && (servingLocationOnly || showFoodFields), loadServingTypes);
     const {
         attachments, entries: attachmentEntries, draggingFiles, setDraggingFiles,
         replaceAttachments, addAttachments, removeAttachment,
     } = useEventOrderAttachments();
     const foodItems = irItems?.food ?? [];
+    const packageDrafts: IrPackageDraft[] = savedIrOrder ? savedIrOrders.map((order) => ({
+        orderIndex: order.id,
+        order,
+        selected: order.id === savedIrOrder.id,
+    })) : irPackageDrafts?.length ? irPackageDrafts : [{ orderIndex: -1, order: formData, selected: true }];
     const allocationPackages = usesServingAllocations
-        ? (irPackageDrafts?.length ? irPackageDrafts : [{ orderIndex: -1, order: formData, selected: true }])
+        ? packageDrafts
             .map((draft) => {
                 const order = draft.selected ? formData : { ...draft.order, ...otherServingChanges[draft.orderIndex] };
                 const locations = order.serving_locations;
+                const legacyOrder = servingLocationOnly && !draft.order.serving_locations?.length ? draft.order : undefined;
+                const fallbackLocation = createServingAllocation(order.quantity ?? "");
+                if (legacyOrder) {
+                    const locationId = legacyOrder.location_id ?? legacyOrder.location?.id ?? null;
+                    const locationName = legacyOrder.location?.name || legacyOrder.serving_location;
+                    fallbackLocation.location_id = locationId;
+                    fallbackLocation.location = locationId != null && locationName
+                        ? { id: locationId, name: locationName }
+                        : undefined;
+                    fallbackLocation.location_detail = legacyOrder.location_detail;
+                    fallbackLocation.serving_type_id = legacyOrder.serving_type_id ?? null;
+                    fallbackLocation.serving_type = legacyOrder.serving_type ? { name: legacyOrder.serving_type } : null;
+                }
                 const invoiceItem = findIrPackageItem<IrOrderItem | InvoiceItem>(
                     order,
                     irItems?.all ?? invoiceItems,
@@ -284,12 +356,13 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                     name: invoiceItem?.product_name?.trim() || order.product_description?.trim() ||
                         order.product_code?.trim() || "Nama paket belum tersedia",
                     menuDetail: order.product_description || invoiceItem?.product_description || "",
-                    locations: locations?.length ? locations : [createServingAllocation(order.quantity ?? "")],
+                    legacyLocation: Boolean(legacyOrder),
+                    locations: locations?.length ? locations : [fallbackLocation],
                 };
             })
         : [];
     const selectedPackage = allocationPackages.find((item) => item.selected);
-    const otherFoodItems = usesServingAllocations ? foodItems.filter((item) =>
+    const otherFoodItems = usesServingAllocations && !servingLocationOnly ? foodItems.filter((item) =>
         !allocationPackages.some(({ order }) => matchesIrPackage(order, item)),
     ) : [];
     const displayedPackages = [
@@ -310,7 +383,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
             draft: null,
         })),
     ];
-    const hasFoodPackages = foodItems.length > 0;
+    const hasFoodPackages = !servingLocationOnly && foodItems.length > 0;
     const [packageRequestsById, setPackageRequestsById] = useState<Record<string, EventOrderPackageRequest>>({});
     const getPackageRequest = (item: (typeof foodItems)[number]): EventOrderPackageRequest =>
         packageRequestsById[String(item.id)] ?? {
@@ -342,7 +415,13 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
     const namaKaryawan = localStorage.getItem("namakaryawan") ?? "";
     const departemenPembuat = localStorage.getItem("departemen") ?? "";
 
-    const requestName = `${namaKaryawan}${departemenPembuat ? ` - ${departemenPembuat}` : ""}`;
+    const requestName = savedIrOrder
+        ? `ID ${savedIrOrder.created_by}`
+        : `${namaKaryawan}${departemenPembuat ? ` - ${departemenPembuat}` : ""}`;
+    const savedPackageName = servingLocationOnly
+        ? findIrPackageItem(formData, irItems?.all ?? [])?.product_name || formData.product_code ||
+            formData.product_description || (formData.product_id == null ? "" : `Produk #${formData.product_id}`)
+        : "";
 
     const updateField = <K extends keyof CreateReservasiEventOrder>(
         field: K,
@@ -356,6 +435,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
 
     const updatePackageServing = (draft: IrPackageDraft, changes: IrServingChanges) => {
         if (draft.selected) {
+            if (servingLocationOnly && changes.serving_locations) setSelectedLocationEdited(true);
             setFormData((current) => ({ ...current, ...changes }));
         } else {
             setOtherServingChanges((current) => ({
@@ -371,6 +451,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
 
         setDateTime(getCurrentDateTime());
         setRefundAmount(String(initialData?.refund_amount ?? ""));
+        setSelectedLocationEdited(false);
         setOtherServingChanges({});
         setPackageRequestsById(Object.fromEntries(
             (initialData?.packageRequests ?? []).map((request) => [String(request.id), request]),
@@ -498,12 +579,6 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
         ]);
     };
 
-    const handleChangeKuponMakan = (index: number, quantity: string) => {
-        setKuponMakan((current) =>
-            current.map((item, i) => i === index ? { ...item, quantity } : item),
-        );
-    };
-
     const handleDeleteKuponBelanja = (index: number) => {
         setKuponBelanja((current) =>
             current.filter((_, i) => i !== index),
@@ -528,12 +603,21 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
         if (props.mode === "serving-location") {
             setSavingLocation(true);
             try {
-                await props.onSubmit(formData.location_id, formData.location_detail?.trim() || null);
-                toast.add({ title: "Lokasi penyajian berhasil diperbarui", type: "success" });
+                const changes = savedIrOrders.flatMap((order) => {
+                    const selected = order.id === props.initialData.id;
+                    const locations = otherServingChanges[order.id]?.serving_locations;
+                    if (selected ? !selectedLocationEdited : !locations) return [];
+                    const edited = selected ? formData : { ...order, serving_locations: locations };
+                    return [{ id: order.id, payload: getServingLocationPayload(edited, order, foodServingTypes) }];
+                });
+                if (changes.length) {
+                    await props.onSubmit(changes);
+                    toast.add({ title: "Lokasi penyajian berhasil diperbarui", type: "success" });
+                }
                 onClose();
             } catch (error) {
                 const message = getApiErrorMessage(error, "") || undefined;
-                toast.add({ title: "Submit lokasi penyajian gagal", description: message, type: "error" });
+                toast.add({ title: "Lokasi penyajian gagal disimpan", description: message, type: "error" });
             } finally {
                 setSavingLocation(false);
             }
@@ -699,6 +783,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                     ? (servingLocationOnly ? "none" : null)
                     : String(formData.location_id)}
                 onValueChange={(value) => {
+                    if (servingLocationOnly) setSelectedLocationEdited(true);
                     const location = lokasiPenyajianOptions.find((item) => String(item.id) === value);
                     if (servingLocationOnly && savedLocationId != null && value === String(savedLocationId)) {
                         setFormData((current) => ({
@@ -750,43 +835,13 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                 type="button"
                 variant="primer"
                 onClick={() => void handleSubmit()}
-                disabled={submitting || !formData.department_id}
+                disabled={submitting || !formData.department_id || (servingLocationOnly && loadingFoodServingTypes)}
             >
                 <FaSave size={14} />
-                {submitting ? "Memproses..." : servingLocationOnly ? "Submit" : "Simpan"}
+                {submitting ? "Memproses..." : "Simpan"}
             </Button>
         </div>
     );
-
-    if (servingLocationOnly) {
-        return (
-            <AppModal
-                open={open}
-                onClose={handleClose}
-                title="Edit Event Order"
-                icon={<FaDatabase />}
-                footer={footer}
-                className="max-w-lg"
-                scrollContentOnly
-            >
-                <AppModal.Section title="Lokasi Penyajian" showHeader={false} scrollContent>
-                    <div className="space-y-4">
-                        {servingLocationField}
-                        <Field>
-                            <FieldLabel>Detail Lokasi</FieldLabel>
-                            <Textarea
-                                value={formData.location_detail ?? ""}
-                                onChange={(event) => updateField("location_detail", event.target.value)}
-                                maxLength={255}
-                                rows={3}
-                                disabled={submitting}
-                            />
-                        </Field>
-                    </div>
-                </AppModal.Section>
-            </AppModal>
-        );
-    }
 
     return (
         <AppModal
@@ -802,7 +857,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                     <Field>
                         <FieldLabel>Date</FieldLabel>
                         <Input
-                            value={dateTime}
+                            value={savedIrOrder ? formatDateTime(savedIrOrder.created_at) : dateTime}
                             disabled
                         />
                     </Field>
@@ -881,7 +936,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                             value={formatIrServingTime(draft.order.serving_time)}
                                                             onChange={(time) => updatePackageServing(draft, { serving_time: time || null })}
                                                             placeholder="Pilih jam penyajian"
-                                                            disabled={submitting}
+                                                            disabled={submitting || servingLocationOnly}
                                                             clearable
                                                         />
                                                     </Field>
@@ -907,6 +962,9 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                     locationDisabled={locationSelectionDisabled}
                                                     servingTypes={foodServingTypes}
                                                     loadingServingTypes={loadingFoodServingTypes}
+                                                    locationsOnly={servingLocationOnly}
+                                                    saving={servingLocationOnly && submitting}
+                                                    allowEmptyLocation={draft.legacyLocation}
                                                     onChange={(allocations) => updatePackageServing(draft, { serving_locations: allocations })}
                                                 />
                                             )}
@@ -1006,13 +1064,17 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                 </div>
                             ) : (
                                 <Field>
-                                    <FieldLabel>Paket</FieldLabel>
+                                    <FieldLabel htmlFor="event-order-package">Paket</FieldLabel>
                                     <Select
-                                        value={foodInvoiceItem ? String(foodInvoiceItem.id) : ""}
+                                        value={servingLocationOnly ? formData.product_id?.toString() ?? "" :
+                                            foodInvoiceItem ? String(foodInvoiceItem.id) : ""}
                                         onValueChange={(value) => setSelectedInvoiceItemId(value ?? "")}
+                                        disabled={servingLocationOnly}
                                     >
-                                        <SelectTrigger className="w-full">
-                                            <SelectValue placeholder="Pilih paket dari invoice" />
+                                        <SelectTrigger id="event-order-package" className="w-full">
+                                            <SelectValue placeholder={servingLocationOnly ? "-" : "Pilih paket dari invoice"}>
+                                                {servingLocationOnly ? savedPackageName || undefined : undefined}
+                                            </SelectValue>
                                         </SelectTrigger>
                                         <SelectContent>
                                             {foodInvoiceItems.map((item) => (
@@ -1033,12 +1095,15 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                     <FieldLabel htmlFor="event-order-serving-type">Jenis Penyajian</FieldLabel>
                                     <Select
                                         value={formData.serving_type ?? ""}
+                                        disabled={servingLocationOnly}
                                         onValueChange={(value) =>
                                             updateField("serving_type", value || null)
                                         }
                                     >
                                         <SelectTrigger id="event-order-serving-type" className="w-full">
-                                            <SelectValue placeholder="Pilih jenis penyajian" />
+                                            <SelectValue placeholder={servingLocationOnly ? "-" : "Pilih jenis penyajian"}>
+                                                {servingLocationOnly ? formData.serving_type : undefined}
+                                            </SelectValue>
                                         </SelectTrigger>
                                         <SelectContent>
                                             {penyajianOptions.map((item) => (
@@ -1076,7 +1141,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                             value={formatIrServingTime(formData.serving_time)}
                                             onChange={(time) => updateField("serving_time", time || null)}
                                             placeholder="Pilih jam penyajian"
-                                            disabled={submitting}
+                                            disabled={submitting || servingLocationOnly}
                                             clearable
                                         />
                                     </Field>
@@ -1084,6 +1149,23 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                             )}
 
                             {!usesServingAllocations && !hasFoodPackages && servingLocationField}
+
+                            {servingLocationOnly && !usesServingAllocations && (
+                                <Field>
+                                    <FieldLabel htmlFor="event-order-location-detail">Detail Lokasi</FieldLabel>
+                                    <Textarea
+                                        id="event-order-location-detail"
+                                        value={formData.location_detail ?? ""}
+                                        onChange={(event) => {
+                                            setSelectedLocationEdited(true);
+                                            updateField("location_detail", event.target.value);
+                                        }}
+                                        maxLength={255}
+                                        rows={2}
+                                        disabled={submitting}
+                                    />
+                                </Field>
+                            )}
 
                             {!usesServingAllocations && !hasFoodPackages && (
                                 <Field className="md:col-span-2">
@@ -1152,7 +1234,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                             >
                                 <div className="divide-y px-3 sm:px-4">
                                     {kuponMakan.length === 0 && (
-                                        <p className="py-3 text-sm text-muted-foreground">Belum ada kupon makan dari hasil generate Event Order.</p>
+                                        <p className="py-3 text-sm text-muted-foreground">Belum ada kupon makan</p>
                                     )}
                                     {kuponMakan.map((item, index) => (
                                         <div
@@ -1172,17 +1254,12 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                                     min="0"
                                                     step="1"
                                                     value={item.quantity ?? ""}
-                                                    disabled={submitting}
-                                                    onChange={(event) => handleChangeKuponMakan(index, event.target.value)}
+                                                    disabled
                                                     placeholder="Jumlah"
                                                 />
                                             </Field>
                                         </div>
                                     ))}
-                                </div>
-                                <div className="flex items-center justify-between gap-2 border-t px-3 py-3 text-sm font-semibold sm:px-4">
-                                    <span>Total Kupon Makan</span>
-                                    <span className="tabular-nums">{formatRupiah(totalKuponMakan, false)} kupon</span>
                                 </div>
                             </VoucherPanel>
 
@@ -1421,7 +1498,7 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                                 value={formData.description}
                                 onChange={(description) => updateField("description", description || null)}
                                 placeholder="Masukkan deskripsi request"
-                                disabled={submitting}
+                                disabled={submitting || servingLocationOnly}
                             />
                         </Field>
                     )}
@@ -1434,6 +1511,8 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                         onDraggingChange={setDraggingFiles}
                         onAdd={addAttachments}
                         onRemove={removeAttachment}
+                        disabled={servingLocationOnly}
+                        savedFiles={savedIrOrders.flatMap((order) => order.attachments ?? [])}
                     />
                 )}
             </AppModal.Section>

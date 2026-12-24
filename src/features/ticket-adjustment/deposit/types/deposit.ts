@@ -25,6 +25,22 @@ export type DepositSource = {
 
 export const depositSourceTypeLabels: Record<string, string> = { ticket: "Tiket", reservation: "Reservasi" };
 
+export const depositStatusLabels: Record<string, string> = {
+  active: "Aktif",
+  inactive: "Tidak Aktif",
+  approved: "Disetujui",
+  rejected: "Ditolak",
+  pending: "Menunggu Persetujuan",
+  cancelled: "Dibatalkan",
+  completed: "Selesai",
+  done: "Selesai",
+  waiting_finance_supervisor: "Menunggu Persetujuan Supervisor FA",
+};
+
+export function formatDepositType(value: string | null) {
+  return value?.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase()) || "-";
+}
+
 export type DepositAdjustment = {
   id: number;
   type: string;
@@ -48,6 +64,7 @@ export type DepositAdjustmentDetail = {
 export type DepositAdjustmentRecord = DepositAdjustment & {
   deposit_id: number;
   deposit_number: string;
+  product?: { id: number; name: string; unit_price: number | null } | null;
   balance_before: string;
   balance_after: string;
   notes: string | null;
@@ -59,27 +76,42 @@ export type DepositAdjustmentRecord = DepositAdjustment & {
 
 export type DepositVoucherType = "FOOD";
 
-export const depositAdjustmentTypeLabels: Record<string, string> = {
+export const depositAdjustmentTypeLabels = {
   VOUCHER_CONVERSION: "Konversi Voucher",
+  DEPOSIT_EXPIRED: "Deposit Kedaluwarsa",
+  INDIVIDUAL_TICKET_PURCHASE: "Pembelian Tiket Individu",
+};
+
+export type DepositAdjustmentType = keyof typeof depositAdjustmentTypeLabels;
+
+export type DepositAdjustmentProduct = {
+  id: number;
+  name: string;
+  price: string;
 };
 
 export const depositVoucherTypeLabels: Record<string, string> = {
   FOOD: "Voucher Makan",
 };
 
-export type CreateDepositAdjustmentPayload = {
+type DepositAdjustmentFields = {
   deposit_id: number;
-  type: "VOUCHER_CONVERSION";
   amount: number;
   transaction_date: string | null;
-  quantity: number;
-  details: {
-    voucher_type: DepositVoucherType;
-    unit_amount: number;
-    quantity: number;
-  }[];
   notes: string | null;
 };
+
+export type DepositVoucherDetail = {
+  voucher_type: DepositVoucherType;
+  unit_amount: number;
+  quantity: number;
+};
+
+export type CreateDepositAdjustmentPayload = DepositAdjustmentFields & (
+  | { type: "VOUCHER_CONVERSION"; quantity: number; details: DepositVoucherDetail[] }
+  | { type: "DEPOSIT_EXPIRED" }
+  | { type: "INDIVIDUAL_TICKET_PURCHASE"; product_id: number; quantity: number }
+);
 
 export type DepositAllocation = {
   id: number;

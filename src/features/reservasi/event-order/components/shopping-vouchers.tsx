@@ -102,32 +102,21 @@ export function ShoppingVoucherList({
         >
             {vouchers?.length ? (
                 <ul className="divide-y">
-                    {vouchers.map((voucher, index) => (
-                        <li
-                            key={index}
-                            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3"
-                        >
-                            <div className="min-w-0 flex-1">
-                                <p className="wrap-anywhere text-sm font-semibold">
+                    {vouchers.map((voucher, index) => {
+                        const quantity = formatRupiah(voucher.quantity, false);
+
+                        return (
+                            <li key={index} className="flex items-center justify-between gap-3 px-4 py-3">
+                                <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={voucher.name}>
                                     {voucher.name}
-                                </p>
-
-                                <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-                                    {formatRupiah(voucher.quantity, false)} kupon
-                                </p>
-                            </div>
-
-                            <div className="text-right">
-                                <p className="text-sm font-semibold tabular-nums text-blue-800 dark:text-blue-300">
+                                </span>
+                                <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-blue-800 dark:text-blue-300">
+                                    {quantity !== "-" && <span className="text-muted-foreground">{quantity} × </span>}
                                     {formatRupiah(voucher.pecahan)}
-                                </p>
-
-                                <p className="mt-0.5 text-xs text-muted-foreground">
-                                    per kupon
-                                </p>
-                            </div>
-                        </li>
-                    ))}
+                                </span>
+                            </li>
+                        );
+                    })}
                 </ul>
             ) : (
                 <p className="px-4 py-3 text-sm text-muted-foreground">
@@ -143,13 +132,6 @@ export function MealVoucherList({
 }: {
     vouchers: MealVoucherValue;
 }) {
-    const totalQuantity = Array.isArray(vouchers)
-        ? vouchers.reduce(
-            (sum, voucher) => sum + (Number(voucher.quantity) || 0),
-            0
-        )
-        : vouchers;
-
     return (
         <VoucherPanel
             title="Kupon Makan"
@@ -177,16 +159,6 @@ export function MealVoucherList({
                     ))}
                 </ul>
             ) : null}
-
-            <div className="flex items-center justify-between gap-2 border-t px-4 py-3 text-sm font-semibold">
-                <span>Total Kupon Makan</span>
-
-                <span className="tabular-nums">
-                    {totalQuantity == null
-                        ? "-"
-                        : `${formatRupiah(totalQuantity, false)} kupon`}
-                </span>
-            </div>
         </VoucherPanel>
     );
 }

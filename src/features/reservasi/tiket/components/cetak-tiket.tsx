@@ -6,13 +6,15 @@ import { Label } from "@/components/ui/label";
 import { useCetakTiket, type UseCetakTiketOptions } from "../hooks/use-cetak-tiket";
 
 const CetakTiketModal = (props: UseCetakTiketOptions) => {
-    const { open } = props;
+    const { open, additionTickets } = props;
     const {
         handleClose,
         handlePrint,
         isBusy,
         isLoading,
         canPrint,
+        canRetrySync,
+        retrySync,
         printPhase,
         candidatesReady,
         candidateCount,
@@ -26,7 +28,7 @@ const CetakTiketModal = (props: UseCetakTiketOptions) => {
         <AppModal
             open={open}
             onClose={handleClose}
-            title="Cetak Tiket"
+            title={additionTickets ? "Cetak Tiket OTS" : "Cetak Tiket"}
             icon={<Printer size={18} />}
             className="max-w-lg"
             footer={
@@ -42,8 +44,8 @@ const CetakTiketModal = (props: UseCetakTiketOptions) => {
 
                     <Button
                         type="button"
-                        onClick={handlePrint}
-                        disabled={!canPrint}
+                        onClick={canRetrySync ? retrySync : handlePrint}
+                        disabled={!canPrint && !canRetrySync}
                         variant="blue"
                         className="gap-2"
                     >
@@ -59,11 +61,13 @@ const CetakTiketModal = (props: UseCetakTiketOptions) => {
                         ) : (
                             <>
                                 <Printer className="h-4 w-4" />
-                                {printPhase === "done" || printPhase === "sync_failed"
-                                    ? "Tiket Sudah Dikirim"
-                                    : printPhase === "unknown"
-                                        ? "Status Pengiriman Belum Pasti"
-                                        : `Cetak ${candidatesReady ? candidateCount : 0} Tiket`}
+                                {canRetrySync
+                                    ? "Coba Lagi"
+                                    : printPhase === "done" || printPhase === "sync_failed"
+                                        ? "Tiket Sudah Dikirim"
+                                        : printPhase === "unknown"
+                                            ? "Status Pengiriman Belum Pasti"
+                                            : `Cetak ${candidatesReady ? candidateCount : 0} Tiket`}
                             </>
                         )}
                     </Button>
@@ -71,7 +75,11 @@ const CetakTiketModal = (props: UseCetakTiketOptions) => {
             }
         >
             <div className="space-y-5">
-                {remainingQuantity > 0 && (
+                {additionTickets ? (
+                    <p className="text-sm font-medium">
+                        {additionTickets.length.toLocaleString("id-ID")} tiket OTS.
+                    </p>
+                ) : remainingQuantity > 0 && (
                     <div className="space-y-2">
                         <Label htmlFor="ticket-print-quantity">Jumlah tiket yang akan dicetak</Label>
                         <Input
@@ -106,9 +114,9 @@ const CetakTiketModal = (props: UseCetakTiketOptions) => {
                 )}
 
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                    Pastikan aplikasi printer sudah berjalan di laptop ini
-                    sebelum menekan tombol Cetak. Request yang diterima aplikasi
-                    printer belum tentu berarti hasil cetak fisik berhasil.
+                    {additionTickets
+                        ? "Riwayat penambahan diperbarui setelah aplikasi printer menerima tiket dan SRO mengonfirmasi status cetaknya."
+                        : "Pastikan aplikasi printer sudah berjalan di laptop ini sebelum menekan tombol Cetak. Request yang diterima aplikasi printer belum tentu berarti hasil cetak fisik berhasil."}
                 </p>
             </div>
         </AppModal>

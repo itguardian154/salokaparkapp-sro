@@ -9,35 +9,24 @@ import {
   Ticket,
   Wallet,
   SlidersHorizontal,
-  Receipt,
+  // Receipt,
   Plus,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import TicketAdjustmentApprovalFooter from "../../components/ticket-adjustment-approval-footer";
 import { useErrorToast } from "../../hooks/use-error-toast";
 import { useTicketAdjustmentDetail } from "../../hooks/use-ticket-adjustment-detail";
+import { depositLedgerColumns } from "../columns";
 import DepositAdjustmentList from "../components/deposit-adjustment-list";
 import DepositAdjustmentModal from "../components/deposit-adjustment-modal";
 import DepositSourceTickets from "../components/deposit-source-tickets";
+import DepositTable from "../components/deposit-table";
 import { getDepositDetail } from "../service/deposit-service";
-import { depositSourceTypeLabels } from "../types/deposit";
+import { depositSourceTypeLabels, depositStatusLabels, formatDepositType } from "../types/deposit";
 
 type DepositDetailFieldsProps = {
   fields: readonly (readonly [string, ReactNode])[];
-};
-
-const statusLabels: Record<string, string> = {
-  active: "Aktif",
-  inactive: "Tidak Aktif",
-  approved: "Disetujui",
-  rejected: "Ditolak",
-  pending: "Menunggu Persetujuan",
-  cancelled: "Dibatalkan",
-  completed: "Selesai",
-  done: "Selesai",
-  waiting_finance_supervisor:
-    "Menunggu Persetujuan Supervisor FA",
 };
 
 function DepositStatusBadge({
@@ -81,7 +70,7 @@ function DepositStatusBadge({
       className={`h-auto max-w-full whitespace-normal text-left capitalize ${colorClass}`}
     >
       {label ||
-        statusLabels[normalizedStatus] ||
+        depositStatusLabels[normalizedStatus] ||
         status.replaceAll("_", " ")}
     </Badge>
   );
@@ -130,39 +119,36 @@ function formatReference(name: string | null, id: number | null) {
   return name || (id == null ? "-" : `ID ${id}`);
 }
 
-function formatDepositType(value: string | null) {
-  return value?.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase()) || "-";
-}
+// function DepositRecordList<T extends { id: number }>({
+//   records,
+//   emptyMessage,
+//   getFields,
+// }: {
+//   records: T[];
+//   emptyMessage: string;
+//   getFields: (record: T) => DepositDetailFieldsProps["fields"];
+// }) {
+//   if (records.length === 0) {
+//     return (
+//       <DepositEmptyState message={emptyMessage} />
+//     );
+//   }
 
-function DepositRecordList<T extends { id: number }>({
-  records,
-  emptyMessage,
-  getFields,
-}: {
-  records: T[];
-  emptyMessage: string;
-  getFields: (record: T) => DepositDetailFieldsProps["fields"];
-}) {
-  if (records.length === 0) {
-    return (
-      <DepositEmptyState message={emptyMessage} />
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      {records.map((record) => (
-        <article key={record.id} className="rounded-xl border">
-          <DepositDetailFields fields={getFields(record)} />
-        </article>
-      ))}
-    </div>
-  );
-}
+//   return (
+//     <div className="space-y-3">
+//       {records.map((record) => (
+//         <article key={record.id} className="rounded-xl border">
+//           <DepositDetailFields fields={getFields(record)} />
+//         </article>
+//       ))}
+//     </div>
+//   );
+// }
 
 export default function DepositDetailPage() {
   const navigate = useNavigate();
   const [adjustmentDepositId, setAdjustmentDepositId] = useState<number | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const canCreateAdjustment = hasPermission("deposit.create");
 
   const { detail, error, retry } =
@@ -170,13 +156,19 @@ export default function DepositDetailPage() {
       getDepositDetail,
       "Deposit tidak ditemukan.",
       "Gagal memuat detail deposit.",
+      { keepDetailWhileLoading: true },
     );
+
+  const refreshDeposit = useCallback(() => {
+    setRefreshVersion((version) => version + 1);
+    retry();
+  }, [retry]);
 
   useErrorToast(error);
 
   const sources = detail?.sources ?? [];
 
-  const allocations = detail?.allocations ?? [];
+  // const allocations = detail?.allocations ?? [];
 
   const ledgers = detail?.ledgers ?? [];
 
@@ -281,41 +273,33 @@ export default function DepositDetailPage() {
                       key={source.id}
                       className="overflow-hidden rounded-xl border"
                     >
+                      <header className="flex flex-col gap-3 border-b bg-slate-50/50 px-5 py-3 dark:border-slate-700 dark:bg-slate-900/30 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0 space-y-1">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sales Order</p>
+                          <h3 className="wrap-break-word text-sm font-semibold">
+                            {formatReference(source.sales_order_number, source.sales_order_id)}
+                          </h3>
+                        </div>
+                        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
+                          <DepositStatusBadge status={source.status} label={source.status_label} />
+                          <TicketAdjustmentApprovalFooter
+                            key={refreshVersion}
+                            document="DepositSource"
+                            id={source.id}
+                            referenceNumber={`${source.sales_order_number || source.deposit_number} (Sumber ${source.id})`}
+                            onRefresh={refreshDeposit}
+                            layout="inline"
+                          />
+                        </div>
+                      </header>
+
                       <DepositDetailFields
                         fields={[
-                          [
-                            "Sales Order",
-                            formatReference(source.sales_order_number, source.sales_order_id),
-                          ],
                           ["Jenis Sumber", depositSourceTypeLabels[source.source_type] ?? formatDepositType(source.source_type)],
-                       
                           ["Nomor Deposit", formatReference(source.deposit_number, source.deposit_id)],
-                          [
-                            "Nominal",
-                            formatRupiah(
-                              source.amount,
-                            ),
-                          ],
-                          [
-                            "Status",
-                            <DepositStatusBadge
-                              key="status"
-                              status={source.status}
-                              label={
-                                source.status_label
-                              }
-                            />,
-                          ],
+                          ["Nominal", formatRupiah(source.amount)],
                           ["Tanggal Dibuat", formatDateTime(source.created_at)],
                         ]}
-                      />
-
-                      <TicketAdjustmentApprovalFooter
-                        document="DepositSource"
-                        id={source.id}
-                        referenceNumber={`${source.sales_order_number || source.deposit_number} (Sumber ${source.id})`}
-                        onRefresh={retry}
-                        inline
                       />
 
                       {tickets.length > 0 && (
@@ -346,7 +330,12 @@ export default function DepositDetailPage() {
             )}
           >
             <div className="p-5">
-              <DepositAdjustmentList key={detail.id} depositId={detail.id} />
+              <DepositAdjustmentList
+                key={detail.id}
+                depositId={detail.id}
+                refreshVersion={refreshVersion}
+                onRefresh={refreshDeposit}
+              />
             </div>
             {canCreateAdjustment && adjustmentDepositId === detail.id && (
               <DepositAdjustmentModal
@@ -354,7 +343,7 @@ export default function DepositDetailPage() {
                 onClose={() => setAdjustmentDepositId(null)}
                 onSaved={() => {
                   setAdjustmentDepositId(null);
-                  retry();
+                  refreshDeposit();
                 }}
               />
             )}
@@ -362,7 +351,7 @@ export default function DepositDetailPage() {
           {/* PENYESUAIAN DEPOSIT END */}
 
           {/* PENGGUNAAN DEPOSIT START */}
-          <DetailSection
+          {/* <DetailSection
             icon={Receipt}
             title="Penggunaan Deposit"
           >
@@ -385,7 +374,7 @@ export default function DepositDetailPage() {
                 ]}
               />
             </div>
-          </DetailSection>
+          </DetailSection> */}
           {/* PENGGUNAAN DEPOSIT END */}
 
           {/* MUTASI DEPOSIT START */}
@@ -395,150 +384,14 @@ export default function DepositDetailPage() {
             variant="green"
           >
             <div className="p-5">
-              {ledgers.length === 0 ? (
-                <DepositEmptyState
-                  message="Belum ada mutasi deposit."
-                />
-              ) : (
-                <div className="overflow-x-auto rounded-xl border">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-muted text-xs text-muted-foreground">
-                      <tr>
-                        <th
-                          scope="col"
-                          className="w-12 px-4 py-3 text-center"
-                        >
-                          No.
-                        </th>
-
-                        <th
-                          scope="col"
-                          className="whitespace-nowrap px-4 py-3"
-                        >
-                          Tanggal
-                        </th>
-
-                        <th
-                          scope="col"
-                          className="whitespace-nowrap px-4 py-3"
-                        >
-                          Transaksi
-                        </th>
-
-                        <th scope="col" className="whitespace-nowrap px-4 py-3">
-                          Referensi
-                        </th>
-
-                        <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
-                          Jumlah
-                        </th>
-
-                        <th
-                          scope="col"
-                          className="whitespace-nowrap px-4 py-3 text-right"
-                        >
-                          Nominal
-                        </th>
-
-                        <th
-                          scope="col"
-                          className="whitespace-nowrap px-4 py-3 text-right"
-                        >
-                          Saldo Sebelum
-                        </th>
-
-                        <th
-                          scope="col"
-                          className="whitespace-nowrap px-4 py-3 text-right"
-                        >
-                          Saldo Sesudah
-                        </th>
-
-                        <th
-                          scope="col"
-                          className="whitespace-nowrap px-4 py-3"
-                        >
-                          Status Persetujuan
-                        </th>
-                        <th scope="col" className="whitespace-nowrap px-4 py-3">
-                          ID Petugas
-                        </th>
-                        <th scope="col" className="whitespace-nowrap px-4 py-3">
-                          Tanggal Dibuat
-                        </th>
-                      </tr>
-                    </thead>
-
-                    <tbody className="divide-y">
-                      {ledgers.map(
-                        (ledger, index) => (
-                          <tr
-                            key={ledger.id}
-                            className="transition-colors hover:bg-muted/30"
-                          >
-                            <td className="px-4 py-3 text-center text-muted-foreground">
-                              {index + 1}
-                            </td>
-
-                            <td className="whitespace-nowrap px-4 py-3">
-                              {formatDateTime(
-                                ledger.transaction_date,
-                              )}
-                            </td>
-
-                            <td className="whitespace-nowrap px-4 py-3 capitalize">
-                              {formatDepositType(ledger.transaction_type)}
-                            </td>
-
-                            <td className="whitespace-nowrap px-4 py-3">
-                              {[
-                                ledger.reference_type ? formatDepositType(ledger.reference_type) : null,
-                                ledger.reference_id != null ? `ID ${ledger.reference_id}` : null,
-                              ].filter(Boolean).join(" · ") || "-"}
-                            </td>
-
-                            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                              {formatRupiah(ledger.quantity, false)}
-                            </td>
-
-                            <td className="whitespace-nowrap px-4 py-3 text-right font-semibold">
-                              {formatRupiah(
-                                ledger.amount,
-                              )}
-                            </td>
-
-                            <td className="whitespace-nowrap px-4 py-3 text-right">
-                              {formatRupiah(
-                                ledger.balance_before,
-                              )}
-                            </td>
-
-                            <td className="whitespace-nowrap px-4 py-3 text-right font-semibold">
-                              {formatRupiah(
-                                ledger.balance_after,
-                              )}
-                            </td>
-
-                            <td className="px-4 py-3">
-                              <DepositStatusBadge
-                                status={
-                                  ledger.approval_status
-                                }
-                              />
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3">
-                              {ledger.actor_id ?? "-"}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3">
-                              {formatDateTime(ledger.created_at)}
-                            </td>
-                          </tr>
-                        ),
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+              <DepositTable
+                key={detail.id}
+                records={ledgers}
+                columns={depositLedgerColumns}
+                titleLabel="ID Mutasi"
+                fullWidthColumns={["reference", "status"]}
+                emptyMessage="Belum ada mutasi deposit."
+              />
             </div>
           </DetailSection>
           {/* MUTASI DEPOSIT END */}

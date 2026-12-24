@@ -6,15 +6,27 @@ import type {
 
 export const IR_DEPARTMENT_ID = "DP005";
 
-export function isIrMerchandiseOrder(
-    order: {
-        department_id: string | number;
-        product_id?: number | null;
-        serving_locations?: EventOrderServingAllocation[] | null;
-    },
-) {
+export type IrOrderLocationSource = {
+    department_id: string | number;
+    product_id?: number | null;
+    serving_locations?: EventOrderServingAllocation[] | null;
+    location_id?: number | null;
+    location?: EventOrderServingAllocation["location"];
+    serving_location?: string | null;
+};
+
+export function isIrMerchandiseOrder(order: IrOrderLocationSource) {
     return String(order.department_id) === IR_DEPARTMENT_ID && order.product_id != null &&
         !Array.isArray(order.serving_locations);
+}
+
+export function isSavedIrMerchandiseOrder(order: IrOrderLocationSource) {
+    return String(order.department_id) === IR_DEPARTMENT_ID && order.product_id != null &&
+        !(Array.isArray(order.serving_locations) && order.serving_locations.some((allocation) =>
+            isValidServingId(allocation.location_id) || allocation.location?.name?.trim(),
+        )) &&
+        !isValidServingId(order.location_id ?? order.location?.id ?? null) &&
+        !order.location?.name?.trim() && !order.serving_location?.trim();
 }
 
 export function formatIrServingTime(value: string | null | undefined): string {

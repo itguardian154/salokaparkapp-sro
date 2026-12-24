@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
-import type { ReservasiItem } from "../../types/reservasi";
 import {
   checkPrinterConnection,
   type PrinterTicketPayload,
@@ -15,15 +14,15 @@ import { getTicketVisitDate } from "../utils/ticket-date";
 import { getTicketErrorMessage } from "../utils/ticket-error";
 import { PrinterConnectionError, usePrinter } from "./use-printer";
 
-export interface UseCetakTiketOptions {
+export type UseCetakTiketOptions = {
   open: boolean;
   onClose: () => void;
   salesOrderId: number;
-  ticket_created_count: number;
-  ticket_printed_count: number;
-  items: ReservasiItem[];
   onSuccess?: () => void | Promise<void>;
-}
+} & (
+  | { additionTickets?: never; ticket_created_count: number; ticket_printed_count: number }
+  | { additionTickets: TicketData[]; ticket_created_count?: never; ticket_printed_count?: never }
+);
 
 type PrintPhase =
   | "idle"
@@ -31,6 +30,7 @@ type PrintPhase =
   | "sending"
   | "syncing"
   | "sync_failed"
+  | "refresh_failed"
   | "unknown"
   | "done";
 
@@ -63,7 +63,7 @@ export const useCetakTiket = ({
   salesOrderId,
   ticket_created_count,
   ticket_printed_count,
-  items,
+  additionTickets,
   onSuccess,
 }: UseCetakTiketOptions) => {
   const canPrintTicket = hasPermission("sales-order-ticket.print");
@@ -73,6 +73,8 @@ export const useCetakTiket = ({
 
   // Ref mengunci klik secara sinkron sebelum React melakukan render ulang.
   const printLockRef = useRef(false);
+  const syncLockRef = useRef(false);
+  const autoPrintStarted = useRef(false);
   const [printPhase, setPrintPhase] = useState<PrintPhase>("idle");
   const [candidates, setCandidates] = useState<{
     key: string;
@@ -80,8 +82,8 @@ export const useCetakTiket = ({
   } | null>(null);
   const [quantityInput, setQuantityInput] = useState<string | null>(null);
 
-  const remainingQuantity = Math.max(
-    ticket_created_count - ticket_printed_count,
+  const remainingQuantity = additionTickets?.length ?? Math.max(
+    (ticket_created_count ?? 0) - (ticket_printed_count ?? 0),
     0,
   );
   const quantityValue = quantityInput ?? String(remainingQuantity);
@@ -92,17 +94,17 @@ export const useCetakTiket = ({
     requestedQuantity <= remainingQuantity;
 
   const candidateKey = `${salesOrderId}:${quantityValue}`;
-  const candidatesReady = open && candidates?.key === candidateKey;
+  const candidatesReady = open && (additionTickets !== undefined || candidates?.key === candidateKey);
   const tickets = useMemo(
-    () => (candidatesReady ? candidates.tickets : []),
-    [candidatesReady, candidates],
+    () => (candidatesReady ? additionTickets ?? candidates?.tickets ?? [] : []),
+    [candidatesReady, additionTickets, candidates],
   );
 
   // Mengambil kandidat tiket yang belum dicetak.
   useEffect(() => {
     // Jangan mengambil ulang kandidat dari batch yang sudah dikirim
     // atau yang hasil pengirimannya belum dapat dipastikan.
-    if (printLockRef.current) return;
+    if (printLockRef.current || additionTickets) return;
 
     setCandidates(null);
     if (!canPrintTicket || !open || !isValidQuantity) {
@@ -155,18 +157,8 @@ export const useCetakTiket = ({
     isValidQuantity,
     candidateKey,
     salesOrderId,
+    additionTickets,
   ]);
-
-  // Pemetaan harga berdasarkan produk.
-  const productPriceMap = useMemo(() => {
-    const map = new Map<number, number>();
-
-    items.forEach((item) => {
-      map.set(Number(item.product_id), Number(item.unit_price) || 0);
-    });
-
-    return map;
-  }, [items]);
 
   // Konversi data tiket SRO ke format aplikasi printer.
   const printerPayload: PrinterTicketPayload[] = useMemo(() => {
@@ -185,7 +177,7 @@ export const useCetakTiket = ({
         line6: "SALOKA THEME PARK",
       };
     });
-  }, [tickets, productPriceMap]);
+  }, [tickets]);
 
   const isLoading = loadingCandidates;
   const isBusy =
@@ -236,6 +228,73 @@ export const useCetakTiket = ({
     candidatesReady &&
     hasValidCandidates;
 
+  const canRetrySync = open && Boolean(additionTickets) && canPrintTicket &&
+    (printPhase === "sync_failed" || printPhase === "refresh_failed");
+
+  const syncPrintedTickets = async (ticketIds: number[], alreadyConfirmed = false) => {
+    if (syncLockRef.current) return;
+
+    syncLockRef.current = true;
+    setPrintPhase("syncing");
+    try {
+      let statusConfirmed = alreadyConfirmed;
+      if (!alreadyConfirmed) {
+        try {
+          const result = await markTicketsPrinted(salesOrderId, ticketIds);
+          statusConfirmed = Number(result?.sales_order_id) === salesOrderId;
+        } catch {
+          // Request dapat gagal setelah backend memperbarui status tiket.
+        }
+      }
+
+      if (!statusConfirmed) {
+        toast.add({
+          title: "Status cetak batch belum terkonfirmasi",
+          description: additionTickets
+            ? "Coba sinkronkan kembali status cetak."
+            : "Periksa hasil cetak dan status tiket sebelum mencetak lagi.",
+          type: "error",
+        });
+        if (additionTickets) {
+          setPrintPhase("sync_failed");
+          return;
+        }
+      }
+
+      try {
+        await onSuccess?.();
+      } catch {
+        setPrintPhase(statusConfirmed && additionTickets ? "refresh_failed" : "sync_failed");
+        toast.add({
+          title: "Gagal memperbarui detail reservasi",
+          description: additionTickets
+            ? "Muat ulang riwayat penambahan tiket melalui tombol Coba Lagi."
+            : "Periksa hasil cetak dan muat ulang data reservasi sebelum mengirim tiket kembali.",
+          type: "error",
+        });
+        return;
+      }
+
+      if (!statusConfirmed || !onSuccess) {
+        setPrintPhase(statusConfirmed ? "done" : "sync_failed");
+        return;
+      }
+
+      setCandidates(null);
+      setQuantityInput(null);
+      setPrintPhase("idle");
+      printLockRef.current = false;
+      onClose();
+    } finally {
+      syncLockRef.current = false;
+    }
+  };
+
+  const retrySync = async () => {
+    if (!canRetrySync || !additionTickets) return;
+    await syncPrintedTickets(additionTickets.map(({ id }) => id), printPhase === "refresh_failed");
+  };
+
   const handlePrint = async () => {
     if (printLockRef.current || !canPrint) return;
 
@@ -263,7 +322,7 @@ export const useCetakTiket = ({
     try {
       await cetakTiket(payload);
     } catch (err) {
-      const connectionFailed = err instanceof PrinterConnectionError;
+      const connectionFailed = !additionTickets && err instanceof PrinterConnectionError;
       if (connectionFailed) {
         printLockRef.current = false;
       }
@@ -282,52 +341,8 @@ export const useCetakTiket = ({
       return;
     }
 
-    toast.add({ title: "Tiket dikirim ke printer.", type: "success" });
-    setPrintPhase("syncing");
-
-    let statusConfirmed = false;
-    try {
-      const result = await markTicketsPrinted(
-        salesOrderId,
-        payload.map(({ id }) => id),
-      );
-      statusConfirmed = Number(result?.sales_order_id) === salesOrderId;
-    } catch {
-      // Request dapat gagal setelah backend memperbarui status tiket.
-    }
-
-    if (!statusConfirmed) {
-      toast.add({
-        title: "Status cetak batch belum terkonfirmasi",
-        description:
-          "Periksa hasil cetak dan status tiket sebelum mencetak lagi.",
-        type: "error",
-      });
-    }
-
-    try {
-      await onSuccess?.();
-    } catch {
-      setPrintPhase("sync_failed");
-      toast.add({
-        title: "Gagal memperbarui detail reservasi",
-        description:
-          "Periksa hasil cetak dan muat ulang data reservasi sebelum mengirim tiket kembali.",
-        type: "error",
-      });
-      return;
-    }
-
-    if (!statusConfirmed || !onSuccess) {
-      setPrintPhase(statusConfirmed ? "done" : "sync_failed");
-      return;
-    }
-
-    setCandidates(null);
-    setQuantityInput(null);
-    setPrintPhase("idle");
-    printLockRef.current = false;
-    onClose();
+    toast.add({ title: "Tiket dikirim ke printer.", type: additionTickets ? "info" : "success" });
+    await syncPrintedTickets(payload.map(({ id }) => id));
   };
 
   const handleClose = () => {
@@ -341,6 +356,16 @@ export const useCetakTiket = ({
     onClose();
   };
 
+  const startAutomaticPrint = useEffectEvent(() => {
+    if (autoPrintStarted.current) return;
+    autoPrintStarted.current = true;
+    void handlePrint();
+  });
+
+  useEffect(() => {
+    if (additionTickets && canPrint) startAutomaticPrint();
+  }, [additionTickets, canPrint]);
+
   const changeQuantity = (value: string) => {
     setCandidates(null);
     setQuantityInput(value);
@@ -352,6 +377,8 @@ export const useCetakTiket = ({
     isBusy,
     isLoading,
     canPrint,
+    canRetrySync,
+    retrySync,
     printPhase,
     candidatesReady,
     candidateCount: printerPayload.length,

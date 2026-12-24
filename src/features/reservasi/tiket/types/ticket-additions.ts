@@ -1,8 +1,10 @@
+import type { Ticket } from "./tiket";
+
 export type TicketAdditionTransaction = {
   id: number;
   quantity?: number | string | null;
   tickets_count?: number | string | null;
-  tickets?: unknown[] | null;
+  tickets?: Partial<Pick<Ticket, "is_printed">>[] | null;
   created_at?: string | null;
 };
 
@@ -24,6 +26,13 @@ export type TicketAdditionResponse<T = unknown> = {
   error?: string;
   errors?: Record<string, string | string[]>;
   data?: T;
+};
+
+export type TicketAdditionResult = {
+  id: number;
+  sales_order_id: number | null;
+  quantity: number;
+  tickets: (Ticket & { sales_order_ticket_addition_id: number | null })[];
 };
 
 export type TicketAdditionPreviewData = {

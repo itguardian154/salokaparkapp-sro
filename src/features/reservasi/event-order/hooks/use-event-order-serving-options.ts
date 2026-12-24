@@ -6,7 +6,7 @@ import type { LokasiPenyajianRecord } from "@/features/master/lokasi-penyajian/t
 import { getFoodServingTypes } from "../../service/reservasi-service";
 import type { FoodServingType } from "../../types/reservasi";
 
-export function useEventOrderServingOptions(open: boolean, servingLocationOnly: boolean, usesServingAllocations: boolean) {
+export function useEventOrderServingOptions(open: boolean, loadServingTypes: boolean) {
     const [lokasiPenyajianOptions, setLokasiPenyajianOptions] =
         useState<LokasiPenyajianRecord[]>([]);
 
@@ -66,7 +66,7 @@ export function useEventOrderServingOptions(open: boolean, servingLocationOnly: 
     }, [open]);
 
     useEffect(() => {
-        if (!open || servingLocationOnly || !usesServingAllocations) return;
+        if (!open || !loadServingTypes) return;
 
         const controller = new AbortController();
         async function loadFoodServingTypes() {
@@ -89,7 +89,7 @@ export function useEventOrderServingOptions(open: boolean, servingLocationOnly: 
 
         void loadFoodServingTypes();
         return () => controller.abort();
-    }, [open, servingLocationOnly, usesServingAllocations]);
+    }, [open, loadServingTypes]);
 
     return {
         lokasiPenyajianOptions,

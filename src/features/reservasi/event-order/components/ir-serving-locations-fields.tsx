@@ -21,6 +21,9 @@ type IrServingLocationsFieldsProps = {
     locationDisabled: boolean;
     servingTypes: FoodServingType[];
     loadingServingTypes: boolean;
+    locationsOnly?: boolean;
+    saving?: boolean;
+    allowEmptyLocation?: boolean;
     onChange: (allocations: EventOrderServingAllocation[]) => void;
 };
 
@@ -33,6 +36,9 @@ export default function IrServingLocationsFields({
     locationDisabled,
     servingTypes,
     loadingServingTypes,
+    locationsOnly = false,
+    saving = false,
+    allowEmptyLocation = false,
     onChange,
 }: IrServingLocationsFieldsProps) {
     const split = allocations.length > 1;
@@ -60,6 +66,7 @@ export default function IrServingLocationsFields({
                     type="button"
                     variant="primer"
                     size="lg"
+                    disabled={locationsOnly}
                     onClick={() => onChange([...allocations, createServingAllocation()])}
                 >
                     <Plus aria-hidden="true" />
@@ -87,7 +94,7 @@ export default function IrServingLocationsFields({
                                 type="button"
                                 variant="destructive"
                                 size="lg"
-                                disabled={!split}
+                                disabled={locationsOnly || !split}
                                 aria-label={`Hapus lokasi ${index + 1}`}
                                 onClick={() => removeAllocation(index)}
                             >
@@ -98,9 +105,9 @@ export default function IrServingLocationsFields({
                         <Field className="min-w-0">
                             <FieldLabel htmlFor={`${idPrefix}-location-${index}`}>Tempat Penyajian</FieldLabel>
                             <Select
-                                value={selectedId == null ? null : String(selectedId)}
-                                disabled={locationDisabled}
-                                required
+                                value={selectedId == null ? (allowEmptyLocation ? "none" : null) : String(selectedId)}
+                                disabled={locationDisabled || saving}
+                                required={!allowEmptyLocation}
                                 onValueChange={(value) => {
                                     const location = locations.find((entry) => String(entry.id) === value);
                                     if (value === String(selectedId) && !location) return;
@@ -116,6 +123,7 @@ export default function IrServingLocationsFields({
                                     </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent align="start" alignItemWithTrigger={false}>
+                                    {allowEmptyLocation && <SelectItem value="none">Tanpa lokasi</SelectItem>}
                                     {selectedId != null && !knownLocation && (
                                         <SelectItem value={String(selectedId)}>
                                             <span className="whitespace-normal wrap-anywhere">{savedLocation || `Lokasi #${selectedId}`}</span>
@@ -134,6 +142,8 @@ export default function IrServingLocationsFields({
                             <Input
                                 id={`${idPrefix}-detail-${index}`}
                                 value={allocation.location_detail ?? ""}
+                                maxLength={locationsOnly ? 255 : undefined}
+                                disabled={saving}
                                 onChange={(event) => updateAllocation(index, { location_detail: event.target.value })}
                             />
                         </Field>
@@ -144,7 +154,7 @@ export default function IrServingLocationsFields({
                                 type="text"
                                 inputMode="numeric"
                                 value={quantity === "" ? "" : formatIrQuantity(quantity, false)}
-                                disabled={!split}
+                                disabled={locationsOnly || !split}
                                 onChange={(event) => {
                                     const value = event.currentTarget.value;
                                     if (/^\d*$/.test(value) && Number.isSafeInteger(Number(value))) {
@@ -154,12 +164,13 @@ export default function IrServingLocationsFields({
                                     }
                                 }}
                             />
-                            {split && <FieldDescription>Maksimal {formatIrQuantity(maxQuantity)} pax.</FieldDescription>}
+                            {split && !locationsOnly && <FieldDescription>Maksimal {formatIrQuantity(maxQuantity)} pax.</FieldDescription>}
                         </Field>
                         <Field>
                             <FieldLabel htmlFor={`${idPrefix}-serving-type-${index}`}>Jenis Penyajian</FieldLabel>
                             <Select
                                 value={servingTypeId == null ? null : String(servingTypeId)}
+                                disabled={locationsOnly}
                                 required
                                 onValueChange={(value) => {
                                     const option = servingTypes.find((item) => String(item.id) === value);

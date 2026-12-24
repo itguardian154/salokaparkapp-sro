@@ -3,6 +3,7 @@ import { FaFilePdf, FaUpload, FaXmark } from "react-icons/fa6";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { EventOrderFile } from "../hooks/use-event-order-attachments";
+import type { EventOrderAttachment } from "../../types/reservasi";
 
 type EventOrderAttachmentsProps = {
     files: EventOrderFile[];
@@ -10,6 +11,8 @@ type EventOrderAttachmentsProps = {
     onDraggingChange: (value: boolean) => void;
     onAdd: (files: FileList) => void;
     onRemove: (file: File) => void;
+    disabled?: boolean;
+    savedFiles?: (string | File | EventOrderAttachment)[];
 };
 
 const formatFileSize = (size: number) =>
@@ -18,9 +21,29 @@ const formatFileSize = (size: number) =>
         : `${Math.max(1, Math.round(size / 1024))} KB`;
 
 export default function EventOrderAttachments({
-    files, dragging, onDraggingChange, onAdd, onRemove,
+    files, dragging, onDraggingChange, onAdd, onRemove, disabled = false, savedFiles = [],
 }: EventOrderAttachmentsProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const attachments = [
+        ...files.map(({ file, previewUrl }) => ({
+            key: `${file.name}-${file.size}-${file.lastModified}`,
+            name: file.name,
+            size: file.size,
+            previewUrl,
+            file,
+        })),
+        ...savedFiles
+            .filter((attachment) => !(attachment instanceof File))
+            .map((attachment, index) => ({
+                key: `saved-${index}`,
+                name: typeof attachment === "string"
+                    ? attachment.split(/[?#]/, 1)[0]?.split("/").pop() || "Lampiran"
+                    : attachment.name,
+                size: typeof attachment === "string" ? undefined : attachment.size,
+                previewUrl: undefined,
+                file: undefined,
+            })),
+    ];
 
     return (
         <Field className="mt-5">
@@ -29,6 +52,7 @@ export default function EventOrderAttachments({
             <Input
                 ref={fileInputRef}
                 type="file"
+                disabled={disabled}
                 accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
                 className="sr-only"
                 onChange={(event) => {
@@ -42,18 +66,20 @@ export default function EventOrderAttachments({
 
             <button
                 type="button"
+                disabled={disabled}
                 onClick={() => fileInputRef.current?.click()}
                 onDragOver={(event) => {
                     event.preventDefault();
-                    onDraggingChange(true);
+                    if (!disabled) onDraggingChange(true);
                 }}
                 onDragLeave={() => onDraggingChange(false)}
                 onDrop={(event) => {
                     event.preventDefault();
+                    if (disabled) return;
                     onDraggingChange(false);
                     onAdd(event.dataTransfer.files);
                 }}
-                className={`flex min-h-20 w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-3 text-center ${
+                className={`flex min-h-20 w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-3 text-center disabled:cursor-not-allowed disabled:opacity-60 ${
                     dragging
                         ? "border-blue-500 bg-blue-50"
                         : "border-blue-200 hover:bg-blue-50/50 dark:border-slate-600"
@@ -68,16 +94,16 @@ export default function EventOrderAttachments({
                 </span>
             </button>
 
-            {files.map(({ file, previewUrl }) => {
+            {attachments.map(({ key, name, size, file, previewUrl }) => {
                 return (
                     <div
-                        key={`${file.name}-${file.size}-${file.lastModified}`}
+                        key={key}
                         className="flex items-center gap-3 rounded-lg border p-2"
                     >
                         {previewUrl ? (
                             <img
                                 src={previewUrl}
-                                alt={file.name}
+                                alt={name}
                                 className="h-10 w-10 rounded-md object-cover"
                             />
                         ) : (
@@ -88,21 +114,24 @@ export default function EventOrderAttachments({
 
                         <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium">
-                                {file.name}
+                                {name}
                             </span>
-                            <span className="text-xs text-slate-500">
-                                {formatFileSize(file.size)}
-                            </span>
+                            {size != null && (
+                                <span className="text-xs text-slate-500">{formatFileSize(size)}</span>
+                            )}
                         </span>
 
-                        <button
-                            type="button"
-                            aria-label={`Hapus file ${file.name}`}
-                            onClick={() => onRemove(file)}
-                            className="rounded-md p-2 text-slate-500 hover:text-red-600"
-                        >
-                            <FaXmark />
-                        </button>
+                        {file && (
+                            <button
+                                type="button"
+                                aria-label={`Hapus file ${name}`}
+                                disabled={disabled}
+                                onClick={() => onRemove(file)}
+                                className="rounded-md p-2 text-slate-500 hover:text-red-600"
+                            >
+                                <FaXmark />
+                            </button>
+                        )}
                     </div>
                 );
             })}

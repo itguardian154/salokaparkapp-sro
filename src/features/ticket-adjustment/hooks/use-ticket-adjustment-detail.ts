@@ -1,5 +1,5 @@
 import axios from "axios";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 
 type DetailRequest = { id: string; attempt: number };
@@ -13,12 +13,14 @@ export function useTicketAdjustmentDetail<T>(
   getDetail: (id: string, signal: AbortSignal) => Promise<T>,
   notFoundMessage: string,
   loadErrorMessage: string,
+  { keepDetailWhileLoading = false } = {},
 ) {
   const { id = "" } = useParams();
   const validId = /^[1-9]\d*$/.test(id);
   const [result, setResult] = useState<DetailResult<T>>();
   const [attempt, setAttempt] = useState(0);
   const request = useMemo(() => ({ id, attempt }), [id, attempt]);
+  const retry = useCallback(() => setAttempt((current) => current + 1), []);
 
   useEffect(() => {
     if (!validId) return;
@@ -47,13 +49,14 @@ export function useTicketAdjustmentDetail<T>(
   }, [getDetail, loadErrorMessage, notFoundMessage, request, validId]);
 
   const currentResult = result?.request === request ? result : undefined;
+  const displayedResult = currentResult ?? (keepDetailWhileLoading && result?.request.id === id ? result : undefined);
   const failure = currentResult && "error" in currentResult ? currentResult : undefined;
 
   return {
-    detail: currentResult && "detail" in currentResult ? currentResult.detail : undefined,
+    detail: displayedResult && "detail" in displayedResult ? displayedResult.detail : undefined,
     error: validId ? failure?.error : notFoundMessage,
     canRetry: Boolean(failure && !failure.notFound),
-    retry: () => setAttempt((current) => current + 1),
+    retry,
     replaceDetail: (detail: T) => setResult((current) =>
       current?.request === request ? { request, detail } : current),
   };

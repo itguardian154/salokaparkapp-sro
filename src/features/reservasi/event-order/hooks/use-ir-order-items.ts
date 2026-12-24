@@ -1,6 +1,5 @@
 import { useMemo } from "react";
-import type { EventOrderServingAllocation } from "../../types/reservasi";
-import { findIrPackageItem, IR_DEPARTMENT_ID, isIrMerchandiseOrder } from "../utils/ir-serving-locations";
+import { findIrPackageItem, IR_DEPARTMENT_ID, isIrMerchandiseOrder, type IrOrderLocationSource } from "../utils/ir-serving-locations";
 
 export type IrOrderItem = {
     id: number | string;
@@ -15,24 +14,25 @@ export type IrOrderItem = {
 
 export type IrOrderItems = { all: IrOrderItem[]; food: IrOrderItem[]; merchandise: IrOrderItem[] };
 
-type IrOrderSource = {
+type IrOrderSource = IrOrderLocationSource & {
     id?: number | string;
-    department_id: string | number;
-    product_id?: number | null;
     product_code?: string | null;
     product_description?: string | null;
     quantity?: number | string | null;
     unit_price?: number | string | null;
-    serving_locations?: EventOrderServingAllocation[] | null;
 };
 
-export function groupIrOrderItems(items: IrOrderItem[] | undefined, orders: readonly IrOrderSource[]): IrOrderItems {
+export function groupIrOrderItems(
+    items: IrOrderItem[] | undefined,
+    orders: readonly IrOrderSource[],
+    isMerchandise = isIrMerchandiseOrder,
+): IrOrderItems {
     const groups: IrOrderItems = { all: items ?? [], food: [], merchandise: [] };
     orders.forEach((order, index) => {
         if (String(order.department_id) !== IR_DEPARTMENT_ID || order.product_id == null) return;
 
         const invoiceItem = findIrPackageItem({ ...order, unit_price: order.unit_price ?? null }, groups.all);
-        const merchandise = isIrMerchandiseOrder(order);
+        const merchandise = isMerchandise(order);
         const item: IrOrderItem = {
             ...invoiceItem,
             id: merchandise ? order.id ?? `ir-${index}` : invoiceItem?.id ?? order.id ?? `ir-${index}`,
@@ -50,6 +50,10 @@ export function groupIrOrderItems(items: IrOrderItem[] | undefined, orders: read
     return groups;
 }
 
-export const useIrOrderItems = (items: IrOrderItem[] | undefined, orders: readonly IrOrderSource[]) => {
-    return useMemo(() => groupIrOrderItems(items, orders), [items, orders]);
+export const useIrOrderItems = (
+    items: IrOrderItem[] | undefined,
+    orders: readonly IrOrderSource[],
+    isMerchandise = isIrMerchandiseOrder,
+) => {
+    return useMemo(() => groupIrOrderItems(items, orders, isMerchandise), [items, orders, isMerchandise]);
 };

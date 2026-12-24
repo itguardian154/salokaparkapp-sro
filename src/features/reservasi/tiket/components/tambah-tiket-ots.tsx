@@ -1,5 +1,6 @@
 import DetailSection from "@/components/detail-page/detail-section";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
 import { getActivePaymentMethods, getPaymentMethodErrorMessage } from "@/features/konfigurasi/metode/service/payment-method";
 import type { PaymentMethodRecord } from "@/features/konfigurasi/metode/types/payment-method";
@@ -9,6 +10,8 @@ import { useEffect, useState } from "react";
 import type { ReservasiItem } from "../../types/reservasi";
 import { useCreateTicketAddition } from "../hooks/use-create-ticket-addition";
 import type { TicketAdditionTransaction } from "../types/ticket-additions";
+import type { Ticket as TicketData } from "../types/tiket";
+import CetakTiketModal from "./cetak-tiket";
 import TambahTiketOtsModal from "./tambah-tiket-ots-modal";
 
 type TambahTiketOtsProps = {
@@ -29,18 +32,48 @@ export default function TambahTiketOts({
   onSuccess,
 }: TambahTiketOtsProps) {
   const canCreateTicketAddition = hasPermission("sales-order-ticket-addtional.create");
+  const canPrintTicket = hasPermission("sales-order-ticket.print");
   const [modalOpen, setModalOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
+  const [printBatch, setPrintBatch] = useState<{ id: number; tickets: TicketData[]; signal: AbortSignal }>();
+  const [pendingAdditionIds, setPendingAdditionIds] = useState<Set<number>>(() => new Set());
   const [paymentMethodsResult, setPaymentMethodsResult] = useState<{ methods: PaymentMethodRecord[]; error?: string }>();
   const [paymentMethodsAttempt, setPaymentMethodsAttempt] = useState(0);
   const { preview, previewing, submitting, requestPreview, clearPreview, submit } =
-    useCreateTicketAddition(salesOrderId, async (signal) => {
+    useCreateTicketAddition(salesOrderId, canPrintTicket, async (signal, additionId, tickets) => {
       setModalOpen(false);
+      if (additionId !== undefined) {
+        setPendingAdditionIds((ids) => new Set(ids).add(additionId));
+      }
+
+      if (canPrintTicket && additionId !== undefined && tickets.length > 0) {
+        setPrintBatch({ id: additionId, tickets, signal });
+        setPrintOpen(true);
+        return;
+      }
+
+      toast.add({
+        title: "Tiket OTS menunggu cetak.",
+        description: canPrintTicket
+          ? "Cetak otomatis belum tersedia. Buka Daftar Tiket untuk mencetak."
+          : "Petugas yang memiliki akses cetak dapat mencetaknya dari Daftar Tiket.",
+        type: "info",
+      });
       await onSuccess(signal);
     });
   const product = items?.find((item) => item.is_ticket === true);
   const hasNoTicketItems = items?.every((item) => item.is_ticket === false) === true;
-  const rows = Array.isArray(transactions) ? transactions : [];
   const historyAvailable = Array.isArray(transactions) || (ticketAdditionTotal != null && Number(ticketAdditionTotal) === 0);
+  const pendingIds = new Set(pendingAdditionIds);
+  const rows = (Array.isArray(transactions) ? transactions : []).filter((transaction) => {
+    const tickets = transaction.tickets;
+    if (Array.isArray(tickets) && tickets.some((ticket) => ticket?.is_printed === false)) {
+      pendingIds.add(transaction.id);
+    } else if (Array.isArray(tickets) && tickets.length > 0 && tickets.every((ticket) => ticket?.is_printed === true)) {
+      pendingIds.delete(transaction.id);
+    }
+    return !pendingIds.has(transaction.id);
+  });
 
   useEffect(() => {
     if (!modalOpen || hasNoTicketItems) return;
@@ -65,7 +98,7 @@ export default function TambahTiketOts({
   }, [modalOpen, hasNoTicketItems, paymentMethodsAttempt]);
 
   function openModal() {
-    if (!canCreateTicketAddition) return;
+    if (!canCreateTicketAddition || printOpen) return;
     setPaymentMethodsResult(undefined);
     setModalOpen(true);
   }
@@ -78,6 +111,19 @@ export default function TambahTiketOts({
   function closeModal() {
     clearPreview();
     setModalOpen(false);
+  }
+
+  async function completePrint(batch: NonNullable<typeof printBatch>) {
+    await onSuccess(batch.signal);
+    if (batch.signal.aborted) return;
+
+    setPendingAdditionIds((ids) => {
+      const remaining = new Set(ids);
+      remaining.delete(batch.id);
+      return remaining;
+    });
+    setPrintBatch(undefined);
+    toast.add({ title: "Transaksi penambahan tiket OTS berhasil.", type: "success" });
   }
 
   return (
@@ -93,7 +139,7 @@ export default function TambahTiketOts({
           size="lg"
           className="gap-2 max-sm:text-xs"
           onClick={openModal}
-          disabled={hasNoTicketItems || previewing || submitting}
+          disabled={hasNoTicketItems || previewing || submitting || printOpen}
         >
           <TicketPlus size={16} aria-hidden="true" />
           Tambah Tiket
@@ -146,10 +192,21 @@ export default function TambahTiketOts({
           preview={preview}
           previewing={previewing}
           submitting={submitting}
+          printAfterSave={canPrintTicket}
           onClose={closeModal}
           onBack={clearPreview}
           onPreview={requestPreview}
           onConfirm={submit}
+        />
+      )}
+      {canPrintTicket && printBatch && (
+        <CetakTiketModal
+          key={printBatch.id}
+          open={printOpen}
+          salesOrderId={salesOrderId}
+          additionTickets={printBatch.tickets}
+          onClose={() => setPrintOpen(false)}
+          onSuccess={() => completePrint(printBatch)}
         />
       )}
     </DetailSection>

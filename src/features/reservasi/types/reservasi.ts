@@ -349,6 +349,17 @@ export type EventOrderServingUpdate = {
     orderIndex: number;
 } & Partial<Pick<CreateReservasiEventOrder, "serving_locations" | "serving_time">>;
 
+export type UpdateEventOrderServingLocationPayload =
+    | Pick<ReservasiDetailEO, "location_id" | "location_detail">
+    | {
+        serving_locations: {
+            location_id: number;
+            location_detail: string | null;
+            quantity: number;
+            serving_type_id: number;
+        }[];
+    };
+
 export type ReservasiDetailEO = EventOrderRefund & {
     id: number;
     sales_order_id: number;

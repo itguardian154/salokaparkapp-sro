@@ -1,9 +1,19 @@
 import type { dataTableFeatures } from "@/components/data-table/table-features";
 import { Badge } from "@/components/ui/badge";
-import { formatRupiah, formatTanggal } from "@/lib/utils";
+import { formatDateTime, formatRupiah, formatTanggal } from "@/lib/utils";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
-import { depositAdjustmentTypeLabels, depositVoucherTypeLabels, type DepositAdjustmentRecord, type DepositDetail } from "./types/deposit";
+import TicketAdjustmentApprovalFooter from "../components/ticket-adjustment-approval-footer";
+import {
+  depositAdjustmentTypeLabels,
+  // depositStatusLabels,
+  depositVoucherTypeLabels,
+  formatDepositType,
+  type DepositAdjustmentRecord,
+  type DepositAdjustmentType,
+  type DepositDetail,
+  type DepositLedger,
+} from "./types/deposit";
 
 export const depositNumberHeader = "Nomor Deposit";
 
@@ -25,6 +35,17 @@ function getDepositStatusVariant(status: string | null | undefined) {
   }
 
   return depositStatusVariants.get(value) ?? "muted";
+}
+
+function DepositTableStatus({ status, label }: { status?: string | null; label?: string | null }) {
+  return (
+    <Badge
+      variant={getDepositStatusVariant(status)}
+      className="max-w-full whitespace-normal wrap-break-word px-3 capitalize md:min-w-32"
+    >
+      {label || status?.replaceAll("_", " ") || "-"}
+    </Badge>
+  );
 }
 
 export function getDepositColumns(): ColumnDef<typeof dataTableFeatures, DepositDetail, unknown>[] {
@@ -65,24 +86,6 @@ export function getDepositColumns(): ColumnDef<typeof dataTableFeatures, Deposit
       cell: ({ row }) => row.original.partner_branch_name || "-",
     },
     {
-      id: "sales_order_number",
-      header: "Sales Order",
-      cell: ({ row }) => {
-        const numbers = [...new Set((row.original.sources ?? [])
-          .map((source) => source.sales_order_number)
-          .filter(Boolean))];
-        return numbers.join(", ") || "-";
-      },
-    },
-    {
-      id: "tickets",
-      header: "Total Tiket",
-      meta: { alignment: "center", numeric: true },
-      cell: ({ row }) => (row.original.sources ?? [])
-        .reduce((sum, source) => sum + (source.tickets?.length ?? 0), 0)
-        .toLocaleString("id-ID"),
-    },
-    {
       accessorKey: "balance",
       header: "Saldo Deposit",
       meta: { alignment: "right", numeric: true },
@@ -97,19 +100,12 @@ export function getDepositColumns(): ColumnDef<typeof dataTableFeatures, Deposit
       accessorKey: "status",
       header: "Status",
       meta: { alignment: "center" },
-      cell: ({ row: { original: deposit } }) => (
-        <Badge
-          variant={getDepositStatusVariant(deposit.status)}
-          className="max-w-full whitespace-normal wrap-break-word px-3 capitalize md:min-w-32"
-        >
-          {deposit.status?.replaceAll("_", " ") || "-"}
-        </Badge>
-      ),
+      cell: ({ row }) => <DepositTableStatus status={row.original.status} />,
     },
   ];
 }
 
-export function getDepositAdjustmentColumns(): ColumnDef<typeof dataTableFeatures, DepositAdjustmentRecord, unknown>[] {
+export function getDepositAdjustmentColumns(onRefresh: () => void): ColumnDef<typeof dataTableFeatures, DepositAdjustmentRecord, unknown>[] {
   return [
     {
       id: "number",
@@ -118,12 +114,7 @@ export function getDepositAdjustmentColumns(): ColumnDef<typeof dataTableFeature
       cell: ({ row, table }) => row.index + (table.options.meta?.firstRowNumber ?? 1),
       enableHiding: false,
     },
-    {
-      accessorKey: "id",
-      header: "ID Penyesuaian",
-      enableHiding: false,
-      cell: ({ row }) => row.original.id,
-    },
+
     {
       accessorKey: "transaction_date",
       header: "Tanggal Transaksi",
@@ -132,12 +123,16 @@ export function getDepositAdjustmentColumns(): ColumnDef<typeof dataTableFeature
     {
       accessorKey: "type",
       header: "Jenis Penyesuaian",
-      cell: ({ row }) => depositAdjustmentTypeLabels[row.original.type] ?? (row.original.type?.replaceAll("_", " ") || "-"),
+      cell: ({ row }) => depositAdjustmentTypeLabels[row.original.type as DepositAdjustmentType] ?? (row.original.type?.replaceAll("_", " ") || "-"),
     },
     {
       accessorKey: "details",
-      header: "Rincian Voucher",
+      header: "Rincian",
       cell: ({ row }) => {
+        if (row.original.product) {
+          return <span className="wrap-anywhere font-semibold">{row.original.product.name}</span>;
+        }
+
         const details = row.original.details ?? [];
         if (details.length === 0) return "-";
 
@@ -169,18 +164,6 @@ export function getDepositAdjustmentColumns(): ColumnDef<typeof dataTableFeature
       cell: ({ row }) => formatRupiah(row.original.amount),
     },
     {
-      accessorKey: "balance_before",
-      header: "Saldo Sebelum",
-      meta: { alignment: "right", numeric: true },
-      cell: ({ row }) => formatRupiah(row.original.balance_before),
-    },
-    {
-      accessorKey: "balance_after",
-      header: "Saldo Sesudah",
-      meta: { alignment: "right", numeric: true },
-      cell: ({ row }) => formatRupiah(row.original.balance_after),
-    },
-    {
       accessorKey: "notes",
       header: "Catatan",
       cell: ({ row }) => <span className="wrap-anywhere">{row.original.notes || "-"}</span>,
@@ -190,13 +173,69 @@ export function getDepositAdjustmentColumns(): ColumnDef<typeof dataTableFeature
       header: "Status",
       meta: { alignment: "center" },
       cell: ({ row }) => (
-        <Badge
-          variant={getDepositStatusVariant(row.original.status)}
-          className="max-w-full whitespace-normal wrap-break-word px-3 capitalize md:min-w-32"
-        >
-          {row.original.status_label || row.original.status?.replaceAll("_", " ") || "-"}
-        </Badge>
+        <DepositTableStatus status={row.original.status} label={row.original.status_label} />
+      ),
+    },
+    {
+      id: "actions",
+      header: "Aksi",
+      meta: { alignment: "right" },
+      enableHiding: false,
+      cell: ({ row: { original: adjustment } }) => (
+        <TicketAdjustmentApprovalFooter
+          key={adjustment.status}
+          document="DepositAdjustment"
+          id={adjustment.id}
+          referenceNumber={`#${adjustment.id} (${adjustment.deposit_number}, ${formatRupiah(adjustment.amount)})`}
+          onRefresh={onRefresh}
+          layout="compact"
+        />
       ),
     },
   ];
 }
+
+export const depositLedgerColumns: ColumnDef<typeof dataTableFeatures, DepositLedger, unknown>[] = [
+  {
+    id: "number",
+    header: "#",
+    meta: { alignment: "center", numeric: true },
+    cell: ({ row, table }) => row.index + (table.options.meta?.firstRowNumber ?? 1),
+    enableHiding: false,
+  },
+  {
+    accessorKey: "transaction_date",
+    header: "Tanggal Transaksi",
+    cell: ({ row }) => formatDateTime(row.original.transaction_date),
+  },
+  {
+    accessorKey: "transaction_type",
+    header: "Jenis Transaksi",
+    cell: ({ row }) => formatDepositType(row.original.transaction_type),
+  },
+
+  {
+    accessorKey: "quantity",
+    header: "Jumlah",
+    meta: { alignment: "center", numeric: true },
+    cell: ({ row }) => formatRupiah(row.original.quantity, false),
+  },
+  {
+    accessorKey: "amount",
+    header: "Nominal",
+    meta: { alignment: "right", numeric: true },
+    cell: ({ row }) => formatRupiah(row.original.amount),
+  },
+  {
+    accessorKey: "balance_before",
+    header: "Saldo Sebelum",
+    meta: { alignment: "right", numeric: true },
+    cell: ({ row }) => formatRupiah(row.original.balance_before),
+  },
+  {
+    accessorKey: "balance_after",
+    header: "Saldo Sesudah",
+    meta: { alignment: "right", numeric: true },
+    cell: ({ row }) => formatRupiah(row.original.balance_after),
+  },
+];

@@ -57,6 +57,7 @@ type TambahTiketOtsModalProps = {
   preview?: TicketAdditionPreview;
   previewing: boolean;
   submitting: boolean;
+  printAfterSave: boolean;
   onClose: () => void;
   onBack: () => void;
   onPreview: (
@@ -118,11 +119,11 @@ function PreviewTiketOts({
 
     ...(showPrice && data?.total_amount != null
       ? [
-          [
-            "Total Harga Tiket OTS",
-            formatRupiah(data.total_amount),
-          ],
-        ]
+        [
+          "Total Harga Tiket OTS",
+          formatRupiah(data.total_amount),
+        ],
+      ]
       : []),
 
     ...(data?.paid_amount != null
@@ -131,11 +132,11 @@ function PreviewTiketOts({
 
     ...(showPrice && data?.remaining_amount != null
       ? [
-          [
-            "Sisa Tagihan",
-            formatRupiah(data.remaining_amount),
-          ],
-        ]
+        [
+          "Sisa Tagihan",
+          formatRupiah(data.remaining_amount),
+        ],
+      ]
       : []),
 
     ...(paymentStatus
@@ -198,8 +199,8 @@ export default function TambahTiketOtsModal({
   preview,
   previewing,
   submitting,
+  printAfterSave,
   onClose,
-  onBack,
   onPreview,
   onConfirm,
 }: TambahTiketOtsModalProps) {
@@ -305,7 +306,7 @@ export default function TambahTiketOtsModal({
 
   const currentPrice =
     pricePreview?.salesOrderId === salesOrderId &&
-    pricePreview.quantity === ticketCount
+      pricePreview.quantity === ticketCount
       ? pricePreview
       : undefined;
 
@@ -354,10 +355,10 @@ export default function TambahTiketOtsModal({
     total === undefined
       ? ""
       : String(
-          Number(
-            Math.max(0, total - enteredTotal).toFixed(2),
-          ),
-        );
+        Number(
+          Math.max(0, total - enteredTotal).toFixed(2),
+        ),
+      );
 
   const methodsUnavailable =
     paymentMethodsLoading ||
@@ -369,7 +370,7 @@ export default function TambahTiketOtsModal({
     : submitting
       ? "Menambahkan tiket..."
       : preview
-        ? "Konfirmasi Tambah Tiket"
+        ? printAfterSave ? "Tambah & Cetak Tiket" : "Simpan untuk Dicetak"
         : "Lihat Preview";
 
   function handleClose() {
@@ -541,13 +542,11 @@ export default function TambahTiketOtsModal({
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"
-            variant={
-              preview ? "outline" : "destructive"
-            }
-            onClick={preview ? onBack : handleClose}
+            variant="destructive"
+            onClick={handleClose}
             disabled={busy}
           >
-            {preview ? "Kembali" : "Batal"}
+            Batal
           </Button>
 
           <Button
@@ -812,8 +811,8 @@ export default function TambahTiketOtsModal({
                         priceLoading && isAutoAmount
                           ? ""
                           : formatRupiahInput(
-                              payment.amount ?? autoAmount,
-                            )
+                            payment.amount ?? autoAmount,
+                          )
                       }
                       disabled={busy || priceLoading}
                       onChange={(event) => {

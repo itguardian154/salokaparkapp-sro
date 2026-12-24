@@ -59,6 +59,7 @@ type EventOrderContentProps = {
     item: EventOrderDisplayData;
     irItems?: IrOrderItems;
     irOrders?: EventOrderDisplayData[];
+    isMerchandise?: typeof isIrMerchandiseOrder;
     onEdit?: () => void;
     status?: {
         label: string;
@@ -96,14 +97,18 @@ const getIrPackageServing = (order: EventOrderDisplayData, items: IrOrderItems["
     return { servingByItem, description: remainingDescription };
 };
 
-function buildIrPackageCards(orders: EventOrderDisplayData[], irItems?: IrOrderItems) {
+function buildIrPackageCards(
+    orders: EventOrderDisplayData[],
+    irItems: IrOrderItems | undefined,
+    isMerchandise: typeof isIrMerchandiseOrder,
+) {
     const foodItems = irItems?.food ?? [];
     const cards = new Map<string, IrOrderCardItem>();
     const legacyServing = new Map<string | number, IrPackageServing>();
     const requestDescriptions = new Set<string>();
 
     orders.forEach((order, index) => {
-        if (isIrMerchandiseOrder(order)) {
+        if (isMerchandise(order)) {
             if (order.description?.trim()) requestDescriptions.add(order.description);
             return;
         }
@@ -233,13 +238,14 @@ const EventOrderContent = ({
     item,
     irItems,
     irOrders,
+    isMerchandise = isIrMerchandiseOrder,
     onEdit,
     status,
 }: EventOrderContentProps) => {
     const isIR = String(item.department_id) === IR_DEPARTMENT_ID;
     const isFinance = String(item.department_id) === "DP013";
     const orders = useMemo(() => isIR && irOrders?.length ? irOrders : [item], [isIR, irOrders, item]);
-    const irSummary = isIR ? buildIrPackageCards(orders, irItems) : undefined;
+    const irSummary = isIR ? buildIrPackageCards(orders, irItems, isMerchandise) : undefined;
     const financeDescriptions = isFinance ? readEventOrderDescriptions(item.description, item.refund_description) : null;
     const requestDescriptions = irSummary?.requestDescriptions ?? [
         financeDescriptions ? financeDescriptions.description : item.description,
