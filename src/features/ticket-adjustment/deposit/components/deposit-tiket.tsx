@@ -44,7 +44,7 @@ export default function DepositTiketModal({ salesOrderId, tickets, onClose, onSu
       className="max-w-lg"
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" onClick={close} disabled={busy}>Kembali</Button>
+          <Button type="button" variant="destructive" onClick={close} disabled={busy}>Batal</Button>
           <Button type="button" variant="slate" onClick={() => void confirmDeposit()} disabled={!canSubmit}>
             {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
             {busy ? "Memproses..." : "Ajukan Deposit"}
