@@ -15,19 +15,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
-import AppModal from "@/components/base-modal";
 import { Button } from "@/components/ui/button";
+import OverviewStatusBadge from "./overview-status-badge";
+import { formatTanggal } from "@/lib/utils";
 import OverviewGroupTable from "./overview-group-table";
 import OverviewOperationalRow from "./overview-operational-row";
 import EventEmptyState from "./event-empty-state";
-import {
-  groupOrders,
-  operationalOrders,
-  overviewSummary,
-  type GroupOrder,
-  type MealType,
-  type OperationalOrder,
-} from "../data/overview-data";
+import type { OverviewGroup, OverviewNeed, OverviewStatusOption, OverviewSummaryData } from "../types/dashboard-overview";
 
 const mealStyles = {
   LB: {
@@ -48,6 +42,29 @@ const mealStyles = {
       "bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300",
     iconClass: "text-violet-500",
   },
+};
+
+type MealType = keyof typeof mealStyles;
+
+function getMealStyle(meal: string) {
+  switch (meal.toLowerCase()) {
+    case "snack":
+      return mealStyles.Snack;
+    case "buffet":
+      return mealStyles.Buffet;
+    default:
+      return mealStyles.LB;
+  }
+}
+
+type OperationalOrder = {
+  id: string;
+  group: string;
+  arrivalDate: string | null;
+  productName: string | null;
+  location: string;
+  quantity: number;
+  meal: string | undefined;
 };
 
 const panelClassName =
@@ -109,41 +126,31 @@ function OperationalSummaryCard({
   );
 }
 
-function GroupSummary({ orders }: { orders: GroupOrder[] }) {
-  const totals = orders.reduce(
-    (total, order) => ({
-      pax: total.pax + order.pax,
-      tickets: total.tickets + order.tickets,
-      compliments: total.compliments + order.compliments,
-      tourLeaderVouchers: total.tourLeaderVouchers + order.tourLeaderVouchers,
-      visitorIds: total.visitorIds + order.visitorIds,
-    }),
-    { pax: 0, tickets: 0, compliments: 0, tourLeaderVouchers: 0, visitorIds: 0 },
-  );
+function GroupSummary({ summary }: { summary?: OverviewSummaryData }) {
   const metrics: { label: string; value: number; icon: LucideIcon; tone: MealType }[] = [
-    { label: "Group", value: orders.length, icon: Users, tone: "LB" },
-    { label: "Total Pax", value: totals.pax, icon: UserRound, tone: "Snack" },
+    { label: "Group", value: summary?.group_count ?? 0, icon: Users, tone: "LB" },
+    { label: "Total Pax", value: summary?.total_pax ?? 0, icon: UserRound, tone: "Snack" },
     {
       label: "Total Tiket",
-      value: totals.tickets,
+      value: summary?.total_ticket ?? 0,
       icon: Ticket,
       tone: "Buffet",
     },
     {
       label: "Komplimen",
-      value: totals.compliments,
+      value: summary?.compliment ?? 0,
       icon: Gift,
       tone: "LB",
     },
     {
       label: "Voucher TL",
-      value: totals.tourLeaderVouchers,
+      value: summary?.voucher_tour_leader ?? 0,
       icon: TicketCheck,
       tone: "Snack",
     },
     {
       label: "ID Visitor",
-      value: totals.visitorIds,
+      value: summary?.visitor_ids ?? 0,
       icon: IdCard,
       tone: "Buffet",
     },
@@ -167,8 +174,8 @@ function GroupSummary({ orders }: { orders: GroupOrder[] }) {
   );
 }
 
-function MealBadge({ meal }: { meal: MealType }) {
-  const { icon: Icon, className, iconClass } = mealStyles[meal];
+function MealBadge({ meal }: { meal: string }) {
+  const { icon: Icon, className, iconClass } = getMealStyle(meal);
   return (
     <span
       className={`inline-flex min-w-20 items-center justify-center gap-2 rounded-full px-2.5 py-1.5 text-xs font-semibold ${className}`}
@@ -202,34 +209,60 @@ function MonitoringList({ orders }: { orders: OperationalOrder[] }) {
                 className="shrink-0 text-emerald-500"
                 aria-hidden="true"
               />
-              {order.location} <span aria-hidden="true">•</span> {order.pax} Pax
+              <span>Kedatangan {formatTanggal(order.arrivalDate)}</span>
+              <span aria-hidden="true">•</span> {order.productName || "—"}
+              <span aria-hidden="true">•</span> Lokasi {order.location || "—"}
               <span aria-hidden="true">•</span> {order.quantity} Pcs
             </>
           }
-          trailing={
+          trailing={order.meal && (
             <div className="hidden sm:block">
               <MealBadge meal={order.meal} />
             </div>
-          }
+          )}
         />
       ))}
     </ul>
   );
 }
 
-export default function OverviewOperations({ hasData }: { hasData: boolean }) {
+export default function OverviewOperations({ summary, groups, needs, statusOptions }: {
+  summary?: OverviewSummaryData;
+  groups: OverviewGroup[];
+  needs: OverviewNeed[];
+  statusOptions: OverviewStatusOption[];
+}) {
   const [activeTab, setActiveTab] = useState("groups");
   const [mealsExpanded, setMealsExpanded] = useState(false);
   const [groupsExpanded, setGroupsExpanded] = useState(false);
+  const [needsExpanded, setNeedsExpanded] = useState(false);
   const isMealsTab = activeTab === "meals";
   const HeadingIcon = isMealsTab ? Utensils : Users;
-  const [selected, setSelected] = useState<OperationalOrder | null>(null);
-  const [infoOpen, setInfoOpen] = useState(false);
-  const orders = hasData ? operationalOrders : [];
-  const groups = hasData ? groupOrders : [];
+  const orders: OperationalOrder[] = needs.flatMap((need) =>
+    need.serving_locations.map((serving, index) => ({
+      id: `${need.event_order_id}-${index}`,
+      group: need.group_name,
+      arrivalDate: need.arrival_date,
+      productName: need.product_name,
+      location: serving.location.trim(),
+      quantity: serving.quantity,
+      meal: serving.serving_type?.trim() || undefined,
+    })),
+  );
+  const mealTotals = new Map<string, { label: string; quantity: number }>();
+  for (const order of orders) {
+    if (!order.meal) continue;
+    const key = order.meal.toLowerCase();
+    const total = mealTotals.get(key);
+    mealTotals.set(key, {
+      label: total?.label ?? order.meal,
+      quantity: (total?.quantity ?? 0) + order.quantity,
+    });
+  }
   const visibleOrders = mealsExpanded ? orders : orders.slice(0, initialVisibleCount);
   const visibleGroups = groupsExpanded ? groups : groups.slice(0, initialVisibleCount);
-  const upcoming = hasData ? overviewSummary.upcoming : 0;
+  const visibleNeeds = needsExpanded ? needs : needs.slice(0, initialVisibleCount);
+  const statusLabels = new Map(statusOptions.map(({ value, label }) => [value, label]));
 
   return (
     <section className="grid items-stretch gap-3 lg:grid-cols-[1.34fr_1fr]">
@@ -263,16 +296,14 @@ export default function OverviewOperations({ hasData }: { hasData: boolean }) {
 
           <Tabs.Panel value="meals" className="flex-1">
             <div className="mt-2 grid grid-cols-3 gap-1.5">
-              {(Object.keys(mealStyles) as MealType[]).map((meal) => {
-                return (
-                  <OperationalSummaryCard
-                    key={meal}
-                    value={hasData ? overviewSummary.meals[meal] : 0}
-                    label={`${meal} (Pcs)`}
-                    {...mealStyles[meal]}
-                  />
-                );
-              })}
+              {Array.from(mealTotals, ([key, { label, quantity }]) => (
+                <OperationalSummaryCard
+                  key={key}
+                  value={quantity}
+                  label={`${label} (Pcs)`}
+                  {...getMealStyle(label)}
+                />
+              ))}
             </div>
             <MonitoringList orders={visibleOrders} />
             <ShowMoreButton
@@ -282,7 +313,7 @@ export default function OverviewOperations({ hasData }: { hasData: boolean }) {
             />
           </Tabs.Panel>
           <Tabs.Panel value="groups" className="flex-1">
-            <GroupSummary orders={groups} />
+            <GroupSummary summary={summary} />
             <OverviewGroupTable orders={visibleGroups} />
             <ShowMoreButton
               total={groups.length}
@@ -311,46 +342,36 @@ export default function OverviewOperations({ hasData }: { hasData: boolean }) {
             </div>
           </div>
 
-          <EventEmptyState />
+          {visibleNeeds.length > 0 ? (
+            <>
+              <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
+                {visibleNeeds.map((need, index) => (
+                  <OverviewOperationalRow
+                    key={need.event_order_id}
+                    index={index}
+                    group={need.group_name}
+                    detail={`${need.department_name} · ${need.product_name || "—"} · ${need.quantity} Pcs`}
+                    trailing={(
+                      <OverviewStatusBadge
+                        status={need.status}
+                        label={statusLabels.get(need.status) ?? need.status_label}
+                      />
+                    )}
+                  />
+                ))}
+              </ul>
+              <ShowMoreButton
+                total={needs.length}
+                expanded={needsExpanded}
+                onToggle={() => setNeedsExpanded((expanded) => !expanded)}
+              />
+            </>
+          ) : (
+            <EventEmptyState />
+          )}
         </article>
       </div>
 
-      <AppModal
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        title={selected?.group ?? "Detail Operasional"}
-      >
-        {selected && (
-          <dl className="grid grid-cols-2 gap-4 p-5 text-sm">
-            <dt>Lokasi</dt>
-            <dd className="font-medium">{selected.location}</dd>
-            <dt>Jumlah rombongan</dt>
-            <dd>{selected.pax} Pax</dd>
-            <dt>Jenis makanan</dt>
-            <dd>
-              <MealBadge meal={selected.meal} />
-            </dd>
-            <dt>Jumlah makanan</dt>
-            <dd>{selected.quantity} Pcs</dd>
-          </dl>
-        )}
-      </AppModal>
-      <AppModal
-        open={infoOpen}
-        onClose={() => setInfoOpen(false)}
-        title="Info Penting"
-      >
-        <div className="space-y-2 p-5 text-sm">
-          <p className="font-semibold">
-            {upcoming} Event Order akan datang dalam 2 jam lagi.
-          </p>
-          {orders.slice(0, upcoming).map((order) => (
-            <p key={order.id}>
-              {order.group} · {order.pax} Pax
-            </p>
-          ))}
-        </div>
-      </AppModal>
     </section>
   );
 }

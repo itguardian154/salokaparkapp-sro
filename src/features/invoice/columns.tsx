@@ -83,10 +83,10 @@ export function getInvoiceColumns(): ColumnDef<
         );
       },
     },
-    {
-      accessorKey: "ticket",
-      header: "Tiket",
-    },
+    // {
+    //   accessorKey: "ticket",
+    //   header: "Tiket",
+    // },
     {
       accessorKey: "revenue",
       header: "Revenue",

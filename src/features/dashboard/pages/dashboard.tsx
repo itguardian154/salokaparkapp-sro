@@ -70,10 +70,10 @@ export default function DashboardPage() {
           <DashboardOverview dateRange={dateRange} />
         </Tabs.Panel>
         <Tabs.Panel value="sales" className={panelClassName}>
-          <DashboardSales />
+          <DashboardSales dateRange={dateRange} />
         </Tabs.Panel>
         <Tabs.Panel value="finance" className={panelClassName}>
-          <DashboardFinance />
+          <DashboardFinance dateRange={dateRange} />
         </Tabs.Panel>
       </Tabs.Root>
     </div>

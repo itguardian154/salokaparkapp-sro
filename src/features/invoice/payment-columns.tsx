@@ -1,16 +1,12 @@
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import API_URLS from "@/config/env";
 import { formatRupiah, formatTanggal } from "@/lib/utils";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ExternalLink, Image, Trash2 } from "lucide-react";
 import type { dataTableFeatures } from "@/components/data-table/table-features";
-import type { InvoicePaymentRow } from "./types/invoice";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import type { InvoicePaymentRow, PaymentAttachment } from "./types/invoice";
+import { useEffect, useState } from "react";
 import { FaUserEdit } from "react-icons/fa";
 
 const paymentMethodLabel = (method: string) => {
@@ -35,9 +31,97 @@ const resolveAttachmentUrl = (url: string) => {
   return new URL(url.replace(/^\/+/, ""), backendUrl).toString();
 };
 
-const openAttachment = (url: string) => {
-  window.open(resolveAttachmentUrl(url), "_blank", "noopener,noreferrer");
-};
+function PaymentAttachmentCell({ payment }: { payment: InvoicePaymentRow }) {
+  const [preview, setPreview] = useState<PaymentAttachment | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const proofUrl = payment.proofUrl || (!payment.pending ? payment.proof : "");
+  const savedAttachments = payment.attachments?.length
+    ? payment.attachments
+    : proofUrl
+      ? [{ name: payment.proof || "Lampiran", url: proofUrl }]
+      : [];
+  const proofFiles = payment.proofFiles ?? [];
+  const previewUrl = preview?.url;
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const showPreview = (attachment: PaymentAttachment) => {
+    setPreviewFailed(false);
+    setPreview(attachment);
+  };
+
+  if (!savedAttachments.length && !proofFiles.length) return payment.proof || "-";
+
+  const filePath = preview ? `${preview.name} ${preview.url.split(/[?#]/)[0]}` : "";
+  const isPdf = preview?.mimeType === "application/pdf" || /\.pdf(?:\s|$)/i.test(filePath);
+  const isImage = preview?.mimeType?.startsWith("image/") || /\.(?:jpe?g|png|webp|gif|avif|bmp|svg)(?:\s|$)/i.test(filePath);
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-center gap-1">
+        {savedAttachments.map((attachment, index) => (
+          <Button
+            key={`${attachment.url}-${index}`}
+            type="button"
+            variant="litleSekunder"
+            size="litle"
+            title={"Klik untuk melihat"}
+            aria-label={`Tampilkan ${attachment.name}`}
+            onClick={() => showPreview({ ...attachment, url: resolveAttachmentUrl(attachment.url) })}
+          >
+            <Image aria-hidden="true" />
+          </Button>
+        ))}
+        {proofFiles.map((file, index) => (
+          <Button
+            key={`${file.name}-${index}`}
+            type="button"
+            variant="litleSekunder"
+            size="litle"
+            title={"Klik untuk melihat"}
+            aria-label={`Tampilkan ${file.name}`}
+            onClick={() => showPreview({ name: file.name, url: URL.createObjectURL(file), mimeType: file.type })}
+          >
+            <Image aria-hidden="true" />
+          </Button>
+        ))}
+      </div>
+      <Dialog open={preview !== null} onOpenChange={(open) => !open && setPreview(null)}>
+        <DialogContent
+          className="z-[100000] max-h-[90dvh] overflow-y-auto sm:max-w-3xl"
+          overlayClassName="z-[100000]"
+        >
+          {preview && (
+            <>
+              {isPdf ? (
+                <object
+                  data={preview.url}
+                  type="application/pdf"
+                  aria-label={preview.name}
+                  className="h-[65dvh] w-full rounded-md border"
+                >
+                  <p>Pratinjau PDF tidak tersedia.</p>
+                </object>
+              ) : isImage && !previewFailed ? (
+                <img src={preview.url} alt={preview.name} onError={() => setPreviewFailed(true)} className="mx-auto max-h-[65dvh] max-w-full object-contain" />
+              ) : (
+                <p>Pratinjau lampiran tidak tersedia.</p>
+              )}
+              <a href={preview.url} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center gap-1 underline">
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                Buka di tab baru
+              </a>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 
 export const getInvoicePaymentColumns = (actions?: {
   disabled?: boolean;
@@ -104,53 +188,7 @@ export const getInvoicePaymentColumns = (actions?: {
   {
     accessorKey: "proof",
     header: "Lampiran",
-    cell: ({ row }) => {
-      const attachments = row.original.attachments ?? [];
-
-      if (attachments.length > 0) {
-        return (
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger>
-                <div className="flex justify-center items-center gap-1">
-                  {attachments.map((attachment, index) => (
-                    <Button
-                      key={`${attachment.url}-${index}`}
-                      type="button"
-                      variant="litleSekunder"
-                      size="litle"
-                      onClick={() => openAttachment(attachment.url)}
-                    >
-                      <Image />
-                    </Button>
-                  ))}
-                </div>
-              </TooltipTrigger>
-
-              <TooltipContent>
-                <p>Tampilkan</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        );
-      }
-
-      return row.original.proof && !row.original.pending ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => openAttachment(row.original.proof)}
-        >
-          <ExternalLink className="mr-1 h-4 w-4" />
-          Buka
-        </Button>
-      ) : row.original.proof ? (
-        <span className="text-xs text-slate-600">{row.original.proof}</span>
-      ) : (
-        "-"
-      );
-    },
+    cell: ({ row }) => <PaymentAttachmentCell payment={row.original} />,
   },
   {
     accessorKey: "actions",

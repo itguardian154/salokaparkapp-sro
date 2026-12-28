@@ -21,7 +21,9 @@ import type { Province, City } from "@/features/wilayah/types/wilayah";
 import { useSegments } from "@/features/master/master-segment/hooks/use-master-segment";
 import { useSegmentDetails } from "@/features/master/master-segment/hooks/use-master-segment-detail";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { WhatsAppVerificationInput } from "@/features/whatsapp/components/whatsapp-verification-input";
+import { useWhatsAppVerification } from "@/features/whatsapp/hooks/use-whatsapp-verification";
 import { FaSave } from "react-icons/fa";
 import { FaPen } from "react-icons/fa6";
 
@@ -818,6 +820,13 @@ const UpdateCustomer = ({
   const [formData, setFormData] = useState<CustomerFormData>({
     ...initialFormData,
   });
+  const phoneFieldId = useId();
+  const phoneVerification = useWhatsAppVerification(open ? formData.phone : "");
+  const verification =
+    formData.phone.trim() && formData.phone === customer?.phone
+      ? { ...phoneVerification, status: "verified" as const }
+      : phoneVerification;
+  const phoneVerified = verification.status === "verified";
 
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>(
     {},
@@ -1004,7 +1013,7 @@ const UpdateCustomer = ({
     validationErrors[field];
 
   const handleSubmit = async () => {
-    if (submitting || !customer) return;
+    if (submitting || !customer || !phoneVerified) return;
 
     const validation = UpdateCustomerFormSchema.safeParse({
       name: formData.name,
@@ -1097,7 +1106,7 @@ const UpdateCustomer = ({
             type="button"
             variant="primer"
             onClick={() => void handleSubmit()}
-            disabled={submitting || !customer}
+            disabled={submitting || !customer || !phoneVerified}
           >
             <FaSave size={14} />
             {submitting ? "Menyimpan..." : "Simpan"}
@@ -1156,11 +1165,16 @@ const UpdateCustomer = ({
             />
 
             <Field>
-              <FieldLabel>WhatsApp Customer <span className="text-xs text-red-500">*</span></FieldLabel>
-              <Input
-                type="tel"
+              <FieldLabel htmlFor={phoneFieldId}>
+                WhatsApp Customer <span className="text-xs text-red-500">*</span>
+              </FieldLabel>
+              <WhatsAppVerificationInput
+                id={phoneFieldId}
                 value={formData.phone}
-                onChange={(event) => updateField("phone", event.target.value)}
+                onChange={(phone) => updateField("phone", phone)}
+                verification={verification}
+                disabled={submitting || !customer}
+                invalid={Boolean(getError("phone"))}
                 placeholder="Contoh: 081234567890"
               />
               {getError("phone") && (

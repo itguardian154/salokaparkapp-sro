@@ -1,32 +1,42 @@
 import type { ColumnDef } from "@tanstack/react-table";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import type { dataTableFeatures } from "@/components/data-table/table-features";
 import { formatTanggal } from "@/lib/utils";
-import type { EventOrder, EventOrderStatus } from "./data/overview-data";
-
-const statusStyles: Record<EventOrderStatus, string> = {
-  Approved: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  Pending: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
-  Process: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
-  Draft: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300",
-};
+import OverviewStatusBadge from "./components/overview-status-badge";
+import type { OverviewEventOrder } from "./types/dashboard-overview";
 
 export const overviewEventOrderColumns = (
-): ColumnDef<typeof dataTableFeatures, EventOrder, unknown>[] => [
+  arrivalOrder: "asc" | "desc",
+  toggleArrivalOrder: () => void,
+): ColumnDef<typeof dataTableFeatures, OverviewEventOrder, unknown>[] => [
   { id: "numbering", header: "#", cell: ({ row }) => row.index + 1 },
-  { accessorKey: "number", header: "No. EO" },
-  { accessorKey: "eventDate", header: "Tanggal EO", cell: ({ row }) => formatTanggal(row.original.eventDate) },
-  { accessorKey: "group", header: "Nama Group" },
-  { accessorKey: "arrivalDate", header: "Tanggal Kedatangan", cell: ({ row }) => formatTanggal(row.original.arrivalDate) },
+  { accessorKey: "event_order_id", header: "No. EO" },
+  { accessorKey: "event_order_date", header: "Tanggal EO", cell: ({ row }) => formatTanggal(row.original.event_order_date) },
+  { accessorKey: "group_name", header: "Nama Group" },
+  {
+    accessorKey: "arrival_date",
+    header: () => {
+      const SortIcon = arrivalOrder === "asc" ? ArrowUp : ArrowDown;
+      return (
+        <button
+          type="button"
+          onClick={toggleArrivalOrder}
+          className="inline-flex cursor-pointer items-center gap-1"
+          aria-label={`Tanggal Kedatangan, urutan ${arrivalOrder === "asc" ? "terlama ke terbaru" : "terbaru ke terlama"}. Klik untuk membalik urutan.`}
+        >
+          Tanggal Kedatangan <SortIcon size={12} aria-hidden="true" />
+        </button>
+      );
+    },
+    cell: ({ row }) => formatTanggal(row.original.arrival_date),
+  },
   { accessorKey: "pax", header: "Pax" },
-  { accessorKey: "gate", header: "Open Gate" },
+  { accessorKey: "open_gate", header: "Open Gate", cell: ({ row }) => row.original.open_gate ? `${row.original.open_gate.slice(0, 5)} WIB` : "—" },
   {
     accessorKey: "status",
     header: "Status",
     cell: ({ row }) => (
-      <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ${statusStyles[row.original.status]}`}>
-        <span className="size-2 rounded-full bg-current" aria-hidden="true" />
-        {row.original.status}
-      </span>
+      <OverviewStatusBadge status={row.original.status} label={row.original.display_status || row.original.status_label} />
     ),
   },
 ];

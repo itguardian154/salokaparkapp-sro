@@ -1,25 +1,31 @@
-import { useMemo, useState } from "react";
 import { useTable } from "@tanstack/react-table";
 import { List } from "lucide-react";
-import AppModal from "@/components/base-modal";
+import { useMemo, useState } from "react";
 import DataTable from "@/components/data-table/data-table";
 import { dataTableFeatures } from "@/components/data-table/table-features";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { formatTanggal } from "@/lib/utils";
 import { overviewEventOrderColumns } from "../columns";
-import { recentEventOrders, type EventOrder } from "../data/overview-data";
+import type { OverviewEventOrder, OverviewStatusOption } from "../types/dashboard-overview";
 
-const statuses = ["Approved", "Pending", "Process", "Draft"];
-
-export default function OverviewEventOrders({ hasData }: { hasData: boolean }) {
-  const [status, setStatus] = useState("all");
-  const [selected, setSelected] = useState<EventOrder | null>(null);
-  const columns = useMemo(() => overviewEventOrderColumns(), []);
-  const data = useMemo(() => {
-    if (!hasData) return [];
-    return recentEventOrders;
-  }, [hasData, status]);
-  const table = useTable({ features: dataTableFeatures, data, columns });
+export default function OverviewEventOrders({ data, status, statusOptions, onStatusChange, loading, error }: {
+  data: OverviewEventOrder[];
+  status: string;
+  statusOptions: OverviewStatusOption[];
+  onStatusChange: (value: string) => void;
+  loading: boolean;
+  error?: string;
+}) {
+  const [arrivalOrder, setArrivalOrder] = useState<"asc" | "desc">("asc");
+  const columns = useMemo(() => overviewEventOrderColumns(arrivalOrder, () => {
+    setArrivalOrder((order) => order === "asc" ? "desc" : "asc");
+  }), [arrivalOrder]);
+  const sortedData = useMemo(() => [...data].sort((first, second) => (
+    arrivalOrder === "asc"
+      ? first.arrival_date.localeCompare(second.arrival_date)
+      : second.arrival_date.localeCompare(first.arrival_date)
+  )), [data, arrivalOrder]);
+  const table = useTable({ features: dataTableFeatures, data: sortedData, columns });
+  const statusLabel = statusOptions.find(({ value }) => value === status)?.label ?? status;
 
   return (
     <section className="min-w-0 rounded-xl border border-slate-200/70 bg-white/90 p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900">
@@ -30,34 +36,28 @@ export default function OverviewEventOrders({ hasData }: { hasData: boolean }) {
         </h2>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <div className="w-36">
-            <Select value={status} onValueChange={(value) => { if (value) setStatus(value); }}>
+            <Select value={status} onValueChange={(value) => { if (value) onStatusChange(value); }}>
               <SelectTrigger aria-label="Filter status Event Order" className="h-8 rounded-full py-1">
-                <SelectValue>{status === "all" ? "Semua Status" : status}</SelectValue>
+                <SelectValue>{status === "all" ? "Semua Status" : statusLabel}</SelectValue>
               </SelectTrigger>
               <SelectContent align="start" alignItemWithTrigger={false}>
                 <SelectItem value="all">Semua Status</SelectItem>
-                {statuses.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
+                {statusOptions.filter(({ value }) => value !== "all").map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>{label}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
         </div>
       </div>
       <div className="min-w-0 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 [&_th]:px-2 [&_th]:py-2 [&_td]:text-xs">
-        <DataTable table={table} cellClassName="px-2 py-1.5 text-center whitespace-nowrap" containerClassName="min-w-[780px]" />
+        {error ? (
+          <p role="alert" className="p-4 text-center text-sm">{error}</p>
+        ) : (
+          <DataTable table={table} loading={loading} cellClassName="px-2 py-1.5 text-center whitespace-nowrap" containerClassName="min-w-[780px]" />
+        )}
       </div>
 
-      <AppModal open={selected !== null} onClose={() => setSelected(null)} title={selected?.number ?? "Detail Event Order"}>
-        {selected && (
-          <dl className="grid grid-cols-2 gap-4 p-5 text-sm">
-            <dt>Nama Group</dt><dd className="font-medium">{selected.group}</dd>
-            <dt>Tanggal EO</dt><dd>{formatTanggal(selected.eventDate)}</dd>
-            <dt>Tanggal Kedatangan</dt><dd>{formatTanggal(selected.arrivalDate)}</dd>
-            <dt>Pax</dt><dd>{selected.pax}</dd>
-            <dt>Open Gate</dt><dd>{selected.gate}</dd>
-            <dt>Status</dt><dd>{selected.status}</dd>
-          </dl>
-        )}
-      </AppModal>
     </section>
   );
 }

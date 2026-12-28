@@ -198,8 +198,8 @@ export default function CreatePaymentModal({
     initialStatus: "active",
     unpaginated: true,
   });
-  const depositOptions = (deposits.response?.data ?? []).filter(
-    (deposit) => Boolean(deposit.deposit_number),
+  const depositOptions = (deposits.response?.data ?? []).filter((deposit) =>
+    Boolean(deposit.deposit_number),
   );
 
   const destinationAccount = isTransfer
@@ -420,46 +420,26 @@ export default function CreatePaymentModal({
               <>
                 {isTransfer && (
                   <>
-                    {/* BUKTI BAYAR */}
-                    <div>
-                      <FieldLabel className="text-xs">
-                        Bukti Bayar{" "}
-                        <span className="text-xs text-red-500">*</span>
-                      </FieldLabel>
-                      <UploadField
-                        label=""
-                        multiple
-                        files={value.proofFiles}
-                        existingFileNames={initialAttachmentNames}
-                        onFilesChange={(proofFiles) =>
-                          updateValue({ proofFiles })
-                        }
-                      />
-                      {validationErrors.proofFiles && (
-                        <p className="text-sm text-red-500" role="alert">
-                          {validationErrors.proofFiles}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* ATAS NAMA REKENING */}
+                    {/* KE REKENING */}
                     <Field>
-                      <FieldLabel className="text-xs">
-                        Atas Nama Rekening{" "}
+                      <FieldLabel
+                        htmlFor="payment-destination-account"
+                        className="text-xs"
+                      >
+                        Rekening Tujuan (Saloka){" "}
                         <span className="text-xs text-red-500">*</span>
                       </FieldLabel>
-
                       <Input
+                        id="payment-destination-account"
                         className="h-10"
-                        value={value.accountHolderName}
-                        onChange={(event) =>
-                          updateValue({ accountHolderName: event.target.value })
-                        }
-                        placeholder="Nama pemilik rekening"
+                        value={destinationAccount}
+                        placeholder="Nomor rekening metode bayar"
+                        readOnly
                       />
-                      {validationErrors.accountHolderName && (
+
+                      {validationErrors.toBank && (
                         <p className="text-sm text-red-500" role="alert">
-                          {validationErrors.accountHolderName}
+                          {validationErrors.toBank}
                         </p>
                       )}
                     </Field>
@@ -467,7 +447,7 @@ export default function CreatePaymentModal({
                     {/* DARI REKENING */}
                     <Field>
                       <FieldLabel className="text-xs">
-                        Dari Rekening{" "}
+                        Rekening Pengirim{" "}
                         <span className="text-xs text-red-500">*</span>{" "}
                       </FieldLabel>
 
@@ -489,7 +469,9 @@ export default function CreatePaymentModal({
                           <SelectItem value="Mandiri">Mandiri</SelectItem>
                           <SelectItem value="BRI">BRI</SelectItem>
                           <SelectItem value="BNI">BNI</SelectItem>
-                          <SelectItem value="Tunai">Tunai</SelectItem>
+                          <SelectItem value="BTN">BTN</SelectItem>
+                          <SelectItem value="CIMB Niaga">CIMB Niaga</SelectItem>
+                          <SelectItem value="Other">Other</SelectItem>
                         </SelectContent>
                       </Select>
                       {validationErrors.fromBank && (
@@ -499,29 +481,49 @@ export default function CreatePaymentModal({
                       )}
                     </Field>
 
-                    {/* KE REKENING */}
+                    {/* ATAS NAMA REKENING */}
                     <Field>
-                      <FieldLabel
-                        htmlFor="payment-destination-account"
-                        className="text-xs"
-                      >
-                        Ke Rekening Saloka{" "}
+                      <FieldLabel className="text-xs">
+                        Nama Pengirim{" "}
                         <span className="text-xs text-red-500">*</span>
                       </FieldLabel>
-                      <Input
-                        id="payment-destination-account"
-                        className="h-10"
-                        value={destinationAccount}
-                        placeholder="Nomor rekening metode bayar"
-                        readOnly
-                      />
 
-                      {validationErrors.toBank && (
+                      <Input
+                        className="h-10"
+                        value={value.accountHolderName}
+                        onChange={(event) =>
+                          updateValue({ accountHolderName: event.target.value })
+                        }
+                        placeholder="Nama pemilik rekening pengirim"
+                      />
+                      {validationErrors.accountHolderName && (
                         <p className="text-sm text-red-500" role="alert">
-                          {validationErrors.toBank}
+                          {validationErrors.accountHolderName}
                         </p>
                       )}
                     </Field>
+
+                    {/* BUKTI BAYAR */}
+                    <div>
+                      <FieldLabel className="text-xs">
+                        Bukti Bayar{" "}
+                        <span className="text-xs text-red-500">*</span>
+                      </FieldLabel>
+                      <UploadField
+                        label=""
+                        multiple
+                        files={value.proofFiles}
+                        existingFileNames={initialAttachmentNames}
+                        onFilesChange={(proofFiles) =>
+                          updateValue({ proofFiles })
+                        }
+                      />
+                      {validationErrors.proofFiles && (
+                        <p className="text-sm text-red-500" role="alert">
+                          {validationErrors.proofFiles}
+                        </p>
+                      )}
+                    </div>
                   </>
                 )}
 
@@ -548,9 +550,12 @@ export default function CreatePaymentModal({
                         placeholder="Pilih nomor deposit"
                         selectedLabel={value.depositNumber || null}
                         selectedKey={
-                          depositOptions.find(
-                            (deposit) => deposit.deposit_number === value.depositNumber,
-                          )?.id.toString() ?? null
+                          depositOptions
+                            .find(
+                              (deposit) =>
+                                deposit.deposit_number === value.depositNumber,
+                            )
+                            ?.id.toString() ?? null
                         }
                         getKey={(deposit) => String(deposit.id)}
                         renderItem={(deposit) =>

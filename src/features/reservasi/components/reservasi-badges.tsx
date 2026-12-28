@@ -28,6 +28,8 @@ export function ReservasiStatusBadge({
       ? "blue"
       : statusValue === "done"
         ? "success"
+        : statusValue === "pending"
+        ? "warning" 
         : "muted";
 
   return <Badge variant={variant} className={className}>{label}</Badge>;

@@ -21,6 +21,8 @@ type CustomerSuggestionFieldProps = {
   hideClearButton?: boolean;
   searchEnabled?: boolean;
   searchButtonDisabled?: boolean;
+  suggestionQuery?: string;
+  suggestionSelectionKey?: string;
   placeholder?: string;
 };
 
@@ -39,6 +41,8 @@ export default function CustomerSuggestionField({
   hideClearButton = false,
   searchEnabled = true,
   searchButtonDisabled = false,
+  suggestionQuery = "",
+  suggestionSelectionKey,
   placeholder,
 }: CustomerSuggestionFieldProps) {
   const [open, setOpen] = useState(false);
@@ -60,7 +64,7 @@ export default function CustomerSuggestionField({
     !plainText && !manualEntry && !existingOnly
       ? tags.map((tag) => tag.label.trim()).filter(Boolean).join(" ")
       : "";
-  const nameQuery = [tagQuery || value, text].filter(Boolean).join(" ").trim();
+  const nameQuery = (manualEntry ? value : text).trim() || suggestionQuery;
   const searchQuery =
     searchExistingMode || existingOnly ? existingSearch.trim() : nameQuery;
   const debouncedSearch = useDebounce(searchQuery, 400);
@@ -82,8 +86,8 @@ export default function CustomerSuggestionField({
       setOpen(false);
       return;
     }
-    if (tagQuery || value.trim()) setOpen(true);
-  }, [existingOnly, manualEntry, plainText, searchEnabled, tagQuery, value]);
+    if (suggestionQuery || tagQuery || value.trim()) setOpen(true);
+  }, [existingOnly, manualEntry, plainText, searchEnabled, suggestionQuery, suggestionSelectionKey, tagQuery, value]);
 
   useEffect(() => {
     if (!open) return;
@@ -162,7 +166,6 @@ export default function CustomerSuggestionField({
                     : "Ketik nama group"
             )}
             value={plainText || manualEntry ? value : text}
-            readOnly={plainText}
             disabled={plainText || inputDisabled || existingOnly}
             onFocus={() => {
               setSearchExistingMode(false);
@@ -229,7 +232,7 @@ export default function CustomerSuggestionField({
               type="button"
               disabled={searchButtonDisabled}
               onClick={() => {
-                setExistingSearch(tagQuery ? nameQuery : "");
+                setExistingSearch(text.trim() || suggestionQuery);
                 setSearchExistingMode(true);
                 setOpen(true);
               }}
@@ -297,7 +300,7 @@ export default function CustomerSuggestionField({
                   {existingOnly
                     ? "Pilih customer existing untuk mengisi data."
                     : inputDisabled
-                      ? "Pilih customer existing atau lengkapi pilihan jenis, jenjang, status, dan nomor."
+                      ? "Pilih customer existing atau lengkapi pilihan jenis, jenjang, dan status."
                       : "Nama yang diketik tetap bisa digunakan secara manual."}
                 </p>
               </div>

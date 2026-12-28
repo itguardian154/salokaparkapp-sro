@@ -9,14 +9,12 @@ import { useProvinces } from "@/features/wilayah/hooks/use-provinces";
 import { useCities } from "@/features/wilayah/hooks/use-cities";
 import type { Province, City } from "@/features/wilayah/types/wilayah";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FaSave, FaPlus, FaTrash } from "react-icons/fa";
 import { Building2, GitBranch } from "lucide-react";
 
-import {
-  createMasterAgentFormSchema,
-  sanitizeAgentPhoneInput,
-} from "../schemas/master-agen-schema";
+import { createMasterAgentFormSchema } from "../schemas/master-agen-schema";
+import { AgentWhatsAppField } from "./agent-whatsapp-field";
 import type {
   CreateMasterAgentPayload,
   CreateMasterAgentBranchPayload,
@@ -50,6 +48,7 @@ type BranchForm = Omit<
   | "province_name"
   | "city_name"
 > & {
+  formKey: string;
   province_id: number | null;
   city_id: number | null;
   province_name: string;
@@ -66,7 +65,7 @@ type AgentForm = Omit<
 
 type ValidationErrors = Record<string, string>;
 
-const initialBranch: BranchForm = {
+const initialBranch: Omit<BranchForm, "formKey"> = {
   name: "",
   province_id: null,
   city_id: null,
@@ -272,6 +271,15 @@ const CreateMasterAgen = ({
   });
 
   const [branches, setBranches] = useState<BranchForm[]>([]);
+  const nextBranchKey = useRef(0);
+  const [verificationSession, setVerificationSession] = useState(0);
+  const [verifiedPhones, setVerifiedPhones] = useState<Record<string, string>>({});
+  const phonesVerified =
+    Boolean(form.phone) &&
+    verifiedPhones.agent === form.phone &&
+    branches.every(
+      (branch) => branch.phone && verifiedPhones[branch.formKey] === branch.phone,
+    );
   const [validationErrors, setValidationErrors] =
     useState<ValidationErrors>({});
 
@@ -283,6 +291,8 @@ const CreateMasterAgen = ({
 
   useEffect(() => {
     if (open) {
+      setVerificationSession((session) => session + 1);
+      setVerifiedPhones({});
       setForm({ ...initialForm });
       setBranches([]);
       setValidationErrors({});
@@ -421,10 +431,8 @@ const CreateMasterAgen = ({
   };
 
   const handleAddBranch = () => {
-    setBranches((previous) => [
-      ...previous,
-      { ...initialBranch },
-    ]);
+    const branch = { ...initialBranch, formKey: `new-${nextBranchKey.current++}` };
+    setBranches((previous) => [...previous, branch]);
 
     clearError("branches");
   };
@@ -465,14 +473,14 @@ const CreateMasterAgen = ({
   };
 
   const handleSubmit = async () => {
-    if (submitting) return;
+    if (submitting || !phonesVerified) return;
 
     const payload: CreateMasterAgentPayload = {
       ...form,
       province_name: form.province_name,
       city_name: form.city_name,
       is_active: true,
-      branches: branches.map((branch) => ({
+      branches: branches.map(({ formKey: _formKey, ...branch }) => ({
         ...branch,
         province_name: branch.province_name,
         city_name: branch.city_name,
@@ -531,7 +539,7 @@ const CreateMasterAgen = ({
             type="button"
             variant="primer"
             onClick={() => void handleSubmit()}
-            disabled={submitting}
+            disabled={submitting || !phonesVerified}
           >
             <FaSave size={14} />
             {submitting ? "Menyimpan..." : "Simpan"}
@@ -596,23 +604,20 @@ const CreateMasterAgen = ({
               )}
             </Field>
 
-            <Field>
-              <FieldLabel>WhatsApp <span className="text-xs text-red-500">*</span></FieldLabel>
-              <Input
-                type="tel"
-                value={form.phone}
-                aria-invalid={Boolean(getError("phone"))}
-                onChange={(event) =>
-                  handleChange("phone", sanitizeAgentPhoneInput(event.target.value))
-                }
-                placeholder="Contoh: 6281234567890"
-              />
-              {getError("phone") && (
-                <p className="text-sm text-red-500">
-                  {getError("phone")}
-                </p>
-              )}
-            </Field>
+            <AgentWhatsAppField
+              key={verificationSession}
+              value={form.phone}
+              onChange={(phone) => {
+                if (phone === form.phone) return;
+                setVerifiedPhones((previous) => ({ ...previous, agent: "" }));
+                handleChange("phone", phone);
+              }}
+              onVerified={(phone) =>
+                setVerifiedPhones((previous) => ({ ...previous, agent: phone }))
+              }
+              disabled={submitting}
+              error={getError("phone")}
+            />
 
             <ProvinceCityFields
               provinces={provinces}
@@ -658,7 +663,7 @@ const CreateMasterAgen = ({
           <div className="space-y-4">
             {branches.map((branch, index) => (
               <div
-                key={index}
+                key={branch.formKey}
                 className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
               >
                 <div className="flex items-center justify-between">
@@ -719,27 +724,26 @@ const CreateMasterAgen = ({
                     )}
                   </Field>
 
-                  <Field>
-                    <FieldLabel>WhatsApp <span className="text-xs text-red-500">*</span></FieldLabel>
-                    <Input
-                      type="tel"
-                      value={branch.phone}
-                      aria-invalid={Boolean(getError(`branches.${index}.phone`))}
-                      onChange={(event) =>
-                        handleBranchChange(
-                          index,
-                          "phone",
-                          sanitizeAgentPhoneInput(event.target.value),
-                        )
-                      }
-                      placeholder="Contoh: 6281234567890"
-                    />
-                    {getError(`branches.${index}.phone`) && (
-                      <p className="text-sm text-red-500">
-                        {getError(`branches.${index}.phone`)}
-                      </p>
-                    )}
-                  </Field>
+                  <AgentWhatsAppField
+                    key={verificationSession}
+                    value={branch.phone}
+                    onChange={(phone) => {
+                      if (phone === branch.phone) return;
+                      setVerifiedPhones((previous) => ({
+                        ...previous,
+                        [branch.formKey]: "",
+                      }));
+                      handleBranchChange(index, "phone", phone);
+                    }}
+                    onVerified={(phone) =>
+                      setVerifiedPhones((previous) => ({
+                        ...previous,
+                        [branch.formKey]: phone,
+                      }))
+                    }
+                    disabled={submitting}
+                    error={getError(`branches.${index}.phone`)}
+                  />
 
                   <ProvinceCityFields
                     provinces={provinces}

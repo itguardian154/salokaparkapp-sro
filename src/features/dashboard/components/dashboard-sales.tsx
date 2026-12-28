@@ -1,12 +1,14 @@
-﻿import { Tabs } from "@base-ui/react/tabs";
 import { useTable, type ColumnDef, type RowData } from "@tanstack/react-table";
 import { CalendarCheck, CalendarDays, Clock, Coins, FileText, Hourglass, Layers, MapPin, Network, ShoppingCart, Target, UserRound, Users, type LucideIcon } from "lucide-react";
-import { useMemo, useState } from "react";
-import AppModal from "@/components/base-modal";
+import { useMemo } from "react";
+import type { DateRange } from "react-day-picker";
+import { Link } from "react-router-dom";
 import DataTable from "@/components/data-table/data-table";
 import { dataTableFeatures } from "@/components/data-table/table-features";
 import { formatRupiah } from "@/lib/utils";
-import { approvalBottlenecks, salesAchievements, salesSummary, segmentAchievements, topAreas, topCustomers, type RevenueRanking } from "../data/sales-data";
+import useDashboardSales from "../hooks/use-dashboard-sales";
+import { salesAchievementColumns, salesEventColumns, salesRankingColumns } from "../sales-columns";
+import type { SalesApprovalBottleneck, SalesEvent, SalesRevenueRanking } from "../types/dashboard-sales";
 import DashboardBackground from "./dashboard-background";
 import DashboardMetricCard from "./dashboard-metric-card";
 import PanelHeading, { dashboardPanelClassName as panelClassName } from "./dashboard-panel-heading";
@@ -15,7 +17,8 @@ import EventEmptyState from "./event-empty-state";
 
 const numberFormat = new Intl.NumberFormat("id-ID");
 const percentageFormat = new Intl.NumberFormat("id-ID", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const achievement = salesSummary.revenue / salesSummary.target;
+const formatAmount = (value: number | null | undefined) => value == null ? "—" : formatRupiah(value);
+const formatCount = (value: number | null | undefined) => value == null ? "—" : numberFormat.format(value);
 
 function SalesTable<TData extends RowData>({ data, columns }: { data: TData[]; columns: ColumnDef<typeof dataTableFeatures, TData, unknown>[] }) {
   const table = useTable({ features: dataTableFeatures, data, columns });
@@ -26,24 +29,24 @@ function SalesTable<TData extends RowData>({ data, columns }: { data: TData[]; c
   );
 }
 
-function BottleneckList() {
+function BottleneckList({ data }: { data: SalesApprovalBottleneck[] }) {
   return (
     <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
-      {approvalBottlenecks.map((item, index) => (
+      {data.map((item, index) => (
         <OverviewOperationalRow
-          key={item.department}
+          key={item.department_id}
           index={index}
-          group={item.department}
+          group={item.department_name}
           detail={(
             <>
               <Hourglass size={14} className="shrink-0 text-emerald-500" aria-hidden="true" />
-              {item.pending} Pending
+              {item.pending_count} Pending
             </>
           )}
           trailing={(
-            <span title="Rata-rata Lama" className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-full px-2.5 py-1.5 text-xs font-semibold ${item.days >= 1 ? "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"}`}>
+            <span title="Rata-rata Lama" className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-full px-2.5 py-1.5 text-xs font-semibold ${item.average_pending_days >= 1 ? "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"}`}>
               <Clock size={17} aria-hidden="true" />
-              {numberFormat.format(item.days)} hari
+              {item.average_pending_days} hari
             </span>
           )}
         />
@@ -52,103 +55,92 @@ function BottleneckList() {
   );
 }
 
-const achievementColumns: ColumnDef<typeof dataTableFeatures, (typeof salesAchievements)[number], unknown>[] = [
-  { id: "numbering", header: "#", cell: ({ row }) => row.index + 1 },
-  { accessorKey: "name", header: "Sales Person" },
-  { accessorKey: "pax", header: "Pax", cell: ({ row }) => numberFormat.format(row.original.pax) },
-  { accessorKey: "revenue", header: "Revenue", cell: ({ row }) => formatRupiah(row.original.revenue) },
-  { accessorKey: "spc", header: "Spc", cell: ({ row }) => numberFormat.format(row.original.spc) },
-];
-
-function RankingPanel({ title, icon, nameHeader, data, showAll = false }: { title: string; icon: LucideIcon; nameHeader: string; data: RevenueRanking[]; showAll?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const columns = useMemo<ColumnDef<typeof dataTableFeatures, RevenueRanking, unknown>[]>(() => [
-    { id: "numbering", header: "#", cell: ({ row }) => row.index + 1 },
-    { accessorKey: "name", header: nameHeader },
-     { accessorKey: "pax", header: "Pax" },
-    { accessorKey: "revenue", header: "Revenue", cell: ({ row }) => formatRupiah(row.original.revenue) },
-  ], [nameHeader]);
+function RankingPanel({ title, icon, nameHeader, data, viewAllTo }: { title: string; icon: LucideIcon; nameHeader: string; data: SalesRevenueRanking[]; viewAllTo?: string }) {
+  const columns = useMemo(() => salesRankingColumns(nameHeader), [nameHeader]);
 
   return (
     <article className={panelClassName}>
-      <PanelHeading title={title} icon={icon} action={showAll && (
-        <button type="button" className="rounded-full px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/60">Lihat Semua</button>
+      <PanelHeading title={title} icon={icon} action={viewAllTo && (
+        <Link to={viewAllTo} className="inline-block rounded-full px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/60">Lihat Semua</Link>
       )} />
       <SalesTable data={data} columns={columns} />
-      {showAll && (
-        <AppModal open={open} onClose={() => setOpen(false)} title={title}>
-          <SalesTable data={data} columns={columns} />
-        </AppModal>
-      )}
     </article>
   );
 }
 
-const periods = ["Tahunan", "Bulanan", "Mingguan", "Harian"];
-
-function EventPanel() {
+function EventPanel({ data, loading, error }: {
+  data: SalesEvent[];
+  loading: boolean;
+  error?: string;
+}) {
   return (
     <article className={panelClassName}>
-      <Tabs.Root defaultValue="Bulanan" className="flex h-full flex-col">
-        <PanelHeading title="Event" icon={CalendarDays} action={(
-          <Tabs.List aria-label="Periode event" className="flex flex-wrap gap-1 rounded-full border border-slate-200 bg-slate-50 p-0.5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-            {periods.map((period) => (
-              <Tabs.Tab key={period} value={period} className="rounded-full px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 data-active:bg-emerald-500 data-active:text-white dark:text-slate-300 dark:hover:bg-slate-700 dark:data-active:bg-emerald-600 dark:data-active:text-white">{period}</Tabs.Tab>
-            ))}
-          </Tabs.List>
-        )} />
-        {periods.map((period) => (
-          <Tabs.Panel key={period} value={period} className="flex flex-1 flex-col">
+      <div className="flex h-full flex-col">
+        <PanelHeading title="Event" icon={CalendarDays} />
+        <div className="flex flex-1 flex-col">
+          {loading || error ? (
+            <p role={error ? "alert" : "status"} className="m-auto px-3 py-6 text-center text-sm text-slate-600 dark:text-slate-300">
+              {error ?? "Memuat data Sales…"}
+            </p>
+          ) : data.length > 0 ? (
+            <SalesTable data={data} columns={salesEventColumns} />
+          ) : (
             <EventEmptyState />
-          </Tabs.Panel>
-        ))}
-      </Tabs.Root>
+          )}
+        </div>
+      </div>
     </article>
   );
 }
 
-export default function DashboardSales() {
+export default function DashboardSales({ dateRange }: { dateRange: DateRange | undefined }) {
+  const { data, loading, error } = useDashboardSales(dateRange);
+  const summary = data?.summary;
+  const target = summary?.target_vs_realization;
+  const achievement = target?.achievement_percentage;
+  const progress = Math.min(100, Math.max(0, achievement ?? 0));
+
   return (
     <DashboardBackground>
       <section aria-label="Ringkasan sales" className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-[1.2fr_1fr_1fr_1fr]">
-        <DashboardMetricCard title="Target vs Realisasi" value={formatRupiah(salesSummary.target)} icon={Target} tone="emerald" showGraphic={false} footer={(
+        <DashboardMetricCard title="Target vs Realisasi" value={formatAmount(target?.target_amount)} icon={Target} tone="emerald" showGraphic={false} footer={(
           <div className="mt-3 space-y-1 text-xs text-slate-600 dark:text-slate-300">
-            <div className="flex justify-between gap-2"><span>Realisasi</span><strong className="text-slate-900 dark:text-white">{formatRupiah(salesSummary.revenue)}</strong></div>
-            <div className="flex items-center justify-between gap-2"><span>Capaian</span><span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">{percentageFormat.format(achievement)}</span></div>
-            <div role="progressbar" aria-label="Capaian target" aria-valuenow={achievement * 100} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${achievement * 100}%` }} />
+            <div className="flex justify-between gap-2"><span>Realisasi</span><strong className="text-slate-900 dark:text-white">{formatAmount(target?.realization_amount)}</strong></div>
+            <div className="flex items-center justify-between gap-2"><span>Capaian</span><span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">{achievement == null ? "—" : percentageFormat.format(achievement / 100)}</span></div>
+            <div role="progressbar" aria-label="Capaian target" aria-valuenow={achievement == null ? undefined : progress} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${progress}%` }} />
             </div>
           </div>
         )} />
-        <DashboardMetricCard title="Invoice Outstanding" value={formatRupiah(salesSummary.outstanding)} icon={FileText} tone="rose" subtitle={(
-          <p className="text-xs text-slate-600 dark:text-slate-300">{salesSummary.invoices} Invoice</p>
+        <DashboardMetricCard title="Invoice Outstanding" value={formatAmount(summary?.invoice_outstanding.amount)} icon={FileText} tone="rose" subtitle={(
+          <p className="text-xs text-slate-600 dark:text-slate-300">{formatCount(summary?.invoice_outstanding.invoice_count)} Invoice</p>
         )} />
-        <DashboardMetricCard title="SO Pending Approval" value={`${salesSummary.pendingSO} SO`} icon={ShoppingCart} tone="blue" />
-        <DashboardMetricCard title="EO Pending per Dept" value={`${salesSummary.pendingEO} EO`} icon={CalendarCheck} tone="purple" />
+        <DashboardMetricCard title="SO Pending Approval" value={`${formatCount(summary?.sales_orders_pending_approval)} SO`} icon={ShoppingCart} tone="blue" />
+        <DashboardMetricCard title="EO Pending per Dept" value={`${formatCount(summary?.event_orders_pending_by_department)} EO`} icon={CalendarCheck} tone="purple" />
       </section>
       <section className="grid gap-3 lg:grid-cols-2">
         <article className={panelClassName}>
           <PanelHeading title="Bottleneck Approval per Departemen" icon={Network} />
-          <BottleneckList />
+          <BottleneckList data={data?.approval_bottlenecks ?? []} />
         </article>
         <article className={panelClassName}>
           <PanelHeading title="Total Pax & Revenue" icon={Users} />
           <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr] lg:grid-cols-1 xl:grid-cols-[1fr_1.4fr]">
-            <DashboardMetricCard title="Total Pax" value={numberFormat.format(salesSummary.pax)} icon={Users} tone="emerald" showGraphic={false} />
-            <DashboardMetricCard title="Total Revenue" value={formatRupiah(salesSummary.revenue)} icon={Coins} tone="blue" showGraphic={false} />
+            <DashboardMetricCard title="Total Pax" value={formatCount(summary?.total_pax)} icon={Users} tone="emerald" showGraphic={false} />
+            <DashboardMetricCard title="Total Revenue" value={formatAmount(summary?.total_revenue)} icon={Coins} tone="blue" showGraphic={false} />
           </div>
         </article>
       </section>
       <section className="grid gap-3 lg:grid-cols-[1.34fr_1fr]">
-        <EventPanel />
-        <RankingPanel title="Top Customer" icon={Users} nameHeader="Customer" data={topCustomers} showAll />
+        <EventPanel data={data?.event ?? []} loading={loading} error={error} />
+        <RankingPanel title="Top Customer" icon={Users} nameHeader="Customer" data={data?.top_customers ?? []} viewAllTo="/customers" />
       </section>
       <section className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-[1.2fr_1fr_1.5fr]">
-        <RankingPanel title="Top Area" icon={MapPin} nameHeader="Area" data={topAreas} showAll />
-        <RankingPanel title="Segmen Achievement" icon={Layers} nameHeader="Segmen" data={segmentAchievements} />
+        <RankingPanel title="Top Area" icon={MapPin} nameHeader="Area" data={data?.top_areas ?? []} viewAllTo="/master/agen" />
+        <RankingPanel title="Segmen Achievement" icon={Layers} nameHeader="Segmen" data={data?.segment_achievement ?? []} />
         <article className={`${panelClassName} lg:col-span-2 2xl:col-span-1`}>
           <PanelHeading title="Sales Achievement" icon={UserRound} />
-          <SalesTable data={salesAchievements} columns={achievementColumns} />
+          <SalesTable data={data?.sales_achievement ?? []} columns={salesAchievementColumns} />
         </article>
       </section>
     </DashboardBackground>

@@ -14,10 +14,11 @@ const isStaging =
 
 const API_URLS = isLocal
   ? {
-      sro: "https://stagingsrvsro.salokapark.app/api/",
+      sro: "http://192.168.0.140:8001/api/",
       provinces: "https://serviceevent.salokapark.app/api/get-provinces",
       cities: "https://serviceevent.salokapark.app/api/get-regencies",
       lokahr: "https://lokahr.salokapark.app/api/",
+      notifManager: "https://servicenotifmanager.salokapark.app/api/",
     }
   : isStaging
     ? {
@@ -25,6 +26,7 @@ const API_URLS = isLocal
         provinces: "https://serviceevent.salokapark.app/api/get-provinces",
         cities: "https://serviceevent.salokapark.app/api/get-regencies",
         lokahr: "https://lokahr.salokapark.app/api/",
+        notifManager: "https://servicenotifmanager.salokapark.app/api/",
       }
 
     : {
@@ -32,6 +34,7 @@ const API_URLS = isLocal
         provinces: "https://serviceevent.salokapark.app/api/get-provinces",
         cities: "https://serviceevent.salokapark.app/api/get-regencies",
         lokahr: "https://lokahr.salokapark.app/api/",
+        notifManager: "https://servicenotifmanager.salokapark.app/api/",
       };
 
 export default API_URLS;

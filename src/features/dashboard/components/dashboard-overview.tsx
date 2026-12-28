@@ -1,21 +1,32 @@
-import dayjs from "dayjs";
+import { useState } from "react";
 import type { DateRange } from "react-day-picker";
-import { overviewDate } from "../data/overview-data";
+import useDashboardOverview from "../hooks/use-dashboard-overview";
 import OverviewSummary from "./overview-summary";
 import OverviewOperations from "./overview-operations";
 import OverviewEventOrders from "./overview-event-orders";
 import DashboardBackground from "./dashboard-background";
 
 export default function DashboardOverview({ dateRange }: { dateRange: DateRange | undefined }) {
-  const from = dateRange?.from ? dayjs(dateRange.from).format("YYYY-MM-DD") : null;
-  const to = dateRange?.to ? dayjs(dateRange.to).format("YYYY-MM-DD") : from;
-  const hasData = (!from || overviewDate >= from) && (!to || overviewDate <= to);
+  const [status, setStatus] = useState("all");
+  const { data, error, loading, statusOptions } = useDashboardOverview(dateRange, status);
 
   return (
     <DashboardBackground>
-      <OverviewSummary hasData={hasData} />
-      <OverviewOperations hasData={hasData} />
-      <OverviewEventOrders hasData={hasData} />
+      <OverviewSummary summary={data?.summary} comparison={data?.comparison} />
+      <OverviewOperations
+        summary={data?.summary}
+        groups={data?.groups.items ?? []}
+        needs={data?.today_needs ?? []}
+        statusOptions={statusOptions}
+      />
+      <OverviewEventOrders
+        data={data?.recent_event_orders ?? []}
+        status={status}
+        statusOptions={statusOptions}
+        onStatusChange={setStatus}
+        loading={loading}
+        error={error}
+      />
     </DashboardBackground>
   );
 }

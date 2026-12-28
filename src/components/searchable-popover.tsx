@@ -36,6 +36,7 @@ type SearchablePopoverProps<T> = {
   items?: T[];
   renderItem: (item: T) => ReactNode;
   getKey: (item: T) => string;
+  getSearchText?: (item: T) => string | null;
   onSelect?: (item: T) => void;
   disabled?: boolean;
   multi?: boolean;
@@ -43,6 +44,17 @@ type SearchablePopoverProps<T> = {
   onMultiSelect?: (items: SelectedPopoverItem[]) => void;
   debounceDelay?: number;
 };
+
+function filterBySearchText(
+  _value: string,
+  search: string,
+  keywords?: string[],
+) {
+  const query = search.trim().toLowerCase();
+  return !query || keywords?.some((text) => text.toLowerCase().includes(query))
+    ? 1
+    : 0;
+}
 
 export default function SearchablePopover<T>({
   open,
@@ -56,6 +68,7 @@ export default function SearchablePopover<T>({
   items = [],
   renderItem,
   getKey,
+  getSearchText,
   onSelect,
   disabled = false,
   multi = false,
@@ -78,10 +91,10 @@ export default function SearchablePopover<T>({
   }, [search]);
 
   useEffect(() => {
-    if (debouncedSearch !== (search ?? "")) {
+    if (!getSearchText && debouncedSearch !== (search ?? "")) {
       onSearchChangeRef.current?.(debouncedSearch);
     }
-  }, [debouncedSearch, search]);
+  }, [debouncedSearch, search, getSearchText]);
 
   return (
     <Popover
@@ -123,67 +136,76 @@ export default function SearchablePopover<T>({
         className="w-(--anchor-width) p-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-999999"
         align="start"
       >
-        <Command shouldFilter={false}>
+        <Command
+          key={getSearchText && open ? "open" : "closed"}
+          shouldFilter={Boolean(getSearchText)}
+          filter={getSearchText ? filterBySearchText : undefined}
+        >
           <CommandInput
             placeholder="Cari data di sini..."
-            value={searchValue}
-            onValueChange={setSearchValue}
+            value={getSearchText ? undefined : searchValue}
+            onValueChange={getSearchText ? undefined : setSearchValue}
             className="h-9 border-none focus:ring-0 bg-transparent"
           />
 
           <CommandList className="max-h-62.5 overflow-y-auto">
             {items.length > 0 ? (
-              <CommandGroup>
-                {items.map((item) => {
-                  const checked = multi
-                    ? selected.some((s) => s.id === getKey(item))
-                    : selectedKey === getKey(item);
+              <>
+                {getSearchText && <CommandEmpty>{emptyText}</CommandEmpty>}
+                <CommandGroup>
+                  {items.map((item) => {
+                    const checked = multi
+                      ? selected.some((s) => s.id === getKey(item))
+                      : selectedKey === getKey(item);
 
-                  return (
-                    <CommandItem
-                      key={getKey(item)}
-                      onSelect={() => {
-                        if (!multi) {
-                          onSelect?.(item);
-                          return;
+                    return (
+                      <CommandItem
+                        key={getKey(item)}
+                        value={getSearchText ? getKey(item) : undefined}
+                        keywords={getSearchText ? [getSearchText(item) ?? ""] : undefined}
+                        onSelect={() => {
+                          if (!multi) {
+                            onSelect?.(item);
+                            return;
+                          }
+
+                          const id = getKey(item);
+                          const name = renderItem(item);
+
+                          const exists = selected.some((s) => s.id === id);
+
+                          if (exists) {
+                            onMultiSelect?.(
+                              selected.filter((s) => s.id !== id),
+                            );
+                          } else {
+                            onMultiSelect?.([...selected, { id, name }]);
+                          }
+                        }}
+                        className={`rounded-md px-3 py-2 text-sm cursor-pointer
+                        aria-selected:bg-blue-50
+                        dark:aria-selected:bg-slate-800
+                        aria-selected:text-blue-600
+                        dark:aria-selected:text-blue-400
+                        ${
+                          checked
+                            ? "rounded-md bg-slate-200 dark:bg-slate-800 dark:text-blue-400"
+                            : ""
                         }
+                      `}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <div>{renderItem(item)}</div>
 
-                        const id = getKey(item);
-                        const name = renderItem(item);
-
-                        const exists = selected.some((s) => s.id === id);
-
-                        if (exists) {
-                          onMultiSelect?.(
-                            selected.filter((s) => s.id !== id),
-                          );
-                        } else {
-                          onMultiSelect?.([...selected, { id, name }]);
-                        }
-                      }}
-                      className={`rounded-md px-3 py-2 text-sm cursor-pointer
-                      aria-selected:bg-blue-50
-                      dark:aria-selected:bg-slate-800
-                      aria-selected:text-blue-600
-                      dark:aria-selected:text-blue-400
-                      ${
-                        checked
-                          ? "rounded-md bg-slate-200 dark:bg-slate-800 dark:text-blue-400"
-                          : ""
-                      }
-                    `}
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <div>{renderItem(item)}</div>
-
-                        {checked && (
-                          <FaCheck className="w-3 h-3 text-green-600" />
-                        )}
-                      </div>
-                    </CommandItem>
-                  );
-                })}
-              </CommandGroup>
+                          {checked && (
+                            <FaCheck className="w-3 h-3 text-green-600" />
+                          )}
+                        </div>
+                      </CommandItem>
+                    );
+                  })}
+                </CommandGroup>
+              </>
             ) : (
               <CommandEmpty>{emptyText}</CommandEmpty>
             )}

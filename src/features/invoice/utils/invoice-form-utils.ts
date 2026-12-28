@@ -18,6 +18,7 @@ export type InvoiceFormData = {
   partnerId: number | null;
   partnerBranchId: string | null;
   customerSegment: string;
+  customerSegmentName: string;
   tipeOrder: string;
   invoiceSegment: string;
   invoiceSegmentName: string;
@@ -54,6 +55,7 @@ export const createInitialInvoiceFormData = (): InvoiceFormData => ({
   partnerBranchId: null,
   tipeOrder: "",
   customerSegment: "",
+  customerSegmentName: "",
   invoiceSegment: "",
   invoiceSegmentName: "",
   travelAgent: "",

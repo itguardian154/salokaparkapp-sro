@@ -40,7 +40,7 @@ export default function ArrivalSummary({
   return (
     <section
   aria-label="Ringkasan hari ini"
-  className="flex w-full items-center overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800"
+  className="flex w-full items-center overflow-hidden bg-white p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800"
 >
   {summaryItems.map(({ key, label, icon: Icon, color, iconBg }, index) => (
     <div
