@@ -38,6 +38,7 @@ import DepositPage from "./features/ticket-adjustment/deposit/pages/deposit";
 import DepositDetailPage from "./features/ticket-adjustment/deposit/pages/detail-deposit";
 import MasterAkunBankPage from "./features/master/master-bank/pages/akun-bank";
 import NotificationEntryRedirect from "./features/notifications/components/notification-entry-redirect";
+import EventOrderPage from "./features/event-order/pages/event-order";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -127,6 +128,11 @@ createRoot(document.getElementById("root")!).render(
                 <Route 
                   path="/reports" 
                   element={<ReportPage />}
+                />
+
+                  <Route 
+                  path="/event-order/daftar" 
+                  element={<EventOrderPage />}
                 />
       
               </Route>

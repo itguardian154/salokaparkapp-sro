@@ -16,6 +16,7 @@ import {
   FaDatabase,
   FaFileInvoice,
   FaMapPin,
+  FaNetworkWired,
   FaTicket,
   FaUserGroup,
   FaUserLock,
@@ -115,6 +116,12 @@ export const navMainItems: {
     title: "Reservation",
     url: "/reservation",
     icon: <FaCalendarDays />,
+    permission: "sales-order.view"
+  },
+   {
+    title: "Event Order",
+    url: "/event-order/daftar",
+    icon: <FaNetworkWired />,
     permission: "sales-order.view"
   },
   {

@@ -334,10 +334,10 @@ export default function OverviewOperations({ summary, groups, needs, statusOptio
             />
             <div>
               <h2 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white">
-                Kebutuhan EO Hari Ini
+                Kebutuhan Event Order
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Informasi kebutuhan operasional hari ini
+                Informasi kebutuhan operasional
               </p>
             </div>
           </div>

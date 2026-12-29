@@ -2050,8 +2050,6 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
                       customerProvinceName: "",
                       customerCityName: "",
                       customerContact: "",
-                      provinceId: null,
-                      cityId: null,
                     }));
                     setSearchInvoiceOption("");
                     setOpenSegment(false);
