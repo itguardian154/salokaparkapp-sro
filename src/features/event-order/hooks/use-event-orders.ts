@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { getEventOrders } from "../service/event-order-service";
 import type {
   EventOrderFilters,
+  EventOrderFnbSummary,
   EventOrderRecord,
   EventOrderResponse,
 } from "../types/event-order";
 
 const DEFAULT_ITEM_PER_PAGE = 25;
 const EMPTY_ROWS: EventOrderRecord[] = [];
+const EMPTY_FNB_SUMMARY: EventOrderFnbSummary[] = [];
 
 export default function useEventOrders() {
   const [response, setResponse] = useState<EventOrderResponse | null>(null);
@@ -63,6 +65,7 @@ export default function useEventOrders() {
 
   return {
     rows: error ? EMPTY_ROWS : (response?.data ?? EMPTY_ROWS),
+    fnbSummary: error ? EMPTY_FNB_SUMMARY : (response?.fnb_summary ?? EMPTY_FNB_SUMMARY),
     loadingData,
     error,
     filters,

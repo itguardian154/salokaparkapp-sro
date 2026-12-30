@@ -1,5 +1,12 @@
 export type InvoiceStatus = string;
 
+export type InvoiceRecommendationLetter = {
+  name: string;
+  mime_type: string;
+  size: number;
+  url: string;
+};
+
 export type InvoiceRecord = {
   id: number;
   invoice_id: string;
@@ -13,6 +20,7 @@ export type InvoiceRecord = {
   status_value: string;
   payment_status: string;
   partner_name: string;
+  recommendation_letter?: InvoiceRecommendationLetter | null;
 };
 
 // API shapes used by the invoice list endpoint.
@@ -33,6 +41,7 @@ export type InvoiceApiRecord = {
   status_label: string;
   payment_status: string;
   items?: InvoiceApiItem[];
+  recommendation_letter?: InvoiceRecommendationLetter | null;
 };
 
 export type InvoicePaginationMeta = {

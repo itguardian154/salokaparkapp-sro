@@ -117,3 +117,12 @@ export const updateInvoice = async (id: string, payload: FormData) => {
   });
   return response.data.data;
 };
+
+export const uploadRecommendationLetter = async (invoiceId: number, file: File) => {
+  const payload = new FormData();
+  payload.append("recommendation_letter", file);
+
+  await axios.post(`${invoiceUrl}/${invoiceId}/recommendation-letter`, payload, {
+    headers: getAuthHeaders(),
+  });
+};

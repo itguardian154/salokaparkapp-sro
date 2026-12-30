@@ -123,8 +123,29 @@ export type EventOrderListParams = EventOrderFilters & {
   per_page: number;
 };
 
+export type EventOrderFnbSummary = {
+  product_id: number;
+  menu_name: string;
+  total_quantity: number;
+  details: {
+    event_order_id: number;
+    group_name: string | null;
+    quantity: number;
+    start_at: string | null;
+    end_at: string | null;
+    serving_locations: {
+      location_id: number | null;
+      location_name: string | null;
+      location_detail: string | null;
+      quantity: number;
+      serving_type: string | null;
+    }[];
+  }[];
+};
+
 export type EventOrderResponse = {
   data: EventOrderRecord[];
+  fnb_summary?: EventOrderFnbSummary[] | null;
   links: {
     first: string;
     last: string;

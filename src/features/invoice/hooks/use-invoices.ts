@@ -65,6 +65,7 @@ const useInvoices = () => {
           status: invoice.status_label || invoice.status,
           status_value: invoice.status,
           payment_status: invoice.payment_status,
+          recommendation_letter: invoice.recommendation_letter ?? null,
         }));
 
         setDataInvoices(invoices);

@@ -4,8 +4,12 @@ import type { InvoiceRecord } from "./types/invoice";
 import type { ColumnDef } from "@tanstack/react-table";
 import { NavLink } from "react-router-dom";
 import { formatRupiah } from "@/lib/utils";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { HardDriveUpload, Image } from "lucide-react";
 
-export function getInvoiceColumns(): ColumnDef<
+export function getInvoiceColumns(
+  onUploadRecommendation: (invoice: InvoiceRecord) => void,
+): ColumnDef<
   typeof dataTableFeatures,
   InvoiceRecord,
   unknown
@@ -14,7 +18,8 @@ export function getInvoiceColumns(): ColumnDef<
     {
       id: "no",
       header: "#",
-      cell: ({ row, table }) => row.index + (table.options.meta?.firstRowNumber || 1),
+      cell: ({ row, table }) =>
+        row.index + (table.options.meta?.firstRowNumber || 1),
     },
     {
       accessorKey: "invoice_id",
@@ -75,7 +80,7 @@ export function getInvoiceColumns(): ColumnDef<
     {
       accessorKey: "kedatangan",
       header: "Kedatangan",
-       cell: ({ row }) => {
+      cell: ({ row }) => {
         return (
           <div className="whitespace-nowrap">
             <span>{row.original.kedatangan ?? "-"}</span>
@@ -108,8 +113,8 @@ export function getInvoiceColumns(): ColumnDef<
             : row.original.status_value === "waiting_finance"
               ? "blue"
               : row.original.status_value === "done"
-              ? "success"
-              : "muted";
+                ? "success"
+                : "muted";
 
         return (
           <div className="flex lg:justify-center min-w-[180px]">
@@ -132,7 +137,57 @@ export function getInvoiceColumns(): ColumnDef<
 
         return (
           <div className="flex lg:justify-center capitalize whitespace-nowrap">
-            <Badge variant={variant}>{row.original.payment_status == "partially_paid" ? "Dibayar Sebagian" : row.original.payment_status == "paid" ? "Lunas" : row.original.payment_status}</Badge>
+            <Badge variant={variant}>
+              {row.original.payment_status == "partially_paid"
+                ? "Dibayar Sebagian"
+                : row.original.payment_status == "paid"
+                  ? "Lunas"
+                  : row.original.payment_status}
+            </Badge>
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "recommendation_letter",
+      header: "Surat Rekomendasi",
+      cell: ({ row }) => {
+        const letter = row.original.recommendation_letter;
+        if (!letter?.url || !/^https?:\/\//i.test(letter.url)) return "-";
+
+        return (
+          <div className="flex lg:justify-center">
+            <a
+              href={letter.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ variant: "litleSekunder", size: "litle" })}
+              title={letter.name}
+              aria-label={`Buka surat rekomendasi ${letter.name} di tab baru`}
+            >
+              <Image aria-hidden="true" />
+            </a>
+          </div>
+        );
+      },
+    },
+
+    {
+      accessorKey: "aksi",
+      header: "Aksi",
+      cell: ({ row }) => {
+        return (
+          <div className="flex lg:justify-center">
+            <Button
+              type="button"
+              variant="primer"
+              size="litle"
+              title="Upload Surat Rekomendasi"
+              aria-label="Upload Surat Rekomendasi"
+              onClick={() => onUploadRecommendation(row.original)}
+            >
+              <HardDriveUpload aria-hidden="true" />
+            </Button>
           </div>
         );
       },

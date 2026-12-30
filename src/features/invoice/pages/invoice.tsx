@@ -28,6 +28,8 @@ import { toLocalDateString } from "../utils/invoice-form-utils";
 import useOptionAgent from "@/features/master/master-agen/hooks/use-option-agen";
 import type { OptionAgent } from "@/features/master/master-agen/types/master-agen";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
+import UploadSuratRekomendasi from "../components/surat-rekomendasi";
+import type { InvoiceRecord } from "../types/invoice";
 
 export default function InvoicePage() {
   const canCreateInvoice = hasPermission("invoice.create");
@@ -46,6 +48,7 @@ export default function InvoicePage() {
   const [openAgenFilter, setOpenAgenFilter] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<OptionAgent | null>(null);
   const [arrivalDateRange, setArrivalDateRange] = useState<DateRange>();
+  const [recommendationInvoice, setRecommendationInvoice] = useState<InvoiceRecord | null>(null);
 
   // Get Sales
   const {
@@ -91,7 +94,7 @@ export default function InvoicePage() {
   );
 
   // Get Invoices
-  const columns = useMemo(() => getInvoiceColumns(), []);
+  const columns = useMemo(() => getInvoiceColumns(setRecommendationInvoice), []);
   const {
     dataInvoices,
     loadingData,
@@ -118,6 +121,7 @@ export default function InvoicePage() {
     toPage,
     handleNextPage,
     handlePrevPage,
+    refetch,
   } = useInvoices();
 
   const selectedInvoiceSegment = segments.find(
@@ -431,6 +435,18 @@ export default function InvoicePage() {
           </>
         </div>
       </section>
+
+      {recommendationInvoice && (
+        <UploadSuratRekomendasi
+          invoiceId={recommendationInvoice.id}
+          invoiceNumber={recommendationInvoice.invoice_id}
+          onClose={() => setRecommendationInvoice(null)}
+          onUploaded={() => {
+            setRecommendationInvoice(null);
+            refetch();
+          }}
+        />
+      )}
 
       {canCreateInvoice && (
         <MobileFloatingActionButton
