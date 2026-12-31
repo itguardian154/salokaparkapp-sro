@@ -308,6 +308,11 @@ export default function useCreateReservasi() {
   // EVENT ORDER HANDLERS
   // ==============================
 
+  const handleAddEventOrder = () => {
+    setEditingEventOrderIndex(null);
+    setOpenCreateEventOrder(true);
+  };
+
   const handleEditEventOrder = (index: number) => {
     setEditingEventOrderIndex(index);
     setOpenCreateEventOrder(true);
@@ -465,6 +470,7 @@ export default function useCreateReservasi() {
     generateLoading,
     openCreateEventOrder,
     editingEventOrderIndex,
+    handleAddEventOrder,
     handleEditEventOrder,
     handleSubmitEventOrder,
     handleCloseEventOrderModal,

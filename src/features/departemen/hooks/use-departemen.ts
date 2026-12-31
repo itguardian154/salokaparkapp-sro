@@ -2,13 +2,15 @@ import { useEffect, useState } from "react";
 import { getDepartemen } from "../service/departemen-service";
 import type { Departemen } from "../types/departemen";
 
-export const useDepartemen = () => {
+export const useDepartemen = (enabled = true) => {
   const [departemen, setDepartemen] = useState<Departemen[]>([]);
   const [searchDepartemen, setSearchDepartemen] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
+
     const controller = new AbortController();
 
     const fetchDepartemen = async () => {
@@ -38,7 +40,7 @@ export const useDepartemen = () => {
     void fetchDepartemen();
 
     return () => controller.abort();
-  }, [searchDepartemen]);
+  }, [enabled, searchDepartemen]);
 
   return { departemen, searchDepartemen, setSearchDepartemen, loading, error };
 };

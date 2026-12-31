@@ -1,14 +1,11 @@
 import axios from "axios";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { getReport } from "../service/report-service";
-import type { ReportFilters, ReportQueryParams, ReportResponse } from "../types/reports";
-import { filterReportRows } from "../utils/report-utils";
+import type { ReportQueryParams, ReportResponse, ReportsRecord } from "../types/reports";
 
-export function useReports(params: ReportQueryParams, filters: ReportFilters) {
-  const { approval_status, payment_status, date_from, date_to } = params;
-  const request = useMemo(() => ({ approval_status, payment_status, date_from, date_to }), [
-    approval_status, payment_status, date_from, date_to,
-  ]);
+const emptyRows: ReportsRecord[] = [];
+
+export function useReports(request: ReportQueryParams) {
   const [result, setResult] = useState<{
     request: ReportQueryParams;
     response?: ReportResponse;
@@ -34,6 +31,10 @@ export function useReports(params: ReportQueryParams, filters: ReportFilters) {
   }, [request]);
 
   const current = result?.request === request ? result : undefined;
-  const rows = useMemo(() => filterReportRows(current?.response?.data.rows ?? [], filters), [current, filters]);
-  return { rows, loading: !current, error: current?.error, response: current?.response };
+  return {
+    rows: current?.response?.data.rows ?? emptyRows,
+    pagination: current?.response?.data.pagination,
+    loading: !current,
+    error: current?.error,
+  };
 }

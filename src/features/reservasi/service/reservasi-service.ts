@@ -8,6 +8,7 @@ import type {
   ReservasiListParams,
   GenerateReservasiEventOrderResponse,
   CreateReservasi,
+  CreateReservasiEventOrder,
   FoodServingType,
   ReservasiDetailEO,
   ArrivalDaySettlementPayload,
@@ -218,60 +219,86 @@ export const downloadReservasiPdf = async (
 };
 
 // CREATE RESERVASI
+const serializeEventOrder = ({
+  serving_location: _servingLocation,
+  serving_locations,
+  location_id,
+  location_detail,
+  serving_type: _servingType,
+  serving_time,
+  description,
+  refund_description,
+  attachments,
+  ...order
+  }: CreateReservasiEventOrder, orderIndex: number) => {
+  const isFinance = order.department_id === "DP013";
+  const isIR = order.department_id === IR_DEPARTMENT_ID;
+  const requiresServing = isIR && !isIrMerchandiseOrder({ ...order, serving_locations });
+  const usesServingLocations = requiresServing &&
+    (serving_locations != null || (order.product_id != null && order.quantity != null));
+  const allocations = usesServingLocations ? getServingAllocations(
+    serving_locations?.length ? serving_locations : [{
+      location_id,
+      location_detail,
+      quantity: order.quantity ?? "",
+      serving_type_id: null,
+    }],
+    order.quantity,
+  ) : undefined;
+
+  const invalidLocationIndex = allocations?.findIndex((allocation) =>
+    !isValidServingId(allocation.location_id) || !isValidServingId(allocation.serving_type_id),
+  );
+  if (invalidLocationIndex !== undefined && invalidLocationIndex >= 0) {
+    throw new Error(`Isi tempat dan jenis penyajian untuk lokasi ${invalidLocationIndex + 1} di EO ${orderIndex + 1}.`);
+  }
+
+  return {
+    ...order,
+    description: isFinance
+      ? formatEventOrderDescription(description, refund_description)
+      : description,
+    serving_locations: allocations?.map((allocation) => ({
+      location_id: allocation.location_id,
+      location_detail: allocation.location_detail?.trim() ?? "",
+      quantity: allocation.quantity,
+      serving_type_id: allocation.serving_type_id,
+    })),
+    serving_time: requiresServing ? serving_time || undefined : undefined,
+    attachments: (attachments ?? []).filter(
+      (attachment): attachment is File => attachment instanceof File,
+    ),
+  };
+};
+
+// Event Order Penambahan Diluar Departemen Terkait
+export const createReservasiEventOrder = async (
+  salesOrderId: number,
+  payload: CreateReservasiEventOrder,
+): Promise<void> => {
+  const { department_id, department_name, description, attachments } = payload;
+  const formData = buildFormData({
+    department_id,
+    department_name,
+    description,
+    attachments: (attachments ?? []).filter((attachment) => attachment instanceof File),
+  });
+  await axios.post(
+    `${reservasiUrl}/${salesOrderId}/event-orders`,
+    formData,
+    {
+      headers: {
+        ...getAuthHeaders(),
+        "Content-Type": "multipart/form-data",
+      },
+    },
+  );
+};
+
 export const createReservasi = async (
   payload: CreateReservasi,
 ) => {
-  const eventOrders = payload.event_orders.map(({
-    serving_location: _servingLocation,
-    serving_locations,
-    location_id,
-    location_detail,
-    serving_type: _servingType,
-    serving_time,
-    description,
-    refund_description,
-    attachments,
-    ...order
-  }, orderIndex) => {
-    const isFinance = order.department_id === "DP013";
-    const isIR = order.department_id === IR_DEPARTMENT_ID;
-    const requiresServing = isIR && !isIrMerchandiseOrder({ ...order, serving_locations });
-    const usesServingLocations = requiresServing &&
-      (serving_locations != null || (order.product_id != null && order.quantity != null));
-    const allocations = usesServingLocations ? getServingAllocations(
-      serving_locations?.length ? serving_locations : [{
-        location_id,
-        location_detail,
-        quantity: order.quantity ?? "",
-        serving_type_id: null,
-      }],
-      order.quantity,
-    ) : undefined;
-
-    const invalidLocationIndex = allocations?.findIndex((allocation) =>
-      !isValidServingId(allocation.location_id) || !isValidServingId(allocation.serving_type_id),
-    );
-    if (invalidLocationIndex !== undefined && invalidLocationIndex >= 0) {
-      throw new Error(`Isi tempat dan jenis penyajian untuk lokasi ${invalidLocationIndex + 1} di EO ${orderIndex + 1}.`);
-    }
-
-    return {
-      ...order,
-      description: isFinance
-        ? formatEventOrderDescription(description, refund_description)
-        : description,
-      serving_locations: allocations?.map((allocation) => ({
-        location_id: allocation.location_id,
-        location_detail: allocation.location_detail?.trim() ?? "",
-        quantity: allocation.quantity,
-        serving_type_id: allocation.serving_type_id,
-      })),
-      serving_time: requiresServing ? serving_time || undefined : undefined,
-      attachments: (attachments ?? []).filter(
-        (attachment): attachment is File => attachment instanceof File,
-      ),
-    };
-  });
+  const eventOrders = payload.event_orders.map(serializeEventOrder);
   const formData = buildFormData({ ...payload, event_orders: eventOrders });
 
   const response = await axios.post<ReservasiDetailResponse>(
@@ -320,3 +347,4 @@ export const updateReservasi = async (
 
   return response.data.data;
 };
+

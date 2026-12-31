@@ -20,10 +20,13 @@ import { useTicketAdjustmentDetail } from "../../hooks/use-ticket-adjustment-det
 import { depositLedgerColumns } from "../columns";
 import DepositAdjustmentList from "../components/deposit-adjustment-list";
 import DepositAdjustmentModal from "../components/deposit-adjustment-modal";
+import DepositPrintPreview from "../components/deposit-print-preview";
 import DepositSourceTickets from "../components/deposit-source-tickets";
 import DepositTable from "../components/deposit-table";
 import { getDepositDetail } from "../service/deposit-service";
 import { depositSourceTypeLabels, depositStatusLabels, formatDepositType } from "../types/deposit";
+import DetailActionFooter, { type DetailAction } from "@/components/detail-page/detail-action-footer";
+import { FaPrint } from "react-icons/fa6";
 
 type DepositDetailFieldsProps = {
   fields: readonly (readonly [string, ReactNode])[];
@@ -149,6 +152,7 @@ export default function DepositDetailPage() {
   const navigate = useNavigate();
   const [adjustmentDepositId, setAdjustmentDepositId] = useState<number | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const [printDepositId, setPrintDepositId] = useState<number | null>(null);
   const canCreateAdjustment = hasPermission("deposit.create");
 
   const { detail, error, retry } =
@@ -172,6 +176,17 @@ export default function DepositDetailPage() {
 
   const ledgers = detail?.ledgers ?? [];
 
+  const actions: DetailAction[] = [{
+    id: "print",
+    label: "Print Deposit",
+    icon: <FaPrint size={15} />,
+    variant: "blue",
+    mobileColor: "bg-blue-600",
+    position: "left",
+    disabled: !detail,
+    onClick: () => detail && setPrintDepositId(detail.id),
+  }];
+
   return (
     <DetailPageLayout
       icon={Wallet}
@@ -180,7 +195,15 @@ export default function DepositDetailPage() {
       onClose={() =>
         navigate("/ticket-adjustment/deposit")
       }
+      footer={<DetailActionFooter actions={actions} />}
     >
+      {detail && printDepositId === detail.id && (
+        <DepositPrintPreview
+          key={detail.id}
+          depositId={detail.id}
+          onClose={() => setPrintDepositId(null)}
+        />
+      )}
       {/* LOADING START */}
       {!detail && !error && (
         <div

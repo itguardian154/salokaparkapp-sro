@@ -71,15 +71,25 @@ export type ReportsRecord = {
 
 export type ReportPeriod = { date_from: string; date_to: string };
 
-export type ReportQueryParams = ReportPeriod & {
+export type ReportQueryParams = ReportPeriod & Partial<ReportFilters> & {
   approval_status?: string;
   payment_status?: string;
+  page: number;
+  per_page: number;
 };
 
 export type ReportResponse = {
   data: {
     period: ReportPeriod;
     rows: ReportsRecord[];
+    pagination: {
+      current_page: number;
+      per_page: number;
+      total: number;
+      last_page: number;
+      from: number | null;
+      to: number | null;
+    };
     totals: { sales: number; paid: number; remaining: number };
     summaries: {
       payments: { bank: string; account: string; type: string; amount: number }[];
