@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import {
   FaSearchPlus,
   FaFileInvoice,
+  FaPlus,
   FaSave,
 } from "react-icons/fa";
 
@@ -137,6 +138,7 @@ export default function CreateReservasi() {
     generateLoading,
     openCreateEventOrder,
     editingEventOrderIndex,
+    handleAddEventOrder,
     handleEditEventOrder,
     handleSubmitEventOrder,
     handleCloseEventOrderModal,
@@ -442,6 +444,18 @@ export default function CreateReservasi() {
             icon={Building2Icon}
             title="Event Order"
             variant="orange"
+            action={
+              <Button
+                type="button"
+                variant="primer"
+                size="lg"
+                disabled={invoiceLoading || generateLoading || submitting}
+                onClick={handleAddEventOrder}
+              >
+                <FaPlus size={16} />
+                Tambah Departemen
+              </Button>
+            }
           >
             <div className="space-y-4 p-5">
               {eventOrders.map((item, index) => item.department_id === IR_DEPARTMENT_ID &&
@@ -470,7 +484,7 @@ export default function CreateReservasi() {
         submitting={submitting}
         initialData={editingEventOrder}
         departemenOptions={departemenOptions}
-        irItems={irItems}
+        irItems={editingEventOrder ? irItems : undefined}
         irPackageDrafts={irPackageDrafts}
         invoiceItems={(selectedInvoice?.items ?? [])
           .filter(

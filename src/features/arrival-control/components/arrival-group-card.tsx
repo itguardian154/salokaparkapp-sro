@@ -7,21 +7,21 @@ import type {
   ArrivalGroup,
   FoodServingPayload,
 } from "../types/arrival-control";
-import {
-  FaArrowRightToBracket,
-  FaUsers,
-} from "react-icons/fa6";
+import { FaArrowRightToBracket, FaUsers } from "react-icons/fa6";
 import { FaClock } from "react-icons/fa";
 import { CheckCheck, MapPin, UserRound, UserRoundPen } from "lucide-react";
 
 import ArrivalFoodServing from "./arrival-food-serving";
 
 const arrivalPresentation: Partial<
-  Record<string, {
-    label: string;
-    variant: "rose" | "orange" | "blue" | "success";
-    icon: typeof FaClock;
-  }>
+  Record<
+    string,
+    {
+      label: string;
+      variant: "rose" | "orange" | "blue" | "success";
+      icon: typeof FaClock;
+    }
+  >
 > = {
   not_arrived: {
     label: "Belum Datang",
@@ -51,12 +51,18 @@ type ArrivalGroupCardProps = {
   confirmingArrival: boolean;
   confirmingServing: boolean;
   refreshing: boolean;
-  onConfirmArrival: (id: number, action: ArrivalConfirmationAction) => Promise<void>;
+  onConfirmArrival: (
+    id: number,
+    action: ArrivalConfirmationAction,
+  ) => Promise<void>;
   onConfirmServing: (id: number, payload: FoodServingPayload) => Promise<void>;
 };
 
 const confirmationButtons: Partial<
-  Record<string, { action: ArrivalConfirmationAction; variant: "sekunder" | "blue" }>
+  Record<
+    string,
+    { action: ArrivalConfirmationAction; variant: "sekunder" | "blue" }
+  >
 > = {
   not_arrived: { action: "arrived", variant: "sekunder" },
   arrived: { action: "departed", variant: "blue" },
@@ -114,6 +120,13 @@ export default function ArrivalGroupCard({
                   {group.customerName}
                 </h3>
                 <Badge
+                  variant="secondary"
+                  className="shrink-0 gap-1 px-2 py-0.5 text-xs font-semibold"
+                >
+                  <FaUsers aria-hidden="true" />
+                  {group.totalTickets} Pax
+                </Badge>
+                <Badge
                   variant={statusStyle?.variant ?? "secondary"}
                   className="shrink-0 gap-1.5 whitespace-nowrap px-2.5 py-0.5 text-xs font-semibold"
                 >
@@ -126,14 +139,24 @@ export default function ArrivalGroupCard({
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300 sm:text-sm">
                   {group.city && (
                     <span className="inline-flex min-w-0 items-center gap-1.5">
-                      <MapPin size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
+                      <MapPin
+                        size={14}
+                        className="shrink-0 text-slate-400"
+                        aria-hidden="true"
+                      />
                       <span className="min-w-0 break-words">{group.city}</span>
                     </span>
                   )}
                   {group.contactPerson && (
                     <span className="inline-flex min-w-0 items-center gap-1.5">
-                      <UserRound size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
-                      <span className="min-w-0 break-words">PIC {group.contactPerson}</span>
+                      <UserRound
+                        size={14}
+                        className="shrink-0 text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 break-words">
+                        PIC {group.contactPerson}
+                      </span>
                     </span>
                   )}
                 </div>
@@ -145,12 +168,15 @@ export default function ArrivalGroupCard({
               type="button"
               className="h-10 w-full shrink-0 gap-1.5 px-3 text-xs sm:w-auto"
               variant={
-                arrivalStatus === "entered" && group.cateringStatus === "Sudah Makan"
+                arrivalStatus === "entered" &&
+                group.cateringStatus === "Sudah Makan"
                   ? "primer"
                   : confirmationButton.variant
               }
               disabled={actionsDisabled}
-              onClick={() => void onConfirmArrival(group.id, confirmationButton.action)}
+              onClick={() =>
+                void onConfirmArrival(group.id, confirmationButton.action)
+              }
             >
               <UserRoundPen aria-hidden="true" />
               {confirmingArrival

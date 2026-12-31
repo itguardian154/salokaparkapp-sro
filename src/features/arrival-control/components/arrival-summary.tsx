@@ -39,35 +39,35 @@ export default function ArrivalSummary({
 
   return (
     <section
-  aria-label="Ringkasan hari ini"
-  className="flex w-full items-center overflow-hidden bg-white p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800"
->
-  {summaryItems.map(({ key, label, icon: Icon, color, iconBg }, index) => (
-    <div
-      key={key}
-      className={`flex min-w-0 flex-1 flex-col items-center gap-1 px-1 py-1 ${
-        index !== 0
-          ? "border-l border-slate-200 dark:border-slate-700"
-          : ""
-      }`}
+      aria-label="Ringkasan hari ini"
+      className="flex w-full items-center overflow-hidden bg-white p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800"
     >
-      <div className="flex items-center gap-1.5">
-        <span
-          className={`flex size-6 items-center justify-center rounded-lg ${iconBg}`}
+      {summaryItems.map(({ key, label, icon: Icon, color, iconBg }, index) => (
+        <div
+          key={key}
+          className={`flex min-w-0 flex-1 flex-col items-center gap-1 px-1 py-1 ${
+            index !== 0 ? "border-l border-slate-200 dark:border-slate-700" : ""
+          }`}
         >
-          <Icon className={`size-3 ${color}`} aria-hidden="true" />
-        </span>
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`flex size-6 items-center justify-center rounded-lg ${iconBg}`}
+            >
+              <Icon className={`size-3 ${color}`} aria-hidden="true" />
+            </span>
 
-        <p className={`text-lg font-bold leading-none tabular-nums ${color}`}>
-          {values[key]}
-        </p>
-      </div>
+            <p
+              className={`text-lg font-bold leading-none tabular-nums ${color}`}
+            >
+              {values[key]}
+            </p>
+          </div>
 
-      <p className="text-[11px] leading-tight text-center text-slate-500 dark:text-slate-400">
-        {label}
-      </p>
-    </div>
-  ))}
-</section>
+          <p className="text-[11px] leading-tight text-center text-slate-500 dark:text-slate-400">
+            {label}
+          </p>
+        </div>
+      ))}
+    </section>
   );
 }

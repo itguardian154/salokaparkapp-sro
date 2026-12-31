@@ -30,6 +30,7 @@ import type { CustomerRecord } from "@/features/customers/types/customer";
 import DateRangePicker from "@/components/date-range-picker";
 import FilterSelect from "@/components/Filter/filter-select";
 import { hasPermission } from "@/features/auth/utils/auth-storage";
+import type { ReportQueryParams } from "../types/reports";
 
 export default function ReportPage() {
   const canExportReport = hasPermission("report.export");
@@ -99,36 +100,37 @@ export default function ReportPage() {
   const exportCurrentReport = () => {
     if (canExportReport) void handleExport({ date_from, date_to });
   };
-  const filters = useMemo(() => ({
-    search,
-    segment_id: selectedSegment ? String(selectedSegment.id) : "",
-    partner_id: selectedAgent?.partner_id ?? "",
-    sales_person_id: selectedSalesFilter?.id_absen ?? "",
-    customer_id: selectedCustomerFilter ? String(selectedCustomerFilter.id) : "",
-    invoice_date_from: getReportDate(invoiceDateRange?.from),
-    invoice_date_to: getReportDate(invoiceDateRange?.to ?? invoiceDateRange?.from),
-  }), [search, selectedSegment, selectedAgent, selectedSalesFilter, selectedCustomerFilter, invoiceDateRange]);
-  const { rows, loading, error } = useReports({
+  const request = useMemo<ReportQueryParams>(() => ({
     date_from,
     date_to,
+    page,
+    per_page: itemPerPage,
+    search: search.trim() || undefined,
+    segment_id: selectedSegment ? String(selectedSegment.id) : undefined,
+    partner_id: selectedAgent?.partner_id,
+    sales_person_id: selectedSalesFilter?.id_absen,
+    customer_id: selectedCustomerFilter ? String(selectedCustomerFilter.id) : undefined,
+    invoice_date_from: getReportDate(invoiceDateRange?.from) || undefined,
+    invoice_date_to: getReportDate(invoiceDateRange?.to ?? invoiceDateRange?.from) || undefined,
     approval_status: approval_status || undefined,
     payment_status: payment_status || undefined,
-  }, filters);
+  }), [
+    date_from, date_to, page, itemPerPage, search, selectedSegment, selectedAgent,
+    selectedSalesFilter, selectedCustomerFilter, invoiceDateRange, approval_status, payment_status,
+  ]);
+  const { rows, pagination, loading, error } = useReports(request);
   const categories = useReportCategories();
   const columns = useMemo(() => getReportColumns(categories), [categories]);
-  const totalData = rows.length;
-  const lastPage = Math.max(1, Math.ceil(totalData / itemPerPage));
-  const currentPage = Math.min(page, lastPage);
-  const offset = (currentPage - 1) * itemPerPage;
-  const fromPage = totalData ? offset + 1 : 0;
-  const toPage = Math.min(offset + itemPerPage, totalData);
-  const data = useMemo(() => rows.slice(offset, offset + itemPerPage), [rows, offset, itemPerPage]);
+  const currentPage = pagination?.current_page ?? page;
+  const lastPage = pagination?.last_page ?? page;
+  const fromPage = pagination?.from ?? 0;
   const table = useTable({
     features: dataTableFeatures,
     meta: { firstRowNumber: fromPage },
-    data,
+    data: rows,
     columns,
-    state: { columnVisibility, pagination: { pageIndex: 0, pageSize: itemPerPage } },
+    manualPagination: true,
+    state: { columnVisibility },
     onColumnVisibilityChange: setColumnVisibility,
   });
 
@@ -366,8 +368,8 @@ export default function ReportPage() {
             currentPage={currentPage}
             lastPage={lastPage}
             fromPage={fromPage}
-            toPage={toPage}
-            totalData={totalData}
+            toPage={pagination?.to ?? 0}
+            totalData={pagination?.total ?? 0}
             onPrev={() => setPage(Math.max(1, currentPage - 1))}
             onNext={() => setPage(Math.min(lastPage, currentPage + 1))}
           />

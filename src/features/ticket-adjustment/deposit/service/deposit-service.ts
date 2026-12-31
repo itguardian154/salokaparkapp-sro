@@ -115,6 +115,21 @@ export async function getDepositDetail(id: string, signal: AbortSignal): Promise
   };
 }
 
+export async function getDepositPrintPreview(id: number, signal: AbortSignal): Promise<Blob> {
+  const { data } = await axios.get<Blob>(`${depositUrl}/${id}/print-preview`, {
+    headers: { ...getAuthHeaders(), Accept: "application/pdf, text/html, application/json" },
+    responseType: "blob",
+    signal,
+  });
+
+  const mimeType = data.type.split(";")[0];
+  if (!data.size || (mimeType !== "application/pdf" && mimeType !== "text/html")) {
+    throw new Error("Format pratinjau cetak deposit tidak sesuai.");
+  }
+
+  return data;
+}
+
 export async function previewTicketDeposit(
   selection: DepositTicketSelection,
   signal: AbortSignal,

@@ -11,7 +11,7 @@ export async function getReport(params: ReportQueryParams, signal?: AbortSignal)
     signal,
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
   });
-  if (!Array.isArray(data?.data?.rows)) {
+  if (!Array.isArray(data?.data?.rows) || !data.data.pagination) {
     throw new Error("Format respons report tidak sesuai.");
   }
   return data;

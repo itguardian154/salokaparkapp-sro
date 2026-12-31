@@ -37,6 +37,7 @@ export const navMainItems: {
     title: "Dashboard",
     url: "/dashboard",
     icon: <FaChartSimple />,
+    permission:"permission.view"
   },
   {
     title: "Master Data",

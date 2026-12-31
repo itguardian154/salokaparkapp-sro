@@ -290,7 +290,14 @@ export default function DetailInvoice({ mode }: InvoiceFormPageProps) {
   const [formData, setFormData] = useState<InvoiceFormData>(
     createInitialInvoiceFormData,
   );
-  const contactVerification = useWhatsAppVerification(formData.customerContact);
+  const whatsappVerification = useWhatsAppVerification(formData.customerContact);
+  const isSavedContact =
+    mode === "detail" &&
+    Boolean(formData.customerContact.trim()) &&
+    formData.customerContact === invoiceData?.customer_phone;
+  const contactVerification = isSavedContact
+    ? { ...whatsappVerification, status: "verified" as const }
+    : whatsappVerification;
   const nextCustomerGroupTagId = useRef(0);
 
   // State validasi
