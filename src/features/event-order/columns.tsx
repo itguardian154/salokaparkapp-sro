@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { AttachmentPreviewCell } from "@/components/attachment-preview-cell";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { dataTableFeatures } from "@/components/data-table/table-features";
 import type { EventOrderRecord } from "./types/event-order";
@@ -114,6 +115,7 @@ const defaultDepartmentColumns = [
   "sales_order.customer_name",
   "status_label",
   "description",
+  "attachments",
 ];
 
 const defaultColumnSet = new Set(defaultDepartmentColumns);
@@ -186,16 +188,16 @@ const columns: EventOrderColumn[] = [
     accessorKey: "sales_order.arrival_date",
     header: "Kedatangan",
     cell: ({ row }) => (
-      <div className="min-w-[160px] space-y-1">
-        <p className="font-medium">
+      <div className="min-w-[180px] space-y-1">
+        <Badge variant="blue" className="capitalize">
           {" "}
           {formatTanggal(row.original.sales_order.arrival_date)}
-        </p>
-        <p className="text-xs text-muted-foreground capitalize">
+        </Badge>
+        <Badge variant="blueCircle" className="capitalize">
           {row.original.sales_order.arrival_type ?? "-"}
           {" - Pukul "}
           {row.original.sales_order.arrival_time ?? "-"}
-        </p>
+        </Badge>
       </div>
     ),
   },
@@ -253,7 +255,7 @@ const columns: EventOrderColumn[] = [
     cell: ({ row }) => (
       <div className="min-w-50 space-y-1">
         <p className="font-mono text-md font-semibold">
-          {row.original.product.name}
+          {row.original.product?.name}
         </p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
           <dt className="text-muted-foreground">Jumlah</dt>
@@ -275,11 +277,11 @@ const columns: EventOrderColumn[] = [
     header: "Penyajian Makanan",
     cell: ({ row }) => (
       <div className="min-w-50 space-y-2">
-        <p className="font-mono text-md font-semibold">{row.original.product.name}</p>
+        <p className="font-mono text-md font-semibold uppercase">{row.original.product.name}</p>
         {row.original.serving_locations.length === 0 && "-"}
-        {row.original.serving_locations.map((item) => (
+        {row.original.serving_locations.map((item, index) => (
           <dl key={item.id} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-            <dt className="text-muted-foreground">Lokasi</dt>
+            <dt className="text-muted-foreground">Lokasi {index +1}</dt>
             <dd>{formatDetail(item.location?.name)}</dd>
             <dt className="text-muted-foreground">Detail lokasi</dt>
             <dd>{formatDetail(item.location_detail)}</dd>
@@ -322,7 +324,7 @@ const columns: EventOrderColumn[] = [
   {
     accessorKey: "status_label",
     header: "Status",
-    cell: ({ row }) => (
+    cell: ({ row }) => ( 
       <div className="flex lg:justify-center min-w-[180px]">
         <Badge
           variant={
@@ -377,7 +379,6 @@ const columns: EventOrderColumn[] = [
         ["Nomor rekening", formatDetail(order.refund_account_number)],
         ["Pemilik rekening", formatDetail(order.refund_account_name)],
         ["Telepon", formatDetail(order.refund_account_phone)],
-        ["Detail", formatDetail(order.refund)],
       ];
 
       return (
@@ -431,7 +432,26 @@ const columns: EventOrderColumn[] = [
       );
     },
   },
-  detailColumn("attachments", "Lampiran"),
+  {
+    accessorKey: "attachments",
+    header: "Lampiran",
+    cell: ({ row }) => (
+      <AttachmentPreviewCell
+        attachments={(row.original.attachments ?? []).flatMap((attachment, index) => {
+          const url = (typeof attachment === "string" ? attachment : attachment?.url)?.trim();
+          if (!url) return [];
+
+          const fileName = url.split(/[?#]/)[0].split("/").pop();
+          return [{
+            url,
+            name: (typeof attachment === "object" && attachment?.name) ||
+              fileName || `Lampiran ${index + 1}`,
+            mimeType: typeof attachment === "object" ? attachment?.mime_type : undefined,
+          }];
+        })}
+      />
+    ),
+  },
 ];
 
 export function getEventOrderColumns(

@@ -56,7 +56,7 @@ export type EventOrderRecord = {
   received_by: number | null;
   received_at: string | null;
   created_by: number;
-  attachments: string[];
+  attachments: (string | { url: string; name?: string; mime_type?: string })[];
   sales_order: {
     id: number;
     invoice_id: number;
