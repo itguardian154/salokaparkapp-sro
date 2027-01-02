@@ -107,6 +107,7 @@ type CreateEventOrderModalProps = {
     onClose: () => void;
     initialData?: EventOrderInitialData | null;
     submitting?: boolean;
+    showSavedAttachments?: boolean;
 } & (
         | {
             mode?: "reservation-draft";
@@ -159,8 +160,9 @@ function hasValidServingQuantities(
         Math.abs(allocatedQuantity - totalQuantity) <= 1e-8;
 }
 
-function getServingLocationPayload(
-    form: Pick<EventOrderInitialData, "serving_locations" | "location_id" | "location_detail">,
+export function getServingLocationPayload(
+    form: Pick<EventOrderInitialData, "serving_locations" | "location_id" | "location_detail"> &
+        Partial<Pick<EventOrderInitialData, "serving_type">>,
     saved: EventOrderInitialData,
     servingTypes: FoodServingType[],
 ): UpdateEventOrderServingLocationPayload {
@@ -169,7 +171,7 @@ function getServingLocationPayload(
             serving_locations: saved.serving_locations.map((allocation, index) => {
                 const edited = form.serving_locations?.[index] ?? allocation;
                 const { location_id, location_detail } = edited;
-                const { serving_type_id } = allocation;
+                const serving_type_id = edited.serving_type_id;
                 const quantity = Number(allocation.quantity);
                 if (location_id == null || !isValidServingId(location_id) ||
                     serving_type_id == null || !isValidServingId(serving_type_id) ||
@@ -184,9 +186,12 @@ function getServingLocationPayload(
     const edited = form.serving_locations?.[0] ?? form;
     const location_id = edited.location_id;
     const location_detail = edited.location_detail?.trim() || null;
-    const serving_type_id = saved.serving_type_id ?? servingTypes.find(({ name }) =>
-        name.trim().toLowerCase() === saved.serving_type?.trim().toLowerCase(),
-    )?.id;
+    const servingType = (form.serving_type === undefined ? saved.serving_type : form.serving_type)?.trim().toLowerCase();
+    const savedServingType = saved.serving_type?.trim().toLowerCase();
+    const servingTypeChanged = servingType !== savedServingType;
+    const serving_type_id = form.serving_locations?.[0]?.serving_type_id ??
+        (!servingTypeChanged ? saved.serving_type_id : undefined) ??
+        servingTypes.find(({ name }) => name.trim().toLowerCase() === servingType)?.id;
     const quantity = Number(saved.quantity);
     if (location_id != null && isValidServingId(location_id) &&
         serving_type_id != null && isValidServingId(serving_type_id) &&
@@ -194,6 +199,9 @@ function getServingLocationPayload(
         return { serving_locations: [{ location_id, location_detail, quantity, serving_type_id }] };
     }
 
+    if (servingTypeChanged) {
+        throw new Error("Isi tempat penyajian, jenis penyajian, dan jumlah pax yang valid.");
+    }
     return { location_id, location_detail };
 }
 
@@ -1511,8 +1519,10 @@ const CreateEventOrderModal = (props: CreateEventOrderModalProps) => {
                         onDraggingChange={setDraggingFiles}
                         onAdd={addAttachments}
                         onRemove={removeAttachment}
-                        disabled={servingLocationOnly}
-                        savedFiles={savedIrOrders.flatMap((order) => order.attachments ?? [])}
+                        disabled={servingLocationOnly || (props.showSavedAttachments && submitting)}
+                        savedFiles={props.showSavedAttachments
+                            ? initialData?.attachments ?? []
+                            : savedIrOrders.flatMap((order) => order.attachments ?? [])}
                     />
                 )}
             </AppModal.Section>

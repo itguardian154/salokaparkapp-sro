@@ -31,34 +31,38 @@ export default function EventOrderFnb({
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 text-slate-900 dark:text-slate-100">
-      
-
-      <div className={`${surface} flex min-h-0 flex-1 flex-col overflow-hidden`}>
-        <header className={`flex shrink-0 flex-col gap-4 px-5 py-4 md:flex-row md:items-center md:justify-between`}>
-        <div className="flex min-w-0 items-center gap-3 sm:gap-5">
-          <span className={`${emerald} grid size-8 shrink-0 place-items-center rounded-xl sm:size-11`}>
+      <div
+        className={`${surface} flex min-h-0 flex-1 flex-col overflow-hidden`}
+      >
+        <header
+          className={`flex shrink-0 flex-col gap-4 px-5 py-4 md:flex-row md:items-center md:justify-between`}
+        >
+          <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+            <span
+              className={`${emerald} grid size-8 shrink-0 place-items-center rounded-xl sm:size-11`}
+            >
               <Utensils
                 className="h-4 w-4 text-emerald-500"
                 aria-hidden="true"
               />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold text-slate-800 dark:text-white">
-              Menu &amp; Detail Penyajian
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Ringkasan menu dan detail penyajiannya
-            </p>
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-lg font-bold text-slate-800 dark:text-white">
+                Menu &amp; Detail Penyajian
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Ringkasan menu dan detail penyajiannya
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="w-full shrink-0 md:w-72 lg:w-80">
-          <EventOrderFilterBar
-            filters={orders.filters}
-            onChange={orders.updateFilters}
-            onReset={orders.resetFilters}
-          />
-        </div>
-      </header>
+          <div className="w-full shrink-0 md:w-72 lg:w-80">
+            <EventOrderFilterBar
+              filters={orders.filters}
+              onChange={orders.updateFilters}
+              onReset={orders.resetFilters}
+            />
+          </div>
+        </header>
         <div className="shrink-0 border-b border-slate-100 px-4 py-2 dark:border-slate-700">
           <TablePagination
             itemPerPage={orders.itemPerPage}
@@ -74,7 +78,10 @@ export default function EventOrderFnb({
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-2 sm:p-3">
           {error ? (
-            <p role="alert" className="p-4 text-sm text-red-600 dark:text-red-400">
+            <p
+              role="alert"
+              className="p-4 text-sm text-red-600 dark:text-red-400"
+            >
               {error}
             </p>
           ) : loadingData ? (
@@ -82,7 +89,9 @@ export default function EventOrderFnb({
               Memuat ringkasan FNB...
             </p>
           ) : fnbSummary.length === 0 ? (
-            <p className={`${muted} p-6 text-center text-sm`}>Belum ada data FNB.</p>
+            <p className={`${muted} p-6 text-center text-sm`}>
+              Belum ada data FNB.
+            </p>
           ) : (
             fnbSummary.map((menu) => (
               <MenuCard key={menu.product_id} menu={menu} />
@@ -96,7 +105,10 @@ export default function EventOrderFnb({
 
 function MenuCard({ menu }: { menu: EventOrderFnbSummary }) {
   return (
-    <details open className={`group ${surface} border-l-[3px] border-l-emerald-500 dark:border-l-emerald-500`}>
+    <details
+      open
+      className={`group ${surface} border-l-[3px] border-l-emerald-500 dark:border-l-emerald-500`}
+    >
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl p-3 focus-visible:outline-2 focus-visible:outline-emerald-600 sm:gap-5 sm:px-5 sm:py-3 [&::-webkit-details-marker]:hidden">
         <span
           className={`${emerald} grid size-8 shrink-0 place-items-center rounded-xl sm:size-11`}
@@ -170,11 +182,10 @@ function ServingCard({
       >
         {portion(detail.quantity)}
       </span>
-      <div
-        className={`${muted} col-span-2 col-start-2 space-y-1 text-xs sm:text-sm`}
-      >
+
+      <div className={`${muted} col-span-3 mt-3 space-y-3 text-xs sm:text-sm sm:col-span-2 sm:col-start-2`}>
         {detail.serving_locations.length === 0 && (
-          <p className="flex items-center gap-2">
+          <p className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/40">
             <MapPin size={15} aria-hidden="true" />
             Lokasi belum ditentukan
           </p>
@@ -182,30 +193,30 @@ function ServingCard({
         {detail.serving_locations.map((location, index) => (
           <div
             key={index}
-            className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-b border-slate-100 pb-3 text-xs sm:text-sm dark:border-slate-700 sm:col-span-2 sm:col-start-2"
           >
-            <div className="min-w-0 space-y-1">
-              <p className="flex items-start gap-2 wrap-break-word">
-                <MapPin
-                  size={15}
-                  className="mt-0.5 shrink-0"
-                  aria-hidden="true"
-                />
-                {location.location_name || "Lokasi belum ditentukan"}
-              </p>
-              {location.location_detail && (
-                <p className="flex items-start gap-2 wrap-break-word">
-                  <Layers
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <p className="flex items-start gap-2 wrap-break-word font-semibold text-slate-800 dark:text-slate-100">
+                  <MapPin
                     size={15}
                     className="mt-0.5 shrink-0"
                     aria-hidden="true"
                   />
-                  {location.location_detail}
+                  {location.location_name || "Lokasi belum ditentukan"}
+              </p>
+              {location.location_detail && (
+                <p className="flex items-start gap-2 wrap-break-word text-slate-500 dark:text-slate-400">
+                    <Layers
+                      size={15}
+                      className="mt-0.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    {location.location_detail}
                 </p>
               )}
             </div>
             {location.serving_type && (
-              <div className="ml-auto flex items-center gap-2 whitespace-nowrap sm:border-l sm:border-slate-200 sm:pl-3 dark:sm:border-slate-700">
+              <div className="flex shrink-0 items-center gap-2">
                 <span className="text-xs text-slate-500 dark:text-slate-400">Tipe Penyajian</span>
                 <span className="rounded-full bg-slate-200 px-2.5 py-1 font-semibold text-slate-900 dark:bg-slate-700 dark:text-slate-100">
                   {location.serving_type}
@@ -215,19 +226,18 @@ function ServingCard({
           </div>
         ))}
         {(detail.start_at || detail.end_at) && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Clock3 size={15} aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-amber-50 px-3 py-2.5 text-slate-700 dark:bg-amber-950/30 dark:text-slate-200">
+            <span className="flex items-center gap-2 font-semibold">
+              <Clock3 size={15} aria-hidden="true" />
+              Waktu Penyajian
+            </span>
             {detail.start_at && (
-              <span>
-                Mulai {formatDateTime(detail.start_at, "DD MMM YYYY, HH:mm")}
-              </span>
+              <span>Mulai {formatDateTime(detail.start_at, "DD MMM YYYY, HH:mm")}</span>
             )}
             {detail.end_at && (
-              <span>
-                Selesai {formatDateTime(detail.end_at, "DD MMM YYYY, HH:mm")}
-              </span>
+              <span>Selesai {formatDateTime(detail.end_at, "DD MMM YYYY, HH:mm")}</span>
             )}
-          </div>
+            </div>
         )}
       </div>
     </li>

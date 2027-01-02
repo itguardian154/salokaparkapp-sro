@@ -53,7 +53,10 @@ createRoot(document.getElementById("root")!).render(
 
                 {/* Master */}
                 <Route path="/master/produk" element={<MasterProdukPage />} />
-                <Route path="/master/produk/detail/:id" element={<MasterProdukPage />} />
+                <Route
+                  path="/master/produk/detail/:id"
+                  element={<MasterProdukPage />}
+                />
                 <Route path="/master/agen" element={<MasterAgentPage />} />
                 <Route
                   path="/master/kategori-produk"
@@ -65,7 +68,7 @@ createRoot(document.getElementById("root")!).render(
                   element={<MasterLokasiPenyajianPage />}
                 />
 
-                 <Route
+                <Route
                   path="/master/akun-bank"
                   element={<MasterAkunBankPage />}
                 />
@@ -118,23 +121,37 @@ createRoot(document.getElementById("root")!).render(
                   element={<ArrivalCotrolPage />}
                 />
 
-                <Route path="/ticket-adjustment/refund" element={<RefundPage />} />
-                <Route path="/ticket-adjustment/refund/detail/:id" element={<RefundDetailPage />} />
-                <Route path="/ticket-adjustment/reschedule" element={<ReschedulePage />} />
-                <Route path="/ticket-adjustment/reschedule/detail/:id" element={<RescheduleDetailPage />} />
-                <Route path="/ticket-adjustment/deposit" element={<DepositPage />} />
-                <Route path="/ticket-adjustment/deposit/detail/:id" element={<DepositDetailPage />} />
-
-                <Route 
-                  path="/reports" 
-                  element={<ReportPage />}
+                <Route
+                  path="/ticket-adjustment/refund"
+                  element={<RefundPage />}
+                />
+                <Route
+                  path="/ticket-adjustment/refund/detail/:id"
+                  element={<RefundDetailPage />}
+                />
+                <Route
+                  path="/ticket-adjustment/reschedule"
+                  element={<ReschedulePage />}
+                />
+                <Route
+                  path="/ticket-adjustment/reschedule/detail/:id"
+                  element={<RescheduleDetailPage />}
+                />
+                <Route
+                  path="/ticket-adjustment/deposit"
+                  element={<DepositPage />}
+                />
+                <Route
+                  path="/ticket-adjustment/deposit/detail/:id"
+                  element={<DepositDetailPage />}
                 />
 
-                  <Route 
-                  path="/event-order/daftar" 
+                <Route path="/reports" element={<ReportPage />} />
+
+                <Route
+                  path="/event-order/daftar"
                   element={<EventOrderPage />}
                 />
-      
               </Route>
             </Routes>
           </BrowserRouter>

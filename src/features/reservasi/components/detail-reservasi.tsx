@@ -54,7 +54,7 @@ import { useDetailReservasi } from "../hooks/use-detail-reservasi";
 import { useDownloadReservasiPdf } from "../hooks/use-download-reservasi-pdf";
 import useReservasiApproval from "../hooks/use-reservasi-approval";
 import { useDepartemen } from "@/features/departemen/hooks/use-departemen";
-import { createReservasiEventOrder } from "../service/reservasi-service";
+import { createReservasiEventOrder, getFoodServingTypes, updateEventOrderServingLocation, updateSavedReservasiEventOrder } from "../service/reservasi-service";
 import { useReservasiTiket } from "../tiket/hooks/use-reservasi-tiket";
 
 import {
@@ -70,12 +70,11 @@ import type {
   ReservasiItem,
   ReservasiDetailEO,
   ReservasiActivity,
-  CreateReservasiEventOrder,
 } from "../types/reservasi";
 
 import { formatEventOrderDescription } from "../utils/reservasi";
 import { formatIrPackageRequests } from "../event-order/utils/ir-package-requests";
-import CreateEventOrderModal from "../event-order/components/create-event-order";
+import CreateEventOrderModal, { getServingLocationPayload } from "../event-order/components/create-event-order";
 import ActivitySheet from "@/components/activity/activity-sheet";
 import EventOrderContent from "../event-order/components/event-order-content";
 import CreateTicketModal from "../tiket/components/buat-tiket";
@@ -275,21 +274,14 @@ const DetailReservasi = () => {
   // EVENT ORDER
   // ==============================
 
-  const [eventOrderChanges, setEventOrderChanges] = useState<
-    Record<number, ReservasiDetailEO & { attachmentFiles?: File[] }>
-  >({});
-  useEffect(() => setEventOrderChanges({}), [id]);
-  const hasEventOrderChanges = Object.keys(eventOrderChanges).length > 0;
   const eventOrders = useMemo(
     () =>
-      (detail?.event_orders ?? [])
-        .map((order) => eventOrderChanges[order.id] ?? order)
-        .sort(
-          (first, second) =>
-            Number(second.department_id === departmentId) -
-            Number(first.department_id === departmentId),
-        ),
-    [detail?.event_orders, departmentId, eventOrderChanges],
+      [...(detail?.event_orders ?? [])].sort(
+        (first, second) =>
+          Number(second.department_id === departmentId) -
+          Number(first.department_id === departmentId),
+      ),
+    [detail?.event_orders, departmentId],
   );
 
   const irOrders = eventOrders.filter(
@@ -307,63 +299,6 @@ const DetailReservasi = () => {
     !isSavedIrMerchandiseOrder(eventOrder);
   const editableIrOrders = irOrders.filter(canEditEventOrder);
   const [editingEventOrder] = editingIrOrders;
-  const editingInitialData = useMemo(() => {
-    if (!editingEventOrder) return null;
-    return {
-      ...editingEventOrder,
-      attachments: [
-        ...(editingEventOrder.attachments ?? []),
-        ...(eventOrderChanges[editingEventOrder.id]?.attachmentFiles ?? []),
-      ],
-    };
-  }, [editingEventOrder, eventOrderChanges]);
-
-  const stageEventOrder = (
-    order: ReservasiDetailEO,
-    payload: CreateReservasiEventOrder,
-    files: File[],
-  ) => {
-    const saved = detail?.event_orders.find((item) => item.id === order.id);
-    if (!saved) return;
-    const { attachments: _attachments, ...fields } = payload;
-    const preview = {
-      ...order,
-      ...fields,
-      quantity: fields.quantity == null ? null : Number(fields.quantity),
-      unit_price: fields.unit_price == null ? null : Number(fields.unit_price),
-      total_price: fields.total_price == null ? null : Number(fields.total_price),
-      serving_locations: fields.serving_locations ?? undefined,
-      attachmentFiles: files,
-    };
-    const normalize = (value: unknown): string => {
-      if (value == null || value === "") return "";
-      if (Array.isArray(value)) return value.length ? value.map(normalize).join("\n") : "";
-      if (typeof value === "object") {
-        return JSON.stringify(Object.entries(value).sort(([first], [second]) =>
-          first.localeCompare(second),
-        ).map(([key, entry]) => [key, normalize(entry)]));
-      }
-      return String(value).trim();
-    };
-    const unchanged = !files.length && Object.keys(fields).every((key) =>
-      normalize(preview[key as keyof typeof preview]) === normalize(saved[key as keyof typeof saved]),
-    );
-
-    setEventOrderChanges((current) => {
-      const next = { ...current };
-      if (unchanged) delete next[order.id];
-      else next[order.id] = preview;
-      return next;
-    });
-  };
-
-  const handleSaveEventOrderChanges = () => {
-    toast.add({
-      title: "Perubahan masih tersimpan sementara.",
-      description: "Endpoint untuk memperbarui Event Order pada reservasi ini belum terkonfirmasi.",
-      type: "warning",
-    });
-  };
 
   // ==============================
   // PAYMENT SUMMARY
@@ -447,16 +382,16 @@ const DetailReservasi = () => {
     });
   }
 
-  if (isReservationTab && (hasEventOrderChanges || (canCreateReservasi && detail?.status === "draft"))) {
+  if (isReservationTab && canCreateReservasi && detail?.status === "draft") {
     actions.push({
       id: "submit",
-      label: processingApproval === "submit" ? "Memproses..." : hasEventOrderChanges ? "Simpan" : "Submit",
+      label: processingApproval === "submit" ? "Memproses..." : "Submit",
       icon: <Save size={15} />,
       variant: "blue",
       mobileColor: "bg-blue-600",
       position: canApprove ? "left" : "right",
       disabled: processingApproval !== null,
-      onClick: () => void (hasEventOrderChanges ? handleSaveEventOrderChanges() : handleApprovalAction("submit")),
+      onClick: () => void handleApprovalAction("submit"),
     });
   }
 
@@ -907,11 +842,14 @@ const DetailReservasi = () => {
                         // item === firstIrOrder && editableIrOrders.length
                         //   ? () => setEditingIrOrders(editableIrOrders)
                         //   : undefined
-                        () => setEditingIrOrders(
-                          item === firstIrOrder && editableIrOrders.length > 0
-                            ? editableIrOrders
-                            : [item],
-                        )
+                        isSalesDepartment ||
+                        (departmentId === IR_DEPARTMENT_ID && item.department_id === IR_DEPARTMENT_ID)
+                          ? () => setEditingIrOrders(
+                              item === firstIrOrder && editableIrOrders.length > 0
+                                ? editableIrOrders
+                                : [item],
+                            )
+                          : undefined
                       }
                     />
                   ))}
@@ -1039,35 +977,101 @@ const DetailReservasi = () => {
       )}
 
       {editingEventOrder &&
-        editingInitialData &&
         Number(editingEventOrder.sales_order_id) === reservationId &&
         // canEditEventOrder(editingEventOrder) &&
         (
           <CreateEventOrderModal
             open
             key={editingEventOrder.id}
-            initialData={editingInitialData}
+            initialData={editingEventOrder}
+            submitting={savingEventOrder}
+            showSavedAttachments
             departemenOptions={{ items: [], search: "", onSearchChange: () => {}, loading: false, error: null }}
             invoiceItems={detail.items}
             irItems={irItems}
             irPackageDrafts={editingEventOrder.serving_locations?.length ? editingIrOrders.map((order, orderIndex) => ({ order, orderIndex, selected: order.id === editingEventOrder.id })) : undefined}
             onClose={() => setEditingIrOrders([])}
             onSubmit={async ({ packageRequests, ...payload }, files, servingUpdates) => {
-              stageEventOrder(editingEventOrder, {
-                ...payload,
-                description: packageRequests?.length
-                  ? [payload.description, formatIrPackageRequests(packageRequests)].filter(Boolean).join("\n\n")
-                  : payload.department_id === "DP013"
-                    ? formatEventOrderDescription(payload.description, payload.refund_description)
-                    : payload.description,
-              }, files);
-              for (const { orderIndex, ...changes } of servingUpdates ?? []) {
-                const order = editingIrOrders[orderIndex];
-                if (!order) continue;
-                setEventOrderChanges((current) => ({
-                  ...current,
-                  [order.id]: { ...order, ...changes, serving_locations: changes.serving_locations ?? order.serving_locations },
-                }));
+              const controller = new AbortController();
+              eventOrderRefreshController.current = controller;
+              setSavingEventOrder(true);
+              let saved = false;
+              try {
+                const locationEdits = [
+                  { order: editingEventOrder, form: payload },
+                  ...(servingUpdates ?? []).flatMap(({ orderIndex, serving_locations }) => {
+                    const order = editingIrOrders[orderIndex];
+                    return order && serving_locations ? [{
+                      order,
+                      form: { ...order, serving_locations },
+                    }] : [];
+                  }),
+                ];
+                const locationUpdates = [];
+                for (const { order, form } of locationEdits) {
+                  if (order.department_id !== IR_DEPARTMENT_ID || isSavedIrMerchandiseOrder(order)) continue;
+
+                  const original = order.serving_locations?.length
+                    ? order.serving_locations
+                    : [{
+                        location_id: order.location_id ?? order.location?.id ?? null,
+                        location_detail: order.location_detail,
+                      }];
+                  const requested = form.serving_locations?.length ? form.serving_locations : [form];
+                  const legacyServingTypeChanged = !order.serving_locations?.length &&
+                    (form.serving_type ?? "").trim().toLowerCase() !==
+                      (order.serving_type ?? "").trim().toLowerCase();
+                  const changed = legacyServingTypeChanged || original.some((location, index) => {
+                    const next = requested[index];
+                    return next && (next.location_id !== location.location_id ||
+                      (next.location_detail ?? "").trim() !== (location.location_detail ?? "").trim() ||
+                      ("serving_type_id" in location && "serving_type_id" in next &&
+                        next.serving_type_id !== location.serving_type_id));
+                  });
+                  if (!changed) continue;
+                  if (!canEditEventOrder(order)) {
+                    throw new Error("Hanya departemen IR yang dapat mengubah lokasi penyajian Event Order IR.");
+                  }
+
+                  const servingTypes = !order.serving_locations?.length && (form.serving_type || order.serving_type)
+                    ? await getFoodServingTypes(controller.signal)
+                    : [];
+                  locationUpdates.push({
+                    id: order.id,
+                    payload: getServingLocationPayload(form, order, servingTypes),
+                  });
+                }
+
+                if (controller.signal.aborted) return;
+                saved = await updateSavedReservasiEventOrder(editingEventOrder, {
+                  ...payload,
+                  attachments: files,
+                  description: packageRequests?.length
+                    ? [payload.description, formatIrPackageRequests(packageRequests)].filter(Boolean).join("\n\n")
+                    : payload.department_id === "DP013"
+                      ? formatEventOrderDescription(payload.description, payload.refund_description)
+                      : payload.description,
+                });
+
+                for (const update of locationUpdates) {
+                  if (controller.signal.aborted) break;
+                  await updateEventOrderServingLocation(update.id, update.payload);
+                  saved = true;
+                }
+              } finally {
+                if (saved && !controller.signal.aborted) {
+                  try {
+                    await refreshDetail(controller.signal);
+                  } catch {
+                    if (!controller.signal.aborted) {
+                      toast.add({
+                        title: "Event Order tersimpan, tetapi detail gagal dimuat ulang.",
+                        type: "warning",
+                      });
+                    }
+                  }
+                }
+                setSavingEventOrder(false);
               }
             }}
           />

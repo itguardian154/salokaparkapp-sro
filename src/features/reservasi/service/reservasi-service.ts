@@ -14,8 +14,8 @@ import type {
   ArrivalDaySettlementPayload,
   UpdateEventOrderServingLocationPayload,
 } from "../types/reservasi";
-import { getServingAllocations, IR_DEPARTMENT_ID, isIrMerchandiseOrder, isValidServingId } from "../event-order/utils/ir-serving-locations";
-import { formatEventOrderDescription } from "../utils/reservasi";
+import { formatIrServingTime, getServingAllocations, IR_DEPARTMENT_ID, isIrMerchandiseOrder, isSavedIrMerchandiseOrder, isValidServingId } from "../event-order/utils/ir-serving-locations";
+import { formatEventOrderDescription, isEventOrderRefundEnabled } from "../utils/reservasi";
 
 export { getActivePaymentMethods as getReservasiSettlementPaymentMethods } from "@/features/konfigurasi/metode/service/payment-method";
 
@@ -68,6 +68,65 @@ export async function getFoodServingTypes(signal?: AbortSignal): Promise<FoodSer
 type EventOrderServingLocation = Partial<Pick<
   ReservasiDetailEO, "location_id" | "location_detail" | "location" | "serving_locations"
 >>;
+
+export const updateSavedReservasiEventOrder = async (
+  order: ReservasiDetailEO,
+  payload: Partial<CreateReservasiEventOrder>,
+) => {
+  const {
+    is_refund, description, refund_amount, refund_bank_name,
+    refund_bank_branch, refund_account_number, refund_account_name,
+    refund_account_phone, shopping_voucher, voucher_tour_leader, meal_voucher,
+    ticket_print_date, serving_time,
+  } = payload;
+  const edited = {
+    description,
+    ...(order.department_id === "DP013" && {
+      is_refund: is_refund === undefined ? undefined : String(is_refund),
+      refund_amount, refund_bank_name, refund_bank_branch,
+      refund_account_number, refund_account_name, refund_account_phone,
+      shopping_voucher, voucher_tour_leader, meal_voucher, ticket_print_date,
+    }),
+    ...(order.department_id === IR_DEPARTMENT_ID && !isSavedIrMerchandiseOrder(order) && {
+      serving_time: serving_time === undefined ? undefined : formatIrServingTime(serving_time) || null,
+    }),
+  };
+  const existing = {
+    ...order,
+    is_refund: isEventOrderRefundEnabled(order.is_refund) ? "1" : "0",
+    description: order.department_id === "DP013"
+      ? formatEventOrderDescription(order.description, order.refund_description)
+      : order.description,
+    refund_amount: order.refund_amount ?? 0,
+    serving_time: formatIrServingTime(order.serving_time) || null,
+  };
+  const comparable = (value: unknown): string => JSON.stringify(value, (_key, entry: unknown) => {
+    if (entry == null || entry === "") return null;
+    if (Array.isArray(entry)) return entry.length ? entry : null;
+    if (typeof entry === "number") return String(entry);
+    if (typeof entry === "object") {
+      return Object.fromEntries(Object.entries(entry).sort(([first], [second]) => first.localeCompare(second)));
+    }
+    return entry;
+  });
+  const fields = Object.fromEntries(
+    (Object.keys(edited) as (keyof typeof edited)[])
+      .filter((key) => edited[key] !== undefined &&
+        comparable(edited[key]) !== comparable(existing[key]))
+      .map((key) => [key, edited[key]]),
+  );
+  const attachments = (payload.attachments ?? []).filter(
+    (attachment): attachment is File => attachment instanceof File,
+  );
+  if (!attachments.length && !Object.keys(fields).length) return false;
+
+  await axios.put(
+    `${API_URLS.sro}event-orders/${order.id}`,
+    attachments.length ? buildFormData({ ...fields, attachments }) : fields,
+    { headers: getAuthHeaders() },
+  );
+  return true;
+};
 
 export const updateEventOrderServingLocation = async (
   eventOrderId: number,
